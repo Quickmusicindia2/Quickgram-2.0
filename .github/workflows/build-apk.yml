@@ -2,7 +2,8 @@ name: Build Quickgram 2.0 Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches:
+      - main
 permissions:
   contents: read
 jobs:
@@ -27,7 +28,7 @@ jobs:
       - name: Build debug APK
         run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - name: Show SHA-1 Fingerprint
-        run: cd android && ./gradlew signingReport | grep -A 3 "Variant: debug"
+        run: cd android && ./gradlew signingReport | grep -A 3 "Variant: debug" || true
       - uses: actions/upload-artifact@v4
         with:
           name: Quickgram-2.0-debug-apk
