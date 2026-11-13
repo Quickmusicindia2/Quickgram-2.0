@@ -3,14 +3,15 @@ import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, on
 import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, query, where, orderBy, limit, serverTimestamp, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-storage.js";
 
-// Paste your Firebase Web App config here after creating a Firebase project.
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
-  apiKey: "PASTE_API_KEY",
-  authDomain: "PASTE_PROJECT_ID.firebaseapp.com",
-  projectId: "PASTE_PROJECT_ID",
-  storageBucket: "PASTE_PROJECT_ID.appspot.com",
-  messagingSenderId: "PASTE_SENDER_ID",
-  appId: "PASTE_APP_ID"
+  apiKey: "AIzaSyDL3otcaTjCGQ0JQAieCHIpXHkf6fNggBU",
+  authDomain: "quickgram-28049.firebaseapp.com",
+  projectId: "quickgram-28049",
+  storageBucket: "quickgram-28049.firebasestorage.app",
+  messagingSenderId: "1093661213076",
+  appId: "1:1093661213076:web:9b791ebd8134f116e24f81",
+  measurementId: "G-2530N7MDBD"
 };
 const configured = !Object.values(firebaseConfig).some(v=>String(v).includes("PASTE_"));
 let app,auth,db,storage,user=null,signup=true,activeChat=null,unsubMessages=null,commentPost=null;
