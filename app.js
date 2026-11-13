@@ -20,6 +20,21 @@ else {document.getElementById('authMsg').textContent="Setup needed: add your Fir
 const $=id=>document.getElementById(id);
 window.toggleAuth=()=>{signup=!signup;$('authHeading').textContent=signup?'Create your account':'Welcome back';$('nameField').classList.toggle('hidden',!signup);document.querySelector('#auth .btn').textContent=signup?'Create account':'Log in';$('authToggle').textContent=signup?'I already have an account':'Create a new account'};
 window.authAction=async()=>{if(!configured){$('authMsg').textContent='Firebase is not configured yet. Follow the README setup steps.';return}let email=$('email').value.trim(),password=$('password').value,name=$('displayName').value.trim();if(password.length<8){$('authMsg').textContent='Use a password with at least 8 characters.';return}try{if(signup){if(name.length<2)throw Error('Enter a display name (at least 2 characters).');let cred=await createUserWithEmailAndPassword(auth,email,password);await setDoc(doc(db,'users',cred.user.uid),{displayName:name,isPrivate:true,createdAt:serverTimestamp()})}else await signInWithEmailAndPassword(auth,email,password);$('authMsg').textContent=''}catch(e){$('authMsg').textContent=e.message}};
+window.googleLogin = async () => {
+  try {
+    const { GoogleAuth } = window.Capacitor.Plugins;
+    await GoogleAuth.initialize({
+      clientId: 'PASTE_WEB_CLIENT_ID',
+      scopes: ['profile', 'email'],
+      grantOfflineAccess: true,
+    });
+    const gUser = await GoogleAuth.signIn();
+    const cred = GoogleAuthProvider.credential(gUser.authentication.idToken);
+    await signInWithCredential(auth, cred);
+  } catch (e) {
+    $('authMsg').textContent = 'Google Sign-in error: ' + (e.message || JSON.stringify(e));
+  }
+};
 async function ensureUser(){let r=doc(db,'users',user.uid),s=await getDoc(r);if(!s.exists())await setDoc(r,{displayName:user.email.split('@')[0],isPrivate:true,createdAt:serverTimestamp()})}
 window.go=id=>{document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id===id));document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',['feed','discover','create','inbox','profile'][i]===id));if(id==='feed')loadFeed();if(id==='discover')searchUsers();if(id==='inbox')loadChats()};
 window.logout=()=>signOut(auth);
