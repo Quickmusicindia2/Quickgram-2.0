@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "1093661213076-21k2d5l6knsjlh12ampnvfuauq1nkqa4.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.quickmusicindia.quickgram",
+            "certificate_hash": "22ecc56c2f69c1818646ae9108f14645dd781613"
+          }
+        },
+        {
           "client_id": "1093661213076-tamc8b00krg3eq1esrn2kavn1673iqmo.apps.googleusercontent.com",
           "client_type": 3
         }
