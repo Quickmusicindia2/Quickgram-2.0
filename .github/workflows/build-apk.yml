@@ -18,9 +18,13 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: npm install
-      - run: npm install @capacitor/android@^6.2.0
+      - run: npm install @capacitor/android@^6.2.0 @codetrix-studio/capacitor-google-auth@^3.4.0-rc.4
       - run: npm run build
       - run: npx cap add android
+      - name: Copy google-services.json and show SHA-1
+        run: |
+          cp google-services.json android/app/google-services.json
+          keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep SHA1 || true
       - run: npx cap sync android
       - name: Build debug APK
         run: cd android && chmod +x gradlew && ./gradlew assembleDebug
