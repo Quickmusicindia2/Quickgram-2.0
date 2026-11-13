@@ -24,7 +24,7 @@ window.googleLogin = async () => {
   try {
     const { GoogleAuth } = window.Capacitor.Plugins;
     await GoogleAuth.initialize({
-      clientId: 'PASTE_WEB_CLIENT_ID',
+      clientId: '1093661213076-tamc8b00krg3eq1esrn2kavn1673iqmo.apps.googleusercontent.com',
       scopes: ['profile', 'email'],
       grantOfflineAccess: true,
     });
