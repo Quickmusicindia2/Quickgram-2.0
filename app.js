@@ -77,26 +77,7 @@ window.authAction = async () => {
   }
 };
 
-window.googleLogin = async () => {
-  $('authMsg').textContent = 'Opening Google Sign-In...';
-  try {
-    const GoogleAuth = window.Capacitor?.Plugins?.GoogleAuth;
-    if (!GoogleAuth) {
-      throw new Error('GoogleAuth plugin not loaded in Android build.');
-    }
-    const gUser = await GoogleAuth.signIn();
-    const idToken = gUser?.authentication?.idToken;
-    if (!idToken) {
-      throw new Error('No ID token received: ' + JSON.stringify(gUser));
-    }
-    const cred = GoogleAuthProvider.credential(idToken);
-    await signInWithCredential(auth, cred);
-    $('authMsg').textContent = '';
-  } catch (e) {
-    const details = JSON.stringify(e, Object.getOwnPropertyNames(e));
-    $('authMsg').textContent = 'Error: ' + (e.code || '') + ' | ' + (e.message || '') + ' | ' + details;
-  }
-};
+
 
 async function ensureUser() {
   let r = doc(db, 'users', user.uid), s = await getDoc(r);
@@ -111,6 +92,42 @@ async function ensureUser() {
   }
 }
 
+let socialLoginInitialized = false;
+
+window.googleLogin = async () => {
+  $('authMsg').textContent = 'Opening Google Sign-In...';
+  try {
+    const SocialLogin = window.Capacitor?.Plugins?.SocialLogin;
+    if (!SocialLogin) {
+      throw new Error('SocialLogin plugin not loaded.');
+    }
+    if (!socialLoginInitialized) {
+      await SocialLogin.initialize({
+        google: {
+          webClientId: WEB_CLIENT_ID,
+          mode: 'online',
+        },
+      });
+      socialLoginInitialized = true;
+    }
+    const res = await SocialLogin.login({
+      provider: 'google',
+      options: {
+        scopes: ['email', 'profile'],
+      },
+    });
+    const idToken = res?.result?.idToken;
+    if (!idToken) {
+      throw new Error('No ID token received: ' + JSON.stringify(res));
+    }
+    const cred = GoogleAuthProvider.credential(idToken);
+    await signInWithCredential(auth, cred);
+    $('authMsg').textContent = '';
+  } catch (e) {
+    const details = JSON.stringify(e, Object.getOwnPropertyNames(e));
+    $('authMsg').textContent = 'Error: ' + (e.code || '') + ' | ' + (e.message || '') + ' | ' + details;
+  }
+};
 window.go = id => {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
   document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', ['feed', 'discover', 'create', 'inbox', 'profile'][i] === id));
