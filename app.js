@@ -125,26 +125,7 @@ window.googleLogin = async () => {
     $('authMsg').textContent = 'Error: ' + (e.code || '') + ' | ' + (e.message || '') + ' | ' + details;
   }
 };
-      socialLoginInitialized = true;
-    }
-    const res = await SocialLogin.login({
-      provider: 'google',
-      options: {
-        scopes: ['email', 'profile'],
-      },
-    });
-    const idToken = res?.result?.idToken;
-    if (!idToken) {
-      throw new Error('No ID token received: ' + JSON.stringify(res));
-    }
-    const cred = GoogleAuthProvider.credential(idToken);
-    await signInWithCredential(auth, cred);
-    $('authMsg').textContent = '';
-  } catch (e) {
-    const details = JSON.stringify(e, Object.getOwnPropertyNames(e));
-    $('authMsg').textContent = 'Error: ' + (e.code || '') + ' | ' + (e.message || '') + ' | ' + details;
-  }
-};
+      
 window.go = id => {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
   document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', ['feed', 'discover', 'create', 'inbox', 'profile'][i] === id));
