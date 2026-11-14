@@ -98,21 +98,17 @@ window.googleLogin = async () => {
     if (!GoogleAuth) {
       throw new Error('GoogleAuth plugin not loaded in Android build.');
     }
-    await GoogleAuth.initialize({
-      clientId: WEB_CLIENT_ID,
-      scopes: ['profile', 'email'],
-      grantOfflineAccess: true,
-    });
     const gUser = await GoogleAuth.signIn();
     const idToken = gUser?.authentication?.idToken;
     if (!idToken) {
-      throw new Error('No ID token received from Google.');
+      throw new Error('No ID token received: ' + JSON.stringify(gUser));
     }
     const cred = GoogleAuthProvider.credential(idToken);
     await signInWithCredential(auth, cred);
     $('authMsg').textContent = '';
   } catch (e) {
-    $('authMsg').textContent = 'Google Sign-in error: ' + (e.message || e.error || JSON.stringify(e));
+    const details = JSON.stringify(e, Object.getOwnPropertyNames(e));
+    $('authMsg').textContent = 'Error: ' + (e.code || '') + ' | ' + (e.message || '') + ' | ' + details;
   }
 };
 
