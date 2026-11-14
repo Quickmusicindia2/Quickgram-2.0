@@ -1,7 +1,7 @@
 {
   "appId": "com.quickmusicindia.quickgram",
   "appName": "Quickgram",
-  "webDir": "www",
+  "webDir": "dist",
   "plugins": {
     "GoogleAuth": {
       "scopes": ["profile", "email"],
