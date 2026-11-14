@@ -1,4 +1,5 @@
 {
+  
   "project_info": {
     "project_number": "1093661213076",
     "project_id": "quickgram-28049",
@@ -19,6 +20,14 @@
           "android_info": {
             "package_name": "com.quickmusicindia.quickgram",
             "certificate_hash": "22ecc56c2f69c1818646ae9108f14645dd781613"
+          }
+        },
+        {
+          "client_id": "1093661213076-g5gcd1a8s6v3mt4n1mddof4belvjb88a.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.quickmusicindia.quickgram",
+            "certificate_hash": "d0ac7352e589f55c98a107ce2ad1aecca2f9ad2e"
           }
         },
         {
