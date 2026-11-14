@@ -23,7 +23,12 @@ jobs:
       - run: npx cap add android
       - run: cp google-services.json android/app/google-services.json
       - run: npx cap sync android
-      - run: sed -i 's|</resources>|    <string name="server_client_id">1093661213076-tamc8b03krg3eqiesrn2kavnl673iqmo.apps.googleusercontent.com</string>\n</resources>|' android/app/src/main/res/values/strings.xml
+      - name: Configure GoogleAuth in Android
+        run: |
+          sed -i 's|</resources>|    <string name="server_client_id">1093661213076-tamc8b03krg3eqiesrn2kavnl673iqmo.apps.googleusercontent.com</string>\n</resources>|' android/app/src/main/res/values/strings.xml
+          MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java")
+          sed -i 's/import com.getcapacitor.BridgeActivity;/import android.os.Bundle;\nimport com.getcapacitor.BridgeActivity;\nimport com.codetrixstudio.capacitor.GoogleAuth.GoogleAuth;/' "$MAIN_ACT"
+          sed -i 's/public class MainActivity extends BridgeActivity {/public class MainActivity extends BridgeActivity {\n  @Override\n  public void onCreate(Bundle savedInstanceState) {\n    registerPlugin(GoogleAuth.class);\n    super.onCreate(savedInstanceState);\n  }/' "$MAIN_ACT"
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
