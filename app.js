@@ -112,6 +112,23 @@ window.googleLogin = async () => {
     }
     const res = await SocialLogin.login({
       provider: 'google',
+    });
+    const idToken = res?.result?.idToken;
+    if (!idToken) {
+      throw new Error('No ID token received: ' + JSON.stringify(res));
+    }
+    const cred = GoogleAuthProvider.credential(idToken);
+    await signInWithCredential(auth, cred);
+    $('authMsg').textContent = '';
+  } catch (e) {
+    const details = JSON.stringify(e, Object.getOwnPropertyNames(e));
+    $('authMsg').textContent = 'Error: ' + (e.code || '') + ' | ' + (e.message || '') + ' | ' + details;
+  }
+};
+      socialLoginInitialized = true;
+    }
+    const res = await SocialLogin.login({
+      provider: 'google',
       options: {
         scopes: ['email', 'profile'],
       },
