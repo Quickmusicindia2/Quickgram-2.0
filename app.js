@@ -136,8 +136,8 @@ window.go = id => {
 
 window.logout = async () => {
   try {
-    if (window.Capacitor?.Plugins?.GoogleAuth) {
-      await window.Capacitor.Plugins.GoogleAuth.signOut();
+    if (window.Capacitor?.Plugins?.SocialLogin) {
+      await window.Capacitor.Plugins.SocialLogin.signOut();
     }
   } catch (_) {}
   await signOut(auth);
