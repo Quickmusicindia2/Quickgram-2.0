@@ -35,6 +35,7 @@ jobs:
             git push
           fi
           cp debug.keystore ~/.android/debug.keystore
+          keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android | grep "SHA1:"
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
