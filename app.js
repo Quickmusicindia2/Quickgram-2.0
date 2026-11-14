@@ -18,20 +18,6 @@ const configured = !Object.values(firebaseConfig).some(v => String(v).includes("
 
 let app, auth, db, storage, user = null, signup = true, activeChat = null, unsubMessages = null, commentPost = null;
 
-// Capacitor GoogleAuth को ऐप खुलते ही तैयार (initialize) करें
-document.addEventListener('DOMContentLoaded', () => {
-  try {
-    if (window.Capacitor?.Plugins?.GoogleAuth) {
-      window.Capacitor.Plugins.GoogleAuth.initialize({
-        clientId: WEB_CLIENT_ID,
-        scopes: ['profile', 'email'],
-        grantOfflineAccess: true,
-      });
-    }
-  } catch (err) {
-    console.warn('GoogleAuth init skipped:', err);
-  }
-});
 
 if (configured) {
   app = initializeApp(firebaseConfig);
