@@ -1,5 +1,5 @@
 {
-"project_info": {
+  "project_info": {
     "project_number": "1093661213076",
     "project_id": "quickgram-28049",
     "storage_bucket": "quickgram-28049.firebasestorage.app"
@@ -14,11 +14,11 @@
       },
       "oauth_client": [
         {
-          "client_id": "1093661213076-9tij1g2n36p3aqj1sm7b9u8nf4jdk6e3.apps.googleusercontent.com",
+          "client_id": "1093661213076-eqkfdu6d5cp8pmhl1pitr6m5v47n2ppd.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.quickmusicindia.quickgram",
-            "certificate_hash": "363003e756cca1868d90385f6b71519d907b9a98"
+            "certificate_hash": "dc67e30857479e48ec259ea71473d47dfc6d66ba"
           }
         },
         {
