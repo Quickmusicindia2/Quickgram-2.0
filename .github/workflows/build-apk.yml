@@ -22,7 +22,7 @@ jobs:
       - run: npx cap add android
       - run: cp google-services.json android/app/google-services.json
       - run: npx cap sync android
-      - run: cd android && chmod +x gradlew && ./gradlew signingReport --no-daemon
+      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug signingReport --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: Quickgram-2.0.1-debug-apk
