@@ -509,11 +509,21 @@ window.openUserProfile = async uid => {
     ]);
     const ud = uSnap.exists() ? uSnap.data() : {};
     const name = ud.displayName || 'Member';
+    const topUname = ud.username ? '@' + ud.username : name;
     viewedUserName = name;
     const targetIsPrivate = ud.isPrivate !== false;
-    $('upHeaderName').textContent = name;
+    $('upHeaderName').textContent = topUname + (targetIsPrivate ? ' 🔒' : '');
     $('upName').textContent = name;
-    $('upBio').textContent = (ud.bio || '') + (ud.website ? '\n🔗 ' + ud.website : '');
+    $('upBio').textContent = ud.bio || '';
+    const upLinkEl = $('upLink');
+    if (upLinkEl) {
+      if (ud.website) {
+        upLinkEl.textContent = '🔗 ' + ud.website;
+        upLinkEl.href = ud.website.startsWith('http') ? ud.website : 'https://' + ud.website;
+      } else {
+        upLinkEl.textContent = '';
+      }
+    }
     if (ud.photoURL) $('upAvatar').innerHTML = `<img src="${ud.photoURL}" alt="Avatar">`;
     else $('upAvatar').textContent = (name || 'Q')[0].toUpperCase();
     $('upFollowerCount').textContent = fSnap?.size || 0;
