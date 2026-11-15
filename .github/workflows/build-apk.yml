@@ -24,8 +24,13 @@ jobs:
       - run: npx cap sync android
       - name: Restore Permanent Keystore
         run: |
+          if [ -z "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "ERROR: KEYSTORE_BASE64 secret is empty!"
+            exit 1
+          fi
           mkdir -p ~/.android
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > ~/.android/debug.keystore
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | tr -d '\n\r ' | base64 -d > ~/.android/debug.keystore
+          ls -lh ~/.android/debug.keystore
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug signingReport --no-daemon
       - uses: actions/upload-artifact@v4
         with:
