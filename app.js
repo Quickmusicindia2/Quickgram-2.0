@@ -16,19 +16,6 @@ const firebaseConfig = {
 const WEB_CLIENT_ID = "1093661213076-tamc8b00krg3eq1esrn2kavn1673iqmo.apps.googleusercontent.com";
 const configured = !Object.values(firebaseConfig).some(v => String(v).includes("PASTE_"));
 
-
-let likedPostsCache = new Set();
-let likedReelsCache = new Set();
-let userCache = new Map();
-
-async function getUserCached(uid) {
-  if (userCache.has(uid)) return userCache.get(uid);
-  const s = await getDoc(doc(db, 'users', uid));
-  const d = s.exists() ? s.data() : {};
-  userCache.set(uid, d);
-  return d;
-}
-
 let app, auth, db, user = null, signup = true, commentPost = null;
 let selectedImageData = '', selectedAvatarData = '', selectedStoryData = '';
 let activeChatId = null, chatUnsub = null;
@@ -44,13 +31,11 @@ if (configured) {
     user = u;
     if (u) {
       document.getElementById('nav').classList.remove('hidden');
+      await ensureUser();
+      await Promise.all([loadBlockedSet(), loadSavedSet()]);
+      await loadProfile();
       go('feed');
-      ensureUser().catch(() => {});
-      Promise.all([loadBlockedSet(), loadSavedSet()]).then(() => {
-        loadStories();
-        loadFeed();
-        loadRequests();
-      });
+      loadRequests();
     } else {
       if (chatUnsub) { chatUnsub(); chatUnsub = null; }
       document.getElementById('nav').classList.add('hidden');
@@ -470,7 +455,7 @@ async function loadSavedPostsGrid() {
   grid.innerHTML = valid.map(x => {
     const data = x.data();
     return data.imageData
-      ? `<div class="tile" onclick="openSinglePost('${x.id}')"><img src="${data.imageData}" loading="lazy" alt="Post"></div>`
+      ? `<div class="tile" onclick="openSinglePost('${x.id}')"><img src="${data.imageData}" alt="Post"></div>`
       : `<div class="tile" onclick="openSinglePost('${x.id}')">${esc((data.caption || 'Post').slice(0, 35))}</div>`;
   }).join('') || '<div class="muted small" style="padding:24px;grid-column:1/-1;text-align:center">No saved posts available.</div>';
 }
@@ -498,7 +483,7 @@ async function loadProfile() {
   $('myPosts').innerHTML = sortedPosts.map(x => {
     const data = x.data();
     return data.imageData
-      ? `<div class="tile" onclick="openSinglePost('${x.id}')"><img src="${data.imageData}" loading="lazy" alt="Post"></div>`
+      ? `<div class="tile" onclick="openSinglePost('${x.id}')"><img src="${data.imageData}" alt="Post"></div>`
       : `<div class="tile" onclick="openSinglePost('${x.id}')">${esc((data.caption || 'Post').slice(0, 35))}</div>`;
   }).join('');
   let f = await getDocs(collection(db, 'users', user.uid, 'followers'));
@@ -565,7 +550,7 @@ window.openUserProfile = async uid => {
       $('upPosts').innerHTML = sorted.map(x => {
         const data = x.data();
         return data.imageData
-          ? `<div class="tile" onclick="openSinglePost('${x.id}')"><img src="${data.imageData}" loading="lazy" alt="Post"></div>`
+          ? `<div class="tile" onclick="openSinglePost('${x.id}')"><img src="${data.imageData}" alt="Post"></div>`
           : `<div class="tile" onclick="openSinglePost('${x.id}')">${esc((data.caption || 'Post').slice(0, 35))}</div>`;
       }).join('') || '<div class="muted small" style="padding:20px;grid-column:1/-1;text-align:center">No posts yet.</div>';
     }
@@ -601,16 +586,11 @@ async function loadFeed() {
     }
     docs = docs.filter(d => !hiddenPostsSet.has(d.id));
     docs.sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0));
-    $('feedList').innerHTML = docs.map(s => postHtml(s.id, s.data(), likedPostsCache.has(s.id))).join('') || '<div style="text-align:center;padding:40px 20px"><h3>Welcome to Quickgram</h3><p class="muted small">Tap ＋ at the top to share your first photo or ⌕ to discover people!</p></div>';
-    // Check likes in background without blocking feed render
-    docs.forEach(s => {
-      getDoc(doc(db, 'posts', s.id, 'likes', user.uid)).then(ls => {
-        if (ls.exists()) {
-          likedPostsCache.add(s.id);
-          document.querySelectorAll(`[data-like="${s.id}"]`).forEach(b => b.textContent = '❤️');
-        }
-      }).catch(() => {});
-    });
+    const htmlList = await Promise.all(docs.map(async s => {
+      const likeSnap = await getDoc(doc(db, 'posts', s.id, 'likes', user.uid));
+      return postHtml(s.id, s.data(), likeSnap.exists());
+    }));
+    $('feedList').innerHTML = htmlList.join('') || '<div style="text-align:center;padding:40px 20px"><h3>Welcome to Quickgram</h3><p class="muted small">Tap ＋ below to share your first photo or ⌕ to discover people!</p></div>';
   } catch (e) { $('feedList').innerHTML = `<div class="card muted">Feed error: ${esc(e.message)}</div>`; }
 }
 
@@ -631,7 +611,7 @@ async function loadExplore() {
     grid.innerHTML = explorePosts.map(x => {
       const data = x.data();
       return data.imageData
-        ? `<div class="tile" onclick="openSinglePost('${x.id}')"><img src="${data.imageData}" loading="lazy" alt="Explore"></div>`
+        ? `<div class="tile" onclick="openSinglePost('${x.id}')"><img src="${data.imageData}" alt="Explore"></div>`
         : `<div class="tile" onclick="openSinglePost('${x.id}')">${esc((data.caption || 'Post').slice(0, 35))}</div>`;
     }).join('') || '<div class="muted small" style="grid-column:1/-1;text-align:center;padding:24px">No public posts yet.</div>';
   } catch (_) {}
@@ -656,7 +636,7 @@ function postHtml(id, p, isLiked) {
   const isMine = p.authorId === user.uid;
   const isSaved = savedSet.has(id);
   const mediaHtml = p.imageData
-    ? `<img src="${p.imageData}" loading="lazy" alt="Post photo">`
+    ? `<img src="${p.imageData}" alt="Post photo">`
     : `<div class="textcard">${esc(p.caption || '')}</div>`;
   const captionBlock = p.imageData && p.caption
     ? `<div class="caption"><b>${esc(p.authorName || 'Member')}</b> ${esc(p.caption)}</div>`
@@ -721,7 +701,6 @@ window.likePost = async (id, onlyAdd = false) => {
     else { await setDoc(l, { userId: user.uid, createdAt: serverTimestamp() }); }
     let all = await getDocs(collection(db, 'posts', id, 'likes'));
     await updateDoc(doc(db, 'posts', id), { likeCount: all.size });
-    if (!s.exists()) likedPostsCache.add(id); else likedPostsCache.delete(id);
     document.querySelectorAll(`[data-like="${id}"]`).forEach(b => b.textContent = !s.exists() ? '❤️' : '♡');
     document.querySelectorAll(`[data-likecnt="${id}"]`).forEach(c => c.textContent = `${all.size} likes`);
   } catch (e) { alert(e.message); }
@@ -1267,16 +1246,20 @@ async function loadReels() {
       return;
     }
 
-    const html = docs.map((d, idx) => {
+    const html = await Promise.all(docs.map(async d => {
       const r = d.data();
-      const isLiked = likedReelsCache.has(d.id);
+      const [likeSnap, commSnap] = await Promise.all([
+        getDoc(doc(db, 'reels', d.id, 'likes', user.uid)),
+        getDocs(query(collection(db, 'reels', d.id, 'comments'), limit(100)))
+      ]);
+      const isLiked = likeSnap.exists();
       const isSaved = savedSet.has('reel_' + d.id);
       const isMine = r.authorId === user.uid;
       const isFollowing = followingSet.has(r.authorId);
 
       const mediaTag = r.mediaType === 'video'
-        ? `<video src="${r.mediaData}" ${idx === 0 ? 'autoplay' : 'preload="metadata"'} loop muted playsinline onclick="event.stopPropagation();toggleReelMute(this)"></video><div class="mute-toast">🔇 Muted</div>`
-        : `<img src="${r.mediaData}" loading="lazy" alt="Reel">`;
+        ? `<video src="${r.mediaData}" autoplay loop muted playsinline onclick="event.stopPropagation();toggleReelMute(this)"></video><div class="mute-toast">🔇 Muted</div>`
+        : `<img src="${r.mediaData}" alt="Reel">`;
 
       const followPill = isMine ? '' : `<button class="reel-follow-btn ${isFollowing ? 'following' : ''}" onclick="toggleReelFollow('${r.authorId}', this)">${isFollowing ? 'Following' : 'Follow'}</button>`;
       const discThumb = r.authorPhoto ? `<img src="${r.authorPhoto}" alt="Audio">` : `🎵`;
@@ -1307,7 +1290,7 @@ async function loadReels() {
               </button>
               <button class="reel-act" onclick="openReelComments('${d.id}')">
                 <svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-                <span id="reelcommcnt-${d.id}">${r.commentCount || 0}</span>
+                <span id="reelcommcnt-${d.id}">${commSnap.size}</span>
               </button>
               <button class="reel-act" onclick="repostReel('${d.id}', this)">
                 <svg viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
@@ -1327,17 +1310,9 @@ async function loadReels() {
           </div>
         </div>
       </div>`;
-    });
+    }));
     list.innerHTML = html.join('');
     setupReelAutoPause();
-    docs.forEach(d => {
-      getDoc(doc(db, 'reels', d.id, 'likes', user.uid)).then(ls => {
-        if (ls.exists()) {
-          likedReelsCache.add(d.id);
-          $('reellike-' + d.id)?.classList.add('liked');
-        }
-      }).catch(() => {});
-    });
   } catch (e) { list.innerHTML = `<div class="card muted">Reels error: ${esc(e.message)}</div>`; }
 }
 
@@ -1376,8 +1351,6 @@ window.sendReelComment = async () => {
       createdAt: serverTimestamp()
     });
     $('reelCommentText').value = '';
-    const cSnap = await getDocs(collection(db, 'reels', activeCommentReelId, 'comments'));
-    await updateDoc(doc(db, 'reels', activeCommentReelId), { commentCount: cSnap.size }).catch(() => {});
     await openReelComments(activeCommentReelId);
   } finally {
     if (btn) btn.disabled = false;
