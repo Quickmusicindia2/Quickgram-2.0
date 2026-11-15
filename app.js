@@ -105,11 +105,12 @@ window.googleLogin = async () => {
       });
       socialLoginInitialized = true;
     }
-    const res = await SocialLogin.login({
-      provider: 'google',
-      options: {
-        filterByAuthorizedAccounts: false,
-      },
+    const res = await SocialLogin.initialize({
+  google: {
+    webClientId: WEB_CLIENT_ID,
+    mode: 'online',
+    skipAuthOnlyAuthorizationAfterSignIn: true
+  }
     });
     const idToken = res?.result?.idToken;
     if (!idToken) {
