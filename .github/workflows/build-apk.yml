@@ -28,9 +28,10 @@ jobs:
             echo "ERROR: KEYSTORE_BASE64 secret is empty!"
             exit 1
           fi
-          mkdir -p ~/.android
+          mkdir -p ~/.android ~/.config/.android
           echo "${{ secrets.KEYSTORE_BASE64 }}" | tr -d '\n\r ' | base64 -d > ~/.android/debug.keystore
-          ls -lh ~/.android/debug.keystore
+          cp ~/.android/debug.keystore ~/.config/.android/debug.keystore
+          ls -lh ~/.config/.android/debug.keystore
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug signingReport --no-daemon
       - uses: actions/upload-artifact@v4
         with:
