@@ -253,6 +253,8 @@ window.publishStory = async () => {
   finally { $('publishStoryBtn').disabled = false; }
 };
 
+let groupedStoryUsers = [], currentUserGroupIdx = 0;
+
 async function loadStories() {
   if (!user) return;
   try {
@@ -262,27 +264,48 @@ async function loadStories() {
     let list = [];
     for (let i = 0; i < ids.length; i += 10) {
       const batch = ids.slice(i, i + 10);
-      const snap = await getDocs(query(collection(db, 'stories'), where('authorId', 'in', batch), limit(30)));
+      const snap = await getDocs(query(collection(db, 'stories'), where('authorId', 'in', batch), limit(50)));
       snap.docs.forEach(d => {
         const data = d.data();
         if ((data.expiresAt || 0) > now) list.push({ id: d.id, ...data });
       });
     }
-    list.sort((a, b) => (b.expiresAt || 0) - (a.expiresAt || 0));
-    activeStories = list;
+    list.sort((a, b) => (a.expiresAt || 0) - (b.expiresAt || 0));
 
-    const addBtn = `<div class="story" onclick="openCreateStory()"><div class="bubble" style="border:1.5px dashed #555">＋</div><div>Your story</div></div>`;
-    const items = list.map((st, idx) => `
-      <div class="story" onclick="viewStory(${idx})">
-        <div class="story-ring">${avatarHtml(st.authorPhoto, st.authorName, 'bubble')}</div>
-        <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(st.authorId === user.uid ? 'Your story' : st.authorName)}</div>
+    const map = new Map();
+    list.forEach(st => {
+      if (!map.has(st.authorId)) {
+        map.set(st.authorId, {
+          authorId: st.authorId,
+          authorName: st.authorName,
+          authorPhoto: st.authorPhoto,
+          stories: []
+        });
+      }
+      const grp = map.get(st.authorId);
+      grp.authorName = st.authorName || grp.authorName;
+      grp.authorPhoto = st.authorPhoto || grp.authorPhoto;
+      grp.stories.push(st);
+    });
+
+    const groups = [...map.values()];
+    groups.sort((a, b) => (a.authorId === user.uid ? -1 : b.authorId === user.uid ? 1 : 0));
+    groupedStoryUsers = groups;
+
+    const addBtn = `<div class="story" onclick="openCreateStory()"><div class="bubble" style="border:1.5px dashed #555">＋</div><div>Add story</div></div>`;
+    const items = groups.map((grp, gIdx) => `
+      <div class="story" onclick="viewUserStories(${gIdx})">
+        <div class="story-ring">${avatarHtml(grp.authorPhoto, grp.authorName, 'bubble')}</div>
+        <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(grp.authorId === user.uid ? 'Your story' : grp.authorName)}</div>
       </div>`).join('');
     $('storiesBar').innerHTML = addBtn + items;
   } catch (_) {}
 }
 
-window.viewStory = idx => {
-  currentStoryIdx = idx;
+window.viewUserStories = gIdx => {
+  currentUserGroupIdx = gIdx;
+  activeStories = groupedStoryUsers[gIdx]?.stories || [];
+  currentStoryIdx = 0;
   renderStoryViewer();
   $('storyViewer').classList.add('show');
 };
@@ -292,7 +315,7 @@ function renderStoryViewer() {
   const st = activeStories[currentStoryIdx];
   if (!st) { closeStoryViewer(); return; }
   $('storyProgRow').innerHTML = activeStories.map((_, i) => `
-    <div class="story-prog-seg"><div class="story-prog-fill" style="width:${i < currentStoryIdx ? '100%' : (i === currentStoryIdx ? '100%' : '0%')};transition:${i === currentStoryIdx ? 'width 5s linear' : 'none'}"></div></div>
+    <div class="story-prog-seg"><div class="story-prog-fill" style="width:${i <= currentStoryIdx ? '100%' : '0%'};transition:${i === currentStoryIdx ? 'width 5s linear' : 'none'}"></div></div>
   `).join('');
   $('svName').textContent = st.authorName || 'Member';
   $('svTime').textContent = `${currentStoryIdx + 1}/${activeStories.length}`;
@@ -308,8 +331,14 @@ function renderStoryViewer() {
 }
 
 window.nextStory = () => {
-  if (currentStoryIdx + 1 < activeStories.length) { currentStoryIdx++; renderStoryViewer(); }
-  else closeStoryViewer();
+  if (currentStoryIdx + 1 < activeStories.length) {
+    currentStoryIdx++;
+    renderStoryViewer();
+  } else if (currentUserGroupIdx + 1 < groupedStoryUsers.length) {
+    viewUserStories(currentUserGroupIdx + 1);
+  } else {
+    closeStoryViewer();
+  }
 };
 
 window.deleteCurrentStory = async () => {
