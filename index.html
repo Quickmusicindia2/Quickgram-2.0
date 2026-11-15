@@ -96,6 +96,24 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 
 .mute-toast{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#000b;color:#fff;padding:10px 16px;border-radius:24px;font-size:14px;font-weight:700;pointer-events:none;opacity:0;transition:opacity .2s ease}
 .mute-toast.show{opacity:1}
+
+.reels-top-bar{position:fixed;top:0;left:50%;transform:translateX(-50%);width:min(480px,100%);z-index:15;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:linear-gradient(to bottom,#000b,transparent)}
+.reels-tabs{display:flex;align-items:center;gap:18px;font-size:19px;font-weight:700}
+.reels-tab-btn{background:none;border:0;color:#ffffff88;font-size:19px;font-weight:700;padding:0;text-shadow:0 2px 8px #000;display:flex;align-items:center;gap:6px}
+.reels-tab-btn.active{color:#fff}
+.friends-stack{display:inline-flex;align-items:center}
+.friends-stack span{width:18px;height:18px;border-radius:50%;background:#333;border:1.5px solid #000;font-size:9px;display:grid;place-items:center;margin-left:-5px;overflow:hidden}
+.friends-stack span:first-child{margin-left:0}
+.reel-follow-btn{background:transparent;border:1.5px solid #ffffffcc;color:#fff;border-radius:8px;padding:4px 12px;font-size:12px;font-weight:700;margin-left:6px}
+.reel-follow-btn.following{border-color:#ffffff55;color:#ffffffcc}
+.reel-side{display:flex;flex-direction:column;gap:16px;align-items:center;pointer-events:auto}
+.reel-act{background:none;border:0;color:#fff;display:flex;flex-direction:column;align-items:center;gap:3px;filter:drop-shadow(0 2px 6px #000c);padding:0}
+.reel-act svg{width:27px;height:27px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.reel-act.liked svg{fill:#ff3040;stroke:#ff3040}
+.reel-act.saved svg{fill:#fff;stroke:#fff}
+.reel-act span{font-size:11px;font-weight:600;color:#fff}
+.reel-disc{width:28px;height:28px;border-radius:6px;border:2px solid #fff;overflow:hidden;background:#222;display:grid;place-items:center;font-size:12px;margin-top:2px}
+.reel-disc img{width:100%;height:100%;object-fit:cover}
 </style></head><body><div class="app">
 <header id="mainHeader">
   <div class="logo" onclick="go('feed')" style="cursor:pointer">Quickgram</div>
@@ -118,9 +136,13 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 
 <!-- Reels Vertical Feed -->
 <section id="reels" class="screen">
-  <div style="position:fixed;top:0;left:50%;transform:translateX(-50%);width:min(480px,100%);z-index:15;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;pointer-events:none">
-    <b style="font-size:20px;text-shadow:0 2px 8px #000">Reels</b>
-    <button class="h-btn" style="pointer-events:auto;font-size:24px;text-shadow:0 2px 8px #000" onclick="$('createMenuModal').classList.add('show')" title="Create">＋</button>
+  <div class="reels-top-bar">
+    <button class="h-btn" style="font-size:26px;text-shadow:0 2px 8px #000" onclick="$('createMenuModal').classList.add('show')" title="Create">＋</button>
+    <div class="reels-tabs">
+      <button id="reelTabAll" class="reels-tab-btn active" onclick="switchReelFilter('all')">Reels</button>
+      <button id="reelTabFriends" class="reels-tab-btn" onclick="switchReelFilter('friends')">Friends <span class="friends-stack"><span>👤</span><span>👤</span></span></button>
+    </div>
+    <div style="width:28px"></div>
   </div>
   <div id="reelsList" class="reels-feed"></div>
 </section>
@@ -235,7 +257,7 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
     <div class="row"><span>Privacy Policy</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/privacy-policy.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
     <div class="row"><span>Terms of Service</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/terms.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
     <div class="row"><span>Report a problem</span><button class="btn2" onclick="reportPrompt()">Report</button></div>
-    <div class="row"><span>Version</span><b>3.0.7</b></div>
+    <div class="row"><span>Version</span><b>3.0.8</b></div>
     <button class="btn btn-danger" style="margin-top:14px" onclick="logout()">Log out</button>
   </div>
 </section>
@@ -252,6 +274,17 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 </div>
 
 <!-- Modals -->
+
+<div id="reelCommentModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <div style="text-align:center;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)">Comments</div>
+  <div id="reelCommentList" style="margin:12px 0;max-height:45vh;overflow:auto"></div>
+  <div style="display:flex;gap:8px"><input id="reelCommentText" class="field" style="margin:0;flex:1" maxlength="300" placeholder="Add a comment..." onkeydown="if(event.key==='Enter')sendReelComment()"><button id="sendReelCommentBtn" style="background:none;border:0;color:var(--blue);font-weight:700" onclick="sendReelComment()">Post</button></div>
+</div></div>
+
+<div id="reelOptionsModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <div id="reelOptionsBody"></div>
+</div></div>
+
 
 <div id="createMenuModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
   <div style="text-align:center;font-weight:700;padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:10px">Create</div>
