@@ -46,6 +46,18 @@ service cloud.firestore {
       }
     }
 
+    match /reels/{reelId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.authorId == request.auth.uid;
+      allow update: if signedIn();
+      allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
+
+      match /likes/{likeUserId} {
+        allow read: if signedIn();
+        allow write: if signedIn() && request.auth.uid == likeUserId;
+      }
+    }
+
     match /stories/{storyId} {
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.authorId == request.auth.uid;
@@ -59,7 +71,8 @@ service cloud.firestore {
     }
 
     match /chats/{chatId}/messages/{msgId} {
-      allow read, create: if signedIn() && chatId.matches('.*' + request.auth.uid + '.*');
+      allow read, create, update: if signedIn() && chatId.matches('.*' + request.auth.uid + '.*');
+      allow delete: if signedIn() && resource.data.senderId == request.auth.uid;
     }
 
     match /reports/{reportId} {
