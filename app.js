@@ -107,9 +107,7 @@ window.googleLogin = async () => {
 
     const res = await SocialLogin.login({
       provider: 'google',
-      options: {
-        scopes: ['email', 'profile']
-      }
+      options: {}
     });
 
     const idToken = res?.result?.idToken;
@@ -125,8 +123,7 @@ window.googleLogin = async () => {
     $('authMsg').textContent = 'Error: ' + (e.code || '') + ' | ' + (e.message || '') + ' | ' + details;
   }
 };
-
-      
+     
 window.go = id => {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
   document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', ['feed', 'discover', 'create', 'inbox', 'profile'][i] === id));
