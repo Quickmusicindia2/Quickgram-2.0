@@ -59,15 +59,43 @@ window.toggleAuth = () => {
 
 window.authAction = async () => {
   if (!configured) { $('authMsg').textContent = 'Firebase is not configured yet.'; return; }
-  let email = $('email').value.trim(), password = $('password').value, name = $('displayName').value.trim();
+  let identifier = $('email').value.trim(), password = $('password').value;
   if (password.length < 8) { $('authMsg').textContent = 'Use a password with at least 8 characters.'; return; }
   try {
     if (signup) {
-      if (name.length < 2) throw Error('Enter a display name (at least 2 characters).');
-      let cred = await createUserWithEmailAndPassword(auth, email, password);
-      await setDoc(doc(db, 'users', cred.user.uid), { displayName: name, bio: '', website: '', isPrivate: true, createdAt: serverTimestamp() });
+      let name = $('displayName').value.trim();
+      let uname = $('usernameInput').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+      if (name.length < 2) throw Error('Enter a valid full name.');
+      if (uname.length < 3) throw Error('Username must be at least 3 characters (letters, numbers, underscores).');
+
+      // Check if username is already taken
+      const unameSnap = await getDocs(query(collection(db, 'users'), where('username', '==', uname), limit(1)));
+      if (!unameSnap.empty) throw Error('Username @' + uname + ' is already taken. Choose another.');
+
+      let loginEmail = identifier;
+      if (!loginEmail.includes('@')) throw Error('Enter a valid email address for registration.');
+
+      let cred = await createUserWithEmailAndPassword(auth, loginEmail, password);
+      await setDoc(doc(db, 'users', cred.user.uid), {
+        displayName: name,
+        username: uname,
+        bio: '',
+        website: '',
+        isPrivate: true,
+        createdAt: serverTimestamp()
+      });
     } else {
-      await signInWithEmailAndPassword(auth, email, password);
+      let loginEmail = identifier;
+      // If user typed a username instead of email, lookup their email from Firestore
+      if (!loginEmail.includes('@')) {
+        const qSnap = await getDocs(query(collection(db, 'users'), where('username', '==', loginEmail.toLowerCase()), limit(1)));
+        if (qSnap.empty) throw Error('Username not found.');
+        // We need email to sign in with Firebase Auth. We can store email in user doc or prompt email.
+        // For security, let's look up doc data. If email is stored:
+        loginEmail = qSnap.docs[0].data().email;
+        if (!loginEmail) throw Error('Please login using your registered email address.');
+      }
+      await signInWithEmailAndPassword(auth, loginEmail, password);
     }
     $('authMsg').textContent = '';
   } catch (e) { $('authMsg').textContent = e.message; }
@@ -77,7 +105,22 @@ async function ensureUser() {
   let r = doc(db, 'users', user.uid), s = await getDoc(r);
   if (!s.exists()) {
     const fallbackName = user.displayName || (user.email ? user.email.split('@')[0] : 'Member');
-    await setDoc(r, { displayName: fallbackName, photoURL: user.photoURL || '', bio: '', website: '', isPrivate: true, createdAt: serverTimestamp() });
+    let baseUname = (user.email ? user.email.split('@')[0] : 'user').toLowerCase().replace(/[^a-z0-9_]/g, '') + Math.floor(Math.random() * 900 + 100);
+    await setDoc(r, {
+      displayName: fallbackName,
+      username: baseUname,
+      email: user.email || '',
+      photoURL: user.photoURL || '',
+      bio: '',
+      website: '',
+      isPrivate: true,
+      createdAt: serverTimestamp()
+    });
+  } else {
+    // Ensure existing user doc has email field updated
+    if (user.email && !s.data().email) {
+      await updateDoc(r, { email: user.email });
+    }
   }
 }
 
@@ -414,7 +457,8 @@ async function loadProfile() {
   const name = d.displayName || user.displayName || 'Member';
   const photo = d.photoURL || user.photoURL || '';
   const isPrivate = d.isPrivate !== false;
-  $('profTopUsername').textContent = name + (isPrivate ? ' 🔒' : '');
+  const uname = d.username ? '@' + d.username : '';
+  $('profTopUsername').textContent = uname || (name + (isPrivate ? ' 🔒' : ''));
   const pBtn = $('privacyToggleBtn');
   if (pBtn) { pBtn.textContent = isPrivate ? 'Private 🔒' : 'Public 🌐'; pBtn.classList.toggle('active-state', isPrivate); }
   $('myName').textContent = name;
