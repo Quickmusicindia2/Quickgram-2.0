@@ -130,7 +130,7 @@ window.go = id => {
   if (id !== 'reels') stopAllReelsAudio();
   if (id !== 'chat' && chatUnsub) { chatUnsub(); chatUnsub = null; }
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
-  const navOrder = ['feed', 'discover', 'create', 'reels', 'profile'];
+  const navOrder = ['feed', 'reels', 'inbox', 'discover', 'profile'];
   document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', navOrder[i] === id));
   $('mainHeader').classList.toggle('hidden', id !== 'feed');
   if (id === 'feed') { loadStories(); loadFeed(); }
