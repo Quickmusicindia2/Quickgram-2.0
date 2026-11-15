@@ -96,22 +96,23 @@ let socialLoginInitialized = false;
 window.googleLogin = async () => {
   $('authMsg').textContent = 'Opening Google Sign-In...';
   try {
-    if (!socialLoginInitialized) {
-      await SocialLogin.initialize({
-        google: {
-          webClientId: WEB_CLIENT_ID,
-          mode: 'online',
-        },
-      });
-      socialLoginInitialized = true;
+  
+if (!socialLoginInitialized) {
+  await SocialLogin.initialize({
+    google: {
+      webClientId: WEB_CLIENT_ID,
+      mode: 'online',
+      skipAuthOnlyAuthorizationAfterSignIn: true
     }
-    const res = await SocialLogin.initialize({
-  google: {
-    webClientId: WEB_CLIENT_ID,
-    mode: 'online',
-    skipAuthOnlyAuthorizationAfterSignIn: true
-  }
-    });
+  });
+
+  socialLoginInitialized = true;
+}
+
+const res = await SocialLogin.login({
+  provider: 'google',
+  options: {}
+});
     const idToken = res?.result?.idToken;
     if (!idToken) {
       throw new Error('No ID token received: ' + JSON.stringify(res));
