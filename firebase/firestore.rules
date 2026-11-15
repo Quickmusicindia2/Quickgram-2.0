@@ -1,0 +1,69 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == userId;
+
+      match /followers/{followerId} {
+        allow read: if signedIn();
+        allow write: if signedIn() && (request.auth.uid == userId || request.auth.uid == followerId);
+      }
+
+      match /following/{followingId} {
+        allow read: if signedIn();
+        allow write: if signedIn() && (request.auth.uid == userId || request.auth.uid == followingId);
+      }
+
+      match /blocked/{blockedId} {
+        allow read, write: if signedIn() && request.auth.uid == userId;
+      }
+
+      match /saved/{postId} {
+        allow read, write: if signedIn() && request.auth.uid == userId;
+      }
+    }
+
+    match /posts/{postId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.authorId == request.auth.uid;
+      allow update: if signedIn();
+      allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
+
+      match /likes/{likeUserId} {
+        allow read: if signedIn();
+        allow write: if signedIn() && request.auth.uid == likeUserId;
+      }
+
+      match /comments/{commentId} {
+        allow read: if signedIn();
+        allow create: if signedIn() && request.resource.data.authorId == request.auth.uid;
+        allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
+      }
+    }
+
+    match /stories/{storyId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.authorId == request.auth.uid;
+      allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
+    }
+
+    match /followRequests/{reqId} {
+      allow read: if signedIn() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.from == request.auth.uid;
+      allow delete: if signedIn() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+    }
+
+    match /chats/{chatId}/messages/{msgId} {
+      allow read, create: if signedIn() && chatId.matches('.*' + request.auth.uid + '.*');
+    }
+
+    match /reports/{reportId} {
+      allow create: if signedIn();
+    }
+  }
+}
