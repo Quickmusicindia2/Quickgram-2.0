@@ -1,7 +1,7 @@
 import { SocialLogin } from "@capgo/capacitor-social-login";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, GoogleAuthProvider, signInWithCredential, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
-import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, query, where, orderBy, limit, serverTimestamp, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, query, where, orderBy, limit, serverTimestamp, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDL3otcaTjCGQ0JQAieCHIpXHkf6fNggBU",
@@ -16,7 +16,10 @@ const firebaseConfig = {
 const WEB_CLIENT_ID = "1093661213076-tamc8b00krg3eq1esrn2kavn1673iqmo.apps.googleusercontent.com";
 const configured = !Object.values(firebaseConfig).some(v => String(v).includes("PASTE_"));
 
-let app, auth, db, user = null, signup = true, commentPost = null, selectedImageData = '', selectedAvatarData = '';
+let app, auth, db, user = null, signup = true, commentPost = null;
+let selectedImageData = '', selectedAvatarData = '', selectedStoryData = '';
+let activeChatId = null, chatUnsub = null;
+let activeStories = [], currentStoryIdx = 0;
 
 if (configured) {
   app = initializeApp(firebaseConfig);
@@ -32,6 +35,7 @@ if (configured) {
       go('feed');
       loadRequests();
     } else {
+      if (chatUnsub) { chatUnsub(); chatUnsub = null; }
       document.getElementById('nav').classList.add('hidden');
       go('auth');
     }
@@ -123,9 +127,10 @@ window.googleLogin = async () => {
 };
 
 window.go = id => {
+  if (id !== 'chat' && chatUnsub) { chatUnsub(); chatUnsub = null; }
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
   document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', ['feed', 'discover', 'create', 'inbox', 'profile'][i] === id));
-  if (id === 'feed') loadFeed();
+  if (id === 'feed') { loadStories(); loadFeed(); }
   if (id === 'discover') searchUsers();
   if (id === 'inbox') loadChats();
   if (id === 'profile') loadProfile();
@@ -139,7 +144,6 @@ window.logout = async () => {
   await signOut(auth);
 };
 
-// Helper: compress image file to Base64
 function compressImage(file, maxDim, quality, cb) {
   const reader = new FileReader();
   reader.onload = e => {
@@ -178,7 +182,6 @@ window.clearPhoto = () => {
   $('photoPreviewWrap').classList.add('hidden');
 };
 
-// Profile Edit & Avatar Upload
 window.openEditProfile = async () => {
   const s = await getDoc(doc(db, 'users', user.uid));
   const d = s.data() || {};
@@ -223,6 +226,119 @@ function avatarHtml(photoURL, name, cls = 'avatar') {
     ? `<div class="${cls}"><img src="${photoURL}" alt="Avatar"></div>`
     : `<div class="${cls}">${esc((name || 'Q')[0].toUpperCase())}</div>`;
 }
+
+// 24-Hour Stories
+window.openCreateStory = () => {
+  selectedStoryData = '';
+  $('storyInput').value = '';
+  $('storyTextInput').value = '';
+  $('createStoryModal').classList.add('show');
+};
+
+window.handleStorySelect = event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  compressImage(file, 800, 0.7, dataUrl => {
+    selectedStoryData = dataUrl;
+    alert('Story photo ready! Tap "Share Story".');
+  });
+};
+
+window.publishStory = async () => {
+  const text = $('storyTextInput').value.trim();
+  if (!selectedStoryData && !text) {
+    alert('Choose a photo or write text for your story.');
+    return;
+  }
+  $('publishStoryBtn').disabled = true;
+  try {
+    const me = await getDoc(doc(db, 'users', user.uid));
+    const md = me.data() || {};
+    await addDoc(collection(db, 'stories'), {
+      authorId: user.uid,
+      authorName: md.displayName || user.displayName || 'Member',
+      authorPhoto: md.photoURL || user.photoURL || '',
+      imageData: selectedStoryData || '',
+      text,
+      expiresAt: Date.now() + 24 * 60 * 60 * 1000,
+      createdAt: serverTimestamp()
+    });
+    $('createStoryModal').classList.remove('show');
+    loadStories();
+  } catch (e) {
+    alert(e.message);
+  } finally {
+    $('publishStoryBtn').disabled = false;
+  }
+};
+
+async function loadStories() {
+  if (!user) return;
+  try {
+    const following = await getDocs(collection(db, 'users', user.uid, 'following'));
+    const ids = [user.uid, ...following.docs.map(x => x.id)];
+    const now = Date.now();
+    let list = [];
+    for (let i = 0; i < ids.length; i += 10) {
+      const batch = ids.slice(i, i + 10);
+      const snap = await getDocs(query(collection(db, 'stories'), where('authorId', 'in', batch), limit(30)));
+      snap.docs.forEach(d => {
+        const data = d.data();
+        if ((data.expiresAt || 0) > now) list.push({ id: d.id, ...data });
+      });
+    }
+    list.sort((a, b) => (b.expiresAt || 0) - (a.expiresAt || 0));
+    activeStories = list;
+
+    const addBtn = `<div class="story" onclick="openCreateStory()"><div class="bubble">＋</div>Your story</div>`;
+    const items = list.map((st, idx) => `
+      <div class="story" onclick="viewStory(${idx})">
+        <div class="story-ring">${avatarHtml(st.authorPhoto, st.authorName, 'bubble')}</div>
+        <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(st.authorId === user.uid ? 'You' : st.authorName)}</div>
+      </div>`).join('');
+    $('storiesBar').innerHTML = addBtn + items;
+  } catch (_) {}
+}
+
+window.viewStory = idx => {
+  currentStoryIdx = idx;
+  renderStoryViewer();
+  $('storyViewer').classList.add('show');
+};
+
+function renderStoryViewer() {
+  const st = activeStories[currentStoryIdx];
+  if (!st) { closeStoryViewer(); return; }
+  $('svName').textContent = st.authorName || 'Member';
+  $('svTime').textContent = `${currentStoryIdx + 1} / ${activeStories.length}`;
+  $('svAvatar').innerHTML = st.authorPhoto ? `<img src="${st.authorPhoto}" alt="Avatar">` : esc((st.authorName || 'Q')[0].toUpperCase());
+  $('svMedia').innerHTML = st.imageData
+    ? `<img src="${st.imageData}" alt="Story">`
+    : `<div class="textcard" style="font-size:24px">${esc(st.text || '')}</div>`;
+  $('svCaption').textContent = st.imageData ? (st.text || '') : '';
+  $('svDeleteBtn').classList.toggle('hidden', st.authorId !== user.uid);
+}
+
+window.nextStory = () => {
+  if (currentStoryIdx + 1 < activeStories.length) {
+    currentStoryIdx++;
+    renderStoryViewer();
+  } else {
+    closeStoryViewer();
+  }
+};
+
+window.deleteCurrentStory = async () => {
+  const st = activeStories[currentStoryIdx];
+  if (!st || !confirm('Delete this story?')) return;
+  await deleteDoc(doc(db, 'stories', st.id));
+  closeStoryViewer();
+  loadStories();
+};
+
+window.closeStoryViewer = () => {
+  $('storyViewer').classList.remove('show');
+};
 
 async function loadProfile() {
   let s = await getDoc(doc(db, 'users', user.uid)), d = s.data() || {};
@@ -377,7 +493,6 @@ window.sendComment = async () => {
   openComments(commentPost);
 };
 
-// Smart Discover with Following / Requested / Follow states
 window.searchUsers = async () => {
   if (!user) return;
   let qtext = ($('searchBox').value || '').toLowerCase();
@@ -448,8 +563,6 @@ window.unfollowUser = async uid => {
     alert(e.message);
   }
 };
-
-// Notifications with sender's real name, photo, Accept & Decline
 async function loadRequests() {
   if (!user) return;
   let s = await getDocs(query(collection(db, 'followRequests'), where('to', '==', user.uid)));
@@ -498,7 +611,6 @@ window.reportPost = async id => {
   await addDoc(collection(db, 'reports'), { reporterId: user.uid, postId: id, reason: reason.slice(0, 300), createdAt: serverTimestamp(), status: 'open' });
   alert('Report submitted.');
 };
-
 window.reportPrompt = async () => {
   let reason = prompt('Describe the issue (do not include private details):');
   if (reason) await addDoc(collection(db, 'reports'), { reporterId: user.uid, reason: reason.slice(0, 300), createdAt: serverTimestamp(), status: 'open' });
@@ -512,14 +624,80 @@ window.sharePost = id => {
   else alert('Post link: ' + url);
 };
 
+// Real-Time Mutual-Follow Direct Messaging
 async function loadChats() {
   if (!user) return;
-  $('chatList').innerHTML = '<div class="card muted">Mutual-follow real-time chat will be enabled in Phase 3!</div>';
-}
+  $('chatList').innerHTML = '<div class="card muted">Loading connections...</div>';
+  try {
+    const [followingSnap, followersSnap] = await Promise.all([
+      getDocs(collection(db, 'users', user.uid, 'following')),
+      getDocs(collection(db, 'users', user.uid, 'followers'))
+    ]);
+    const followerIds = new Set(followersSnap.docs.map(d => d.id));
+    const mutualIds = followingSnap.docs.map(d => d.id).filter(id => followerIds.has(id));
 
-window.sendMessage = () => alert('Messaging UI will be enabled in Phase 3.');
+    if (!mutualIds.length) {
+      $('chatList').innerHTML = '<div class="card muted">No mutual connections yet. Follow someone and have them follow you back to unlock real-time chat!</div>';
+      return;
+    }
+
+    const cards = await Promise.all(mutualIds.map(async uid => {
+      const uSnap = await getDoc(doc(db, 'users', uid));
+      const ud = uSnap.data() || {};
+      const name = ud.displayName || 'Member';
+      return `<div class="card row" style="cursor:pointer" onclick="openChat('${uid}', '${esc(name).replace(/'/g, "\\'")}')">
+        <div style="display:flex;align-items:center;gap:10px">
+          ${avatarHtml(ud.photoURL, name)}
+          <div><b>${esc(name)}</b><div class="muted small">Tap to message</div></div>
+        </div>
+        <span class="muted">›</span>
+      </div>`;
+    }));
+    $('chatList').innerHTML = cards.join('');
+  } catch (e) {
+    $('chatList').innerHTML = `<div class="card muted">Error loading chats: ${esc(e.message)}</div>`;
+  }
+}
+window.openChat = (otherUid, otherName) => {
+  activeChatId = [user.uid, otherUid].sort().join('_');
+  $('chatTitle').textContent = otherName;
+  $('messages').innerHTML = '<div class="muted small">Loading messages...</div>';
+  go('chat');
+
+  if (chatUnsub) chatUnsub();
+  const q = query(collection(db, 'chats', activeChatId, 'messages'), orderBy('createdAt', 'asc'), limit(100));
+  chatUnsub = onSnapshot(q, snap => {
+    const box = $('messages');
+    box.innerHTML = snap.docs.map(d => {
+      const m = d.data();
+      const cls = m.senderId === user.uid ? 'me' : 'them';
+      return `<div class="msg ${cls}">${esc(m.text || '')}</div>`;
+    }).join('') || '<div class="muted small">Say hello! Messages appear in real time.</div>';
+    box.scrollTop = box.scrollHeight;
+  });
+};
+window.closeChat = () => {
+  if (chatUnsub) { chatUnsub(); chatUnsub = null; }
+  go('inbox');
+};
+
+window.sendMessage = async () => {
+  if (!activeChatId || !user) return;
+  const input = $('messageText');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  try {
+    await addDoc(collection(db, 'chats', activeChatId, 'messages'), {
+      senderId: user.uid,
+      text,
+      createdAt: serverTimestamp()
+    });
+  } catch (e) {
+    alert(e.message);
+  }
+};
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-      }
-      
+}
