@@ -267,7 +267,7 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
     <div class="row"><span>Privacy Policy</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/privacy-policy.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
     <div class="row"><span>Terms of Service</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/terms.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
     <div class="row"><span>Report a problem</span><button class="btn2" onclick="reportPrompt()">Report</button></div>
-    <div class="row"><span>Version</span><b>3.1.2</b></div>
+    <div class="row"><span>Version</span><b>3.1.3</b></div>
     <button class="btn btn-danger" style="margin-top:14px" onclick="logout()">Log out</button>
   </div>
 </section>
@@ -284,6 +284,14 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 </div>
 
 <!-- Modals -->
+
+<div id="liveModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="text-align:center;padding:24px">
+  <div style="font-size:48px;margin-bottom:10px">🔴</div>
+  <b>Go Live on Quickgram</b>
+  <p class="muted small" style="margin:10px 0 20px">Broadcast live video to your followers and friends instantly.</p>
+  <button class="btn btn-danger" onclick="startLiveBroadcast()">Start Live Video</button>
+</div></div>
+
 
 <div id="postOptionsModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="background:#1c1c1c">
   <div style="width:36px;height:4px;background:#555;border-radius:2px;margin:0 auto 14px"></div>
@@ -312,15 +320,26 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 </div></div>
 
 
-<div id="createMenuModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
-  <div style="text-align:center;font-weight:700;padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:10px">Create</div>
-  <div class="row" style="cursor:pointer;border-radius:10px" onclick="$('createMenuModal').classList.remove('show');go('create')">
-    <div style="display:flex;align-items:center;gap:14px"><span style="font-size:24px">⊞</span><div><b>Post</b><div class="small muted">Share a photo or thought to your feed</div></div></div>
-    <span class="muted">›</span>
-  </div>
-  <div class="row" style="cursor:pointer;border-radius:10px" onclick="$('createMenuModal').classList.remove('show');openCreateReel()">
-    <div style="display:flex;align-items:center;gap:14px"><span style="font-size:24px">▶</span><div><b>Reel</b><div class="small muted">Share a short video (up to 30s, 20MB)</div></div></div>
-    <span class="muted">›</span>
+<div id="createMenuModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="background:#1c1c1c">
+  <div style="width:36px;height:4px;background:#555;border-radius:2px;margin:0 auto 14px"></div>
+  <div style="text-align:center;font-weight:700;font-size:16px;margin-bottom:16px">Create</div>
+  <div class="ig-mlist">
+    <div class="ig-mitem" onclick="$('createMenuModal').classList.remove('show');go('create')">
+      <span style="font-size:22px">⊞</span>
+      <div><b>Post</b><div class="small muted">Share a photo or thought to your feed</div></div>
+    </div>
+    <div class="ig-mitem" onclick="$('createMenuModal').classList.remove('show');openCreateStory()">
+      <span style="font-size:22px">📸</span>
+      <div><b>Story</b><div class="small muted">Share a photo or text that disappears in 24 hours</div></div>
+    </div>
+    <div class="ig-mitem" onclick="$('createMenuModal').classList.remove('show');openCreateReel()">
+      <span style="font-size:22px">▶</span>
+      <div><b>Reel</b><div class="small muted">Share a short video (up to 30s, 20MB)</div></div>
+    </div>
+    <div class="ig-mitem" onclick="$('createMenuModal').classList.remove('show');openLiveModal()">
+      <span style="font-size:22px">🔴</span>
+      <div><b>Live</b><div class="small muted">Go live with your followers in real-time</div></div>
+    </div>
   </div>
 </div></div>
 
