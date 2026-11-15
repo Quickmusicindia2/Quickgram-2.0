@@ -119,7 +119,7 @@ window.googleLogin = async () => {
 window.go = id => {
   if (id !== 'chat' && chatUnsub) { chatUnsub(); chatUnsub = null; }
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
-  const navOrder = ['feed', 'discover', 'create', 'notifications', 'profile'];
+  const navOrder = ['feed', 'discover', 'create', 'reels', 'profile'];
   document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', navOrder[i] === id));
   $('mainHeader').classList.toggle('hidden', id !== 'feed');
   if (id === 'feed') { loadStories(); loadFeed(); }
@@ -127,6 +127,7 @@ window.go = id => {
   if (id === 'inbox') loadChats();
   if (id === 'profile') loadProfile();
   if (id === 'notifications') { loadRequests(); loadActivity(); }
+  if (id === 'reels') loadReels();
 };
 
 window.logout = async () => {
@@ -834,10 +835,16 @@ window.openChat = (otherUid, otherName) => {
     const box = $('messages');
     box.innerHTML = snap.docs.map(d => {
       const m = d.data();
-      const cls = m.senderId === user.uid ? 'me' : 'them';
+      const isMe = m.senderId === user.uid;
+      const cls = isMe ? 'me' : 'them';
       const imgTag = m.imageData ? `<img src="${m.imageData}" alt="Chat photo">` : '';
-      return `<div class="msg ${cls}">${imgTag}${esc(m.text || '')}</div>`;
-    }).join('') || '<div class="muted small" style="text-align:center;margin-top:20px">Say hi 👋</div>';
+      const heartTag = m.liked ? `<span>❤️</span>` : '';
+      const actionAttr = isMe
+        ? `onclick="unsendMessage('${d.id}')"`
+        : `ondblclick="toggleChatHeart('${d.id}', ${!!m.liked})"`;
+      const hint = isMe ? '<div class="msg-meta">Tap to unsend ' + heartTag + '</div>' : (m.liked ? '<div class="msg-meta">❤️</div>' : '');
+      return `<div class="msg ${cls}" ${actionAttr}>${imgTag}${esc(m.text || '')}${hint}</div>`;
+    }).join('') || '<div class="muted small" style="text-align:center;margin-top:20px">Say hi 👋 (Double-tap to ❤️, tap yours to unsend)</div>';
     box.scrollTop = box.scrollHeight;
   });
 };
@@ -879,4 +886,149 @@ window.triggerHeartBurst = el => {
   h.textContent = '❤️';
   el.appendChild(h);
   setTimeout(() => h.remove(), 700);
+};
+
+// Chat Unsend & Heart Reaction
+window.unsendMessage = async msgId => {
+  if (!activeChatId || !confirm('Unsend this message?')) return;
+  try {
+    await deleteDoc(doc(db, 'chats', activeChatId, 'messages', msgId));
+  } catch (e) { alert(e.message); }
+};
+
+window.toggleChatHeart = async (msgId, currentLiked) => {
+  if (!activeChatId) return;
+  try {
+    await updateDoc(doc(db, 'chats', activeChatId, 'messages', msgId), { liked: !currentLiked });
+  } catch (_) {}
+};
+
+// Reels / Short Videos
+let selectedReelData = '', selectedReelType = '';
+
+window.openCreateReel = () => {
+  selectedReelData = ''; selectedReelType = '';
+  $('reelMediaInput').value = '';
+  $('reelCaptionInput').value = '';
+  $('reelAudioInput').value = '';
+  $('reelMediaStatus').textContent = 'Supports short clips (under 15s) or vertical photos.';
+  $('createReelModal').classList.add('show');
+};
+
+window.handleReelMediaSelect = event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  if (file.type.startsWith('video/')) {
+    if (file.size > 900 * 1024) {
+      alert('Please choose a short video clip under 900 KB (around 5-10 seconds) for fast playback.');
+      event.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = e => {
+      selectedReelData = e.target.result;
+      selectedReelType = 'video';
+      $('reelMediaStatus').textContent = '✅ Video ready (' + Math.round(file.size / 1024) + ' KB)';
+    };
+    reader.readAsDataURL(file);
+  } else {
+    $('reelMediaStatus').textContent = 'Optimizing vertical photo...';
+    compressImage(file, 900, 0.74, dataUrl => {
+      selectedReelData = dataUrl;
+      selectedReelType = 'image';
+      $('reelMediaStatus').textContent = '✅ Reel photo ready!';
+    });
+  }
+};
+
+window.publishReel = async () => {
+  if (!user) return;
+  const caption = $('reelCaptionInput').value.trim();
+  const audio = $('reelAudioInput').value.trim() || 'Original Audio';
+  if (!selectedReelData) { alert('Please select a video or photo for your Reel.'); return; }
+  $('publishReelBtn').disabled = true;
+  try {
+    const me = await getDoc(doc(db, 'users', user.uid));
+    const md = me.data() || {};
+    await addDoc(collection(db, 'reels'), {
+      authorId: user.uid,
+      authorName: md.displayName || user.displayName || 'Member',
+      authorPhoto: md.photoURL || user.photoURL || '',
+      mediaData: selectedReelData,
+      mediaType: selectedReelType,
+      caption,
+      audio,
+      likeCount: 0,
+      createdAt: serverTimestamp()
+    });
+    $('createReelModal').classList.remove('show');
+    loadReels();
+  } catch (e) { alert(e.message); }
+  finally { $('publishReelBtn').disabled = false; }
+};
+
+async function loadReels() {
+  if (!user) return;
+  const list = $('reelsList');
+  list.innerHTML = '<div style="height:70vh;display:grid;place-items:center" class="muted">Loading Reels...</div>';
+  try {
+    const snap = await getDocs(query(collection(db, 'reels'), limit(30)));
+    const docs = snap.docs
+      .filter(d => !blockedSet.has(d.data().authorId))
+      .sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0));
+
+    if (!docs.length) {
+      list.innerHTML = '<div style="height:75vh;display:grid;place-items:center;text-align:center;padding:24px"><div><div style="font-size:42px;margin-bottom:10px">🎬</div><b>No Reels Yet</b><p class="muted small">Tap the 📷 icon at the top-right to post the first Reel!</p></div></div>';
+      return;
+    }
+
+    const html = await Promise.all(docs.map(async d => {
+      const r = d.data();
+      const likeSnap = await getDoc(doc(db, 'reels', d.id, 'likes', user.uid));
+      const isLiked = likeSnap.exists();
+      const isMine = r.authorId === user.uid;
+      const mediaTag = r.mediaType === 'video'
+        ? `<video src="${r.mediaData}" autoplay loop muted playsinline onclick="this.muted=!this.muted"></video>`
+        : `<img src="${r.mediaData}" alt="Reel">`;
+      return `<div class="reel-card" ondblclick="triggerHeartBurst(this);likeReel('${d.id}', true)">
+        ${mediaTag}
+        <div class="reel-overlay">
+          <div></div>
+          <div class="reel-bottom">
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;cursor:pointer" onclick="openUserProfile('${r.authorId}')">
+                ${avatarHtml(r.authorPhoto, r.authorName)}
+                <b>${esc(r.authorName || 'Member')}</b>
+              </div>
+              <div style="margin-bottom:6px;line-height:1.35">${esc(r.caption || '')}</div>
+              <div class="xs" style="opacity:.85">🎵 ${esc(r.audio || 'Original Audio')}</div>
+            </div>
+            <div class="reel-side">
+              <button class="reel-act" id="reellike-${d.id}" onclick="likeReel('${d.id}')">${isLiked ? '❤️' : '♡'}<span id="reelcnt-${d.id}">${r.likeCount || 0}</span></button>
+              ${isMine ? `<button class="reel-act" onclick="deleteReel('${d.id}')">🗑<span>Delete</span></button>` : ''}
+            </div>
+          </div>
+        </div>
+      </div>`;
+    }));
+    list.innerHTML = html.join('');
+  } catch (e) { list.innerHTML = `<div class="card muted">Reels error: ${esc(e.message)}</div>`; }
+}
+
+window.likeReel = async (id, onlyAdd = false) => {
+  try {
+    const l = doc(db, 'reels', id, 'likes', user.uid), s = await getDoc(l);
+    if (s.exists()) { if (onlyAdd) return; await deleteDoc(l); }
+    else { await setDoc(l, { userId: user.uid, createdAt: serverTimestamp() }); }
+    const all = await getDocs(collection(db, 'reels', id, 'likes'));
+    await updateDoc(doc(db, 'reels', id), { likeCount: all.size });
+    const btn = $('reellike-' + id);
+    if (btn) btn.innerHTML = `${!s.exists() ? '❤️' : '♡'}<span id="reelcnt-${id}">${all.size}</span>`;
+  } catch (e) { alert(e.message); }
+};
+
+window.deleteReel = async id => {
+  if (!confirm('Delete this Reel?')) return;
+  await deleteDoc(doc(db, 'reels', id));
+  loadReels();
 };
