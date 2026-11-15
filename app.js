@@ -524,6 +524,7 @@ async function loadFeed() {
       let snap = await getDocs(query(collection(db, 'posts'), where('authorId', 'in', batch), limit(30)));
       docs.push(...snap.docs);
     }
+    docs = docs.filter(d => !hiddenPostsSet.has(d.id));
     docs.sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0));
     const htmlList = await Promise.all(docs.map(async s => {
       const likeSnap = await getDoc(doc(db, 'posts', s.id, 'likes', user.uid));
@@ -587,7 +588,7 @@ function postHtml(id, p, isLiked) {
         ${avatarHtml(p.authorPhoto, p.authorName)}
         <div class="grow"><b style="font-size:13px">${esc(p.authorName || 'Member')}</b>${locHtml}</div>
       </div>
-      <button class="h-btn" style="font-size:18px" onclick="${isMine ? `deletePost('${id}')` : `reportPost('${id}')`}">${isMine ? '🗑' : '⋯'}</button>
+      <button class="h-btn" style="font-size:20px;font-weight:700" onclick="openPostOptions('${id}')">⋮</button>
     </div>
     <div class="postimg" ondblclick="triggerHeartBurst(this);likePost('${id}', true)">${mediaHtml}</div>
     <div class="actions">
@@ -1345,4 +1346,135 @@ window.deleteReel = async id => {
   if (!confirm('Delete this Reel?')) return;
   await deleteDoc(doc(db, 'reels', id));
   loadReels();
+};
+
+// Instagram Post 3-Dots Bottom Sheet Menu
+let hiddenPostsSet = new Set(JSON.parse(localStorage.getItem('qg_hidden_posts') || '[]'));
+let editingPostId = null;
+
+window.openPostOptions = async id => {
+  const snap = await getDoc(doc(db, 'posts', id));
+  if (!snap.exists()) return;
+  const p = snap.data();
+  const isMine = p.authorId === user.uid;
+  const isSaved = savedSet.has(id);
+
+  const topCards = `
+    <div class="ig-sheet-top">
+      <button class="ig-qcard" onclick="toggleSavePost('${id}');$('postOptionsModal').classList.remove('show')">
+        <span class="ico">🔖</span><span>${isSaved ? 'Saved' : 'Save'}</span>
+      </button>
+      <button class="ig-qcard" onclick="$('postOptionsModal').classList.remove('show');sharePost('${id}')">
+        <span class="ico">↗</span><span>Share</span>
+      </button>
+      <button class="ig-qcard" onclick="$('postOptionsModal').classList.remove('show');showPostQR('${id}', '${esc(p.authorName || 'Member').replace(/'/g, "\'")}')">
+        <span class="ico">📱</span><span>QR code</span>
+      </button>
+    </div>`;
+
+  const ownerItems = isMine ? `
+    <div class="ig-mlist">
+      <div class="ig-mitem" onclick="$('postOptionsModal').classList.remove('show');openEditPost('${id}')"><span>✏️</span><span>Edit</span></div>
+      <div class="ig-mitem danger" onclick="$('postOptionsModal').classList.remove('show');deletePost('${id}')"><span>🗑</span><span>Delete</span></div>
+    </div>` : '';
+
+  const generalItems = `
+    <div class="ig-mlist">
+      <div class="ig-mitem" onclick="$('postOptionsModal').classList.remove('show');showWhySeeingPost('${esc(p.authorName || 'Member').replace(/'/g, "\'")}', ${isMine})"><span>ⓘ</span><span>Why you're seeing this post</span></div>
+      ${!isMine ? `<div class="ig-mitem" onclick="$('postOptionsModal').classList.remove('show');markNotInterested('${id}')"><span>👁‍🗨</span><span>Not interested</span></div>` : ''}
+      <div class="ig-mitem" onclick="$('postOptionsModal').classList.remove('show');showAboutAccount('${p.authorId}')"><span>👤</span><span>About this account</span></div>
+      ${!isMine ? `<div class="ig-mitem danger" onclick="$('postOptionsModal').classList.remove('show');reportPost('${id}')"><span>⚠️</span><span>Report</span></div>` : ''}
+    </div>
+    <div class="ig-mlist">
+      <div class="ig-mitem" onclick="$('postOptionsModal').classList.remove('show');showContentPrefs()"><span>⚙️</span><span>Manage content preferences</span></div>
+    </div>`;
+
+  $('postOptionsBody').innerHTML = topCards + ownerItems + generalItems;
+  $('postOptionsModal').classList.add('show');
+};
+
+window.showPostQR = (id, authorName) => {
+  const url = `${location.origin}/#post-${id}`;
+  $('postInfoBody').innerHTML = `
+    <div style="text-align:center;font-weight:700;margin-bottom:8px">Post QR Code</div>
+    <div class="qr-box">
+      <img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(url)}" alt="QR Code" style="width:180px;height:180px;margin:auto;display:block">
+      <div style="font-weight:800;margin-top:10px;font-size:15px">@${esc(authorName)}</div>
+      <div style="font-size:11px;color:#555;margin-top:4px;word-break:break-all">${esc(url)}</div>
+    </div>
+    <button class="btn" onclick="sharePost('${id}')">Share Link</button>`;
+  $('postInfoModal').classList.add('show');
+};
+
+window.showWhySeeingPost = (authorName, isMine) => {
+  $('postInfoBody').innerHTML = `
+    <div style="text-align:center;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)">Why you're seeing this post</div>
+    <div style="padding:14px 4px;line-height:1.5">
+      ${isMine
+        ? 'You are seeing this post because <b>you shared it</b> on Quickgram.'
+        : `You are seeing this post because you follow <b>${esc(authorName)}</b> on Quickgram.`}
+    </div>`;
+  $('postInfoModal').classList.add('show');
+};
+
+window.markNotInterested = id => {
+  hiddenPostsSet.add(id);
+  localStorage.setItem('qg_hidden_posts', JSON.stringify([...hiddenPostsSet]));
+  const el = $('post-' + id);
+  if (el) el.innerHTML = `<div class="card" style="text-align:center"><div style="font-weight:700;margin-bottom:4px">Post hidden</div><div class="muted small" style="margin-bottom:10px">We'll show fewer posts like this.</div><button class="btn2" onclick="undoNotInterested('${id}')">Undo</button></div>`;
+};
+
+window.undoNotInterested = id => {
+  hiddenPostsSet.delete(id);
+  localStorage.setItem('qg_hidden_posts', JSON.stringify([...hiddenPostsSet]));
+  loadFeed();
+};
+
+window.showAboutAccount = async uid => {
+  const snap = await getDoc(doc(db, 'users', uid));
+  const d = snap.data() || {};
+  const joined = d.createdAt?.seconds ? new Date(d.createdAt.seconds * 1000).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : '2026';
+  $('postInfoBody').innerHTML = `
+    <div style="text-align:center;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)">About this account</div>
+    <div style="text-align:center;padding:16px 0">
+      <div style="display:inline-block">${avatarHtml(d.photoURL, d.displayName)}</div>
+      <div style="font-weight:700;font-size:16px;margin-top:8px">${esc(d.displayName || 'Member')}</div>
+      <div class="muted small">${esc(d.bio || '')}</div>
+    </div>
+    <div class="row"><span>📅 Date joined</span><b>${joined}</b></div>
+    <div class="row"><span>🔒 Account status</span><b>${d.isPrivate !== false ? 'Private' : 'Public'}</b></div>`;
+  $('postInfoModal').classList.add('show');
+};
+
+window.showContentPrefs = () => {
+  $('postInfoBody').innerHTML = `
+    <div style="text-align:center;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)">Content preferences</div>
+    <div class="row"><span>Hidden ("Not interested") posts</span><b>${hiddenPostsSet.size}</b></div>
+    <button class="btn2" style="width:100%;margin-top:10px" onclick="hiddenPostsSet.clear();localStorage.removeItem('qg_hidden_posts');$('postInfoModal').classList.remove('show');loadFeed()">Reset hidden posts</button>`;
+  $('postInfoModal').classList.add('show');
+};
+
+window.openEditPost = async id => {
+  editingPostId = id;
+  const snap = await getDoc(doc(db, 'posts', id));
+  const d = snap.data() || {};
+  $('editPostCaptionInput').value = d.caption || '';
+  $('editPostLocInput').value = d.location || '';
+  $('editPostModal').classList.add('show');
+};
+
+window.saveEditedPost = async () => {
+  if (!editingPostId) return;
+  const btn = $('saveEditPostBtn');
+  btn.disabled = true;
+  try {
+    await updateDoc(doc(db, 'posts', editingPostId), {
+      caption: $('editPostCaptionInput').value.trim(),
+      location: $('editPostLocInput').value.trim()
+    });
+    $('editPostModal').classList.remove('show');
+    loadFeed();
+    loadProfile();
+  } catch (e) { alert(e.message); }
+  finally { btn.disabled = false; }
 };
