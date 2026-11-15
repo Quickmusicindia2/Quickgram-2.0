@@ -114,6 +114,15 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 .reel-act span{font-size:11px;font-weight:600;color:#fff}
 .reel-disc{width:28px;height:28px;border-radius:6px;border:2px solid #fff;overflow:hidden;background:#222;display:grid;place-items:center;font-size:12px;margin-top:2px}
 .reel-disc img{width:100%;height:100%;object-fit:cover}
+
+.ig-sheet-top{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.ig-qcard{background:#262626;border:0;border-radius:14px;padding:14px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:600;color:#fff}
+.ig-qcard span.ico{font-size:22px}
+.ig-mlist{background:#262626;border-radius:14px;overflow:hidden;margin-bottom:10px}
+.ig-mitem{display:flex;align-items:center;gap:14px;padding:14px 16px;border-bottom:1px solid #333;cursor:pointer;font-size:14px}
+.ig-mitem:last-child{border-bottom:0}
+.ig-mitem.danger{color:#ff453a}
+.qr-box{background:#fff;color:#000;padding:20px;border-radius:16px;text-align:center;margin:10px 0}
 </style></head><body><div class="app">
 <header id="mainHeader">
   <div class="logo" onclick="go('feed')" style="cursor:pointer">Quickgram</div>
@@ -257,7 +266,7 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
     <div class="row"><span>Privacy Policy</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/privacy-policy.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
     <div class="row"><span>Terms of Service</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/terms.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
     <div class="row"><span>Report a problem</span><button class="btn2" onclick="reportPrompt()">Report</button></div>
-    <div class="row"><span>Version</span><b>3.0.8</b></div>
+    <div class="row"><span>Version</span><b>3.0.9</b></div>
     <button class="btn btn-danger" style="margin-top:14px" onclick="logout()">Log out</button>
   </div>
 </section>
@@ -274,6 +283,22 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 </div>
 
 <!-- Modals -->
+
+<div id="postOptionsModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="background:#1c1c1c">
+  <div style="width:36px;height:4px;background:#555;border-radius:2px;margin:0 auto 14px"></div>
+  <div id="postOptionsBody"></div>
+</div></div>
+
+<div id="postInfoModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <div id="postInfoBody"></div>
+</div></div>
+
+<div id="editPostModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b>Edit info</b><button id="saveEditPostBtn" style="background:none;border:0;color:var(--blue);font-weight:700" onclick="saveEditedPost()">Done</button></div>
+  <textarea id="editPostCaptionInput" class="field" rows="3" maxlength="500" placeholder="Write a caption..."></textarea>
+  <input id="editPostLocInput" class="field" maxlength="40" placeholder="📍 Location">
+</div></div>
+
 
 <div id="reelCommentModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
   <div style="text-align:center;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)">Comments</div>
