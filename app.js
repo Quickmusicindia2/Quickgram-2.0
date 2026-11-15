@@ -1128,45 +1128,98 @@ window.publishReel = async () => {
   }
 };
 
+let currentReelFilter = 'all', activeCommentReelId = null;
+
+window.switchReelFilter = mode => {
+  currentReelFilter = mode;
+  $('reelTabAll')?.classList.toggle('active', mode === 'all');
+  $('reelTabFriends')?.classList.toggle('active', mode === 'friends');
+  loadReels();
+};
+
 async function loadReels() {
   if (!user) return;
   const list = $('reelsList');
-  list.innerHTML = '<div style="height:70vh;display:grid;place-items:center" class="muted">Loading Reels...</div>';
+  list.innerHTML = '<div style="height:75vh;display:grid;place-items:center" class="muted">Loading Reels...</div>';
   try {
-    const snap = await getDocs(query(collection(db, 'reels'), limit(30)));
-    const docs = snap.docs
+    const [snap, followingSnap] = await Promise.all([
+      getDocs(query(collection(db, 'reels'), limit(40))),
+      getDocs(collection(db, 'users', user.uid, 'following'))
+    ]);
+    const followingSet = new Set(followingSnap.docs.map(d => d.id));
+
+    let docs = snap.docs
       .filter(d => !blockedSet.has(d.data().authorId))
       .sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0));
 
+    if (currentReelFilter === 'friends') {
+      docs = docs.filter(d => followingSet.has(d.data().authorId) || d.data().authorId === user.uid);
+    }
+
     if (!docs.length) {
-      list.innerHTML = '<div style="height:75vh;display:grid;place-items:center;text-align:center;padding:24px"><div><div style="font-size:42px;margin-bottom:10px">🎬</div><b>No Reels Yet</b><p class="muted small">Tap the 📷 icon at the top-right to post the first Reel!</p></div></div>';
+      list.innerHTML = `<div style="height:75vh;display:grid;place-items:center;text-align:center;padding:24px"><div><div style="font-size:42px;margin-bottom:10px">🎬</div><b>${currentReelFilter === 'friends' ? 'No Friends Reels Yet' : 'No Reels Yet'}</b><p class="muted small">Tap ＋ at the top-left to share a Reel!</p></div></div>`;
       return;
     }
 
     const html = await Promise.all(docs.map(async d => {
       const r = d.data();
-      const likeSnap = await getDoc(doc(db, 'reels', d.id, 'likes', user.uid));
+      const [likeSnap, commSnap] = await Promise.all([
+        getDoc(doc(db, 'reels', d.id, 'likes', user.uid)),
+        getDocs(query(collection(db, 'reels', d.id, 'comments'), limit(100)))
+      ]);
       const isLiked = likeSnap.exists();
+      const isSaved = savedSet.has('reel_' + d.id);
       const isMine = r.authorId === user.uid;
+      const isFollowing = followingSet.has(r.authorId);
+
       const mediaTag = r.mediaType === 'video'
         ? `<video src="${r.mediaData}" autoplay loop muted playsinline onclick="toggleReelMute(this)"></video><div class="mute-toast">🔇 Muted</div>`
         : `<img src="${r.mediaData}" alt="Reel">`;
+
+      const followPill = isMine ? '' : `<button class="reel-follow-btn ${isFollowing ? 'following' : ''}" onclick="toggleReelFollow('${r.authorId}', this)">${isFollowing ? 'Following' : 'Follow'}</button>`;
+      const discThumb = r.authorPhoto ? `<img src="${r.authorPhoto}" alt="Audio">` : `🎵`;
+
       return `<div class="reel-card" ondblclick="triggerHeartBurst(this);likeReel('${d.id}', true)">
         ${mediaTag}
         <div class="reel-overlay">
           <div></div>
           <div class="reel-bottom">
-            <div style="flex:1;min-width:0">
-              <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;cursor:pointer" onclick="openUserProfile('${r.authorId}')">
-                ${avatarHtml(r.authorPhoto, r.authorName)}
-                <b>${esc(r.authorName || 'Member')}</b>
+            <div style="flex:1;min-width:0;padding-right:8px">
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+                <div style="display:flex;align-items:center;gap:8px;cursor:pointer" onclick="openUserProfile('${r.authorId}')">
+                  ${avatarHtml(r.authorPhoto, r.authorName)}
+                  <div>
+                    <b style="font-size:14px">${esc(r.authorName || 'Member')}</b>
+                    <div class="xs" style="opacity:.8">🎵 ${esc(r.audio || 'Original Audio')}</div>
+                  </div>
+                </div>
+                ${followPill}
               </div>
-              <div style="margin-bottom:6px;line-height:1.35">${esc(r.caption || '')}</div>
-              <div class="xs" style="opacity:.85">🎵 ${esc(r.audio || 'Original Audio')}</div>
+              <div style="font-size:13px;line-height:1.35;max-height:38px;overflow:hidden">${esc(r.caption || '')}</div>
             </div>
             <div class="reel-side">
-              <button class="reel-act" id="reellike-${d.id}" onclick="likeReel('${d.id}')">${isLiked ? '❤️' : '♡'}<span id="reelcnt-${d.id}">${r.likeCount || 0}</span></button>
-              ${isMine ? `<button class="reel-act" onclick="deleteReel('${d.id}')">🗑<span>Delete</span></button>` : ''}
+              <button class="reel-act ${isLiked ? 'liked' : ''}" id="reellike-${d.id}" onclick="likeReel('${d.id}')">
+                <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                <span id="reelcnt-${d.id}">${r.likeCount || 'Likes'}</span>
+              </button>
+              <button class="reel-act" onclick="openReelComments('${d.id}')">
+                <svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                <span id="reelcommcnt-${d.id}">${commSnap.size}</span>
+              </button>
+              <button class="reel-act" onclick="repostReel('${d.id}', this)">
+                <svg viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+                <span>${r.repostCount || 0}</span>
+              </button>
+              <button class="reel-act" onclick="shareReel('${d.id}')">
+                <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              </button>
+              <button class="reel-act ${isSaved ? 'saved' : ''}" id="reelsave-${d.id}" onclick="toggleSaveReel('${d.id}')">
+                <svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+              </button>
+              <button class="reel-act" onclick="openReelOptions('${d.id}', ${isMine})">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="#fff"/><circle cx="12" cy="12" r="1.5" fill="#fff"/><circle cx="12" cy="19" r="1.5" fill="#fff"/></svg>
+              </button>
+              <div class="reel-disc">${discThumb}</div>
             </div>
           </div>
         </div>
@@ -1176,6 +1229,86 @@ async function loadReels() {
     setupReelAutoPause();
   } catch (e) { list.innerHTML = `<div class="card muted">Reels error: ${esc(e.message)}</div>`; }
 }
+
+window.toggleReelFollow = async (authorId, btn) => {
+  if (btn.classList.contains('following')) {
+    await unfollowUser(authorId);
+    btn.classList.remove('following');
+    btn.textContent = 'Follow';
+  } else {
+    await followUser(authorId);
+    btn.classList.add('following');
+    btn.textContent = 'Following';
+  }
+};
+
+window.openReelComments = async id => {
+  activeCommentReelId = id;
+  const s = await getDocs(query(collection(db, 'reels', id, 'comments'), orderBy('createdAt', 'asc'), limit(50)));
+  $('reelCommentList').innerHTML = s.docs.map(x => `<p style="margin:8px 0"><b>${esc(x.data().authorName)}</b> ${esc(x.data().text)}</p>`).join('') || '<p class="muted small">No comments yet.</p>';
+  const cnt = $('reelcommcnt-' + id);
+  if (cnt) cnt.textContent = s.size;
+  $('reelCommentModal').classList.add('show');
+};
+
+window.sendReelComment = async () => {
+  const text = $('reelCommentText').value.trim();
+  if (!text || !activeCommentReelId) return;
+  const btn = $('sendReelCommentBtn');
+  if (btn) btn.disabled = true;
+  try {
+    const me = await getDoc(doc(db, 'users', user.uid));
+    await addDoc(collection(db, 'reels', activeCommentReelId, 'comments'), {
+      authorId: user.uid,
+      authorName: me.data()?.displayName || 'Member',
+      text,
+      createdAt: serverTimestamp()
+    });
+    $('reelCommentText').value = '';
+    await openReelComments(activeCommentReelId);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+};
+
+window.repostReel = async (id, btn) => {
+  try {
+    const rRef = doc(db, 'reels', id);
+    const snap = await getDoc(rRef);
+    const next = (snap.data()?.repostCount || 0) + 1;
+    await updateDoc(rRef, { repostCount: next });
+    const span = btn.querySelector('span');
+    if (span) span.textContent = next;
+  } catch (_) {}
+};
+
+window.shareReel = id => {
+  const url = location.href + '#reel-' + id;
+  if (navigator.share) navigator.share({ title: 'Quickgram Reel', url });
+  else alert('Reel link: ' + url);
+};
+
+window.toggleSaveReel = async id => {
+  const key = 'reel_' + id;
+  const ref = doc(db, 'users', user.uid, 'saved', key);
+  const btn = $('reelsave-' + id);
+  if (savedSet.has(key)) {
+    await deleteDoc(ref);
+    savedSet.delete(key);
+    btn?.classList.remove('saved');
+  } else {
+    await setDoc(ref, { reelId: id, savedAt: serverTimestamp() });
+    savedSet.add(key);
+    btn?.classList.add('saved');
+  }
+};
+
+window.openReelOptions = (id, isMine) => {
+  $('reelOptionsBody').innerHTML = isMine
+    ? `<div class="row" style="color:#ff6b7a;font-weight:700;cursor:pointer" onclick="$('reelOptionsModal').classList.remove('show');deleteReel('${id}')"><span>🗑 Delete Reel</span></div>`
+    : `<div class="row" style="color:#ff6b7a;font-weight:700;cursor:pointer" onclick="$('reelOptionsModal').classList.remove('show');reportPost('${id}')"><span>⚠️ Report Reel</span></div>`;
+  $('reelOptionsModal').classList.add('show');
+};
 
 function setupReelAutoPause() {
   const observer = new IntersectionObserver(entries => {
@@ -1202,8 +1335,9 @@ window.likeReel = async (id, onlyAdd = false) => {
     else { await setDoc(l, { userId: user.uid, createdAt: serverTimestamp() }); }
     const all = await getDocs(collection(db, 'reels', id, 'likes'));
     await updateDoc(doc(db, 'reels', id), { likeCount: all.size });
-    const btn = $('reellike-' + id);
-    if (btn) btn.innerHTML = `${!s.exists() ? '❤️' : '♡'}<span id="reelcnt-${id}">${all.size}</span>`;
+    const btn = $('reellike-' + id), cnt = $('reelcnt-' + id);
+    if (btn) btn.classList.toggle('liked', !s.exists());
+    if (cnt) cnt.textContent = all.size || 'Likes';
   } catch (e) { alert(e.message); }
 };
 
