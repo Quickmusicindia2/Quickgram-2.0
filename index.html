@@ -93,10 +93,14 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 .reel-act{background:none;border:0;color:#fff;font-size:26px;display:flex;flex-direction:column;align-items:center;gap:2px;text-shadow:0 2px 8px #000}
 .reel-act span{font-size:11px;font-weight:700}
 .msg-meta{font-size:10px;opacity:.75;margin-top:3px;display:flex;align-items:center;gap:6px}
+
+.mute-toast{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#000b;color:#fff;padding:10px 16px;border-radius:24px;font-size:14px;font-weight:700;pointer-events:none;opacity:0;transition:opacity .2s ease}
+.mute-toast.show{opacity:1}
 </style></head><body><div class="app">
 <header id="mainHeader">
   <div class="logo" onclick="go('feed')" style="cursor:pointer">Quickgram</div>
   <div class="h-icons">
+    <button class="h-btn" onclick="$('createMenuModal').classList.add('show')" title="Create">＋</button>
     <button class="h-btn" onclick="go('notifications')" title="Activity">♡<span id="notifBadge" class="badge hidden"></span></button>
     <button class="h-btn" onclick="go('inbox')" title="Direct Messages">✉<span id="inboxBadge" class="badge hidden"></span></button>
   </div>
@@ -116,7 +120,7 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 <section id="reels" class="screen">
   <div style="position:fixed;top:0;left:50%;transform:translateX(-50%);width:min(480px,100%);z-index:15;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;pointer-events:none">
     <b style="font-size:20px;text-shadow:0 2px 8px #000">Reels</b>
-    <button class="h-btn" style="pointer-events:auto;font-size:22px;text-shadow:0 2px 8px #000" onclick="openCreateReel()" title="Create Reel">📷</button>
+    <button class="h-btn" style="pointer-events:auto;font-size:24px;text-shadow:0 2px 8px #000" onclick="$('createMenuModal').classList.add('show')" title="Create">＋</button>
   </div>
   <div id="reelsList" class="reels-feed"></div>
 </section>
@@ -228,8 +232,10 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
   <div class="card">
     <div class="row"><span>Account privacy</span><button id="privacyToggleBtn" class="btn2 active-state" onclick="togglePrivacy()">Private 🔒</button></div>
     <div class="row"><span>Blocked accounts</span><button class="btn2" onclick="showBlocked()">Manage</button></div>
+    <div class="row"><span>Privacy Policy</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/privacy-policy.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
+    <div class="row"><span>Terms of Service</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/terms.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
     <div class="row"><span>Report a problem</span><button class="btn2" onclick="reportPrompt()">Report</button></div>
-    <div class="row"><span>Version</span><b>3.0.3</b></div>
+    <div class="row"><span>Version</span><b>3.0.7</b></div>
     <button class="btn btn-danger" style="margin-top:14px" onclick="logout()">Log out</button>
   </div>
 </section>
@@ -247,17 +253,29 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 
 <!-- Modals -->
 
+<div id="createMenuModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <div style="text-align:center;font-weight:700;padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:10px">Create</div>
+  <div class="row" style="cursor:pointer;border-radius:10px" onclick="$('createMenuModal').classList.remove('show');go('create')">
+    <div style="display:flex;align-items:center;gap:14px"><span style="font-size:24px">⊞</span><div><b>Post</b><div class="small muted">Share a photo or thought to your feed</div></div></div>
+    <span class="muted">›</span>
+  </div>
+  <div class="row" style="cursor:pointer;border-radius:10px" onclick="$('createMenuModal').classList.remove('show');openCreateReel()">
+    <div style="display:flex;align-items:center;gap:14px"><span style="font-size:24px">▶</span><div><b>Reel</b><div class="small muted">Share a short video (up to 30s, 20MB)</div></div></div>
+    <span class="muted">›</span>
+  </div>
+</div></div>
+
 <div id="createReelModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
   <b>New Reel</b>
   <input type="file" id="reelMediaInput" accept="video/*,image/*" class="hidden" onchange="handleReelMediaSelect(event)">
-  <button type="button" class="btn2" style="width:100%;margin:12px 0" onclick="$('reelMediaInput').click()">🎬 Choose Short Video or Photo</button>
-  <div id="reelMediaStatus" class="small muted" style="margin-bottom:8px">Supports short clips (under 15s) or vertical photos.</div>
+  <button type="button" class="btn2" style="width:100%;margin:12px 0" onclick="$('reelMediaInput').click()">🎬 Choose Video (up to 30s / 20MB) or Photo</button>
+  <div id="reelMediaStatus" class="small muted" style="margin-bottom:8px">Max duration: 30 seconds • Max size: 20 MB.</div>
   <input id="reelCaptionInput" class="field" maxlength="200" placeholder="Write a reel caption...">
   <input id="reelAudioInput" class="field" maxlength="60" placeholder="🎵 Audio / Song name (optional)">
   <button id="publishReelBtn" class="btn" onclick="publishReel()">Share Reel</button>
 </div></div>
 
-<div id="commentModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet"><div style="text-align:center;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)">Comments</div><div id="commentList" style="margin:12px 0;max-height:45vh;overflow:auto"></div><div style="display:flex;gap:8px"><input id="commentText" class="field" style="margin:0;flex:1" maxlength="300" placeholder="Add a comment..."><button style="background:none;border:0;color:var(--blue);font-weight:700" onclick="sendComment()">Post</button></div></div></div>
+<div id="commentModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet"><div style="text-align:center;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)">Comments</div><div id="commentList" style="margin:12px 0;max-height:45vh;overflow:auto"></div><div style="display:flex;gap:8px"><input id="commentText" class="field" style="margin:0;flex:1" maxlength="300" placeholder="Add a comment..." onkeydown="if(event.key==='Enter')sendComment()"><button id="sendCommentBtn" style="background:none;border:0;color:var(--blue);font-weight:700" onclick="sendComment()">Post</button></div></div></div>
 
 <div id="editProfileModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b>Edit profile</b><button id="saveProfileBtn" style="background:none;border:0;color:var(--blue);font-weight:700" onclick="saveProfile()">Done</button></div>
