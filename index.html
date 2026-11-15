@@ -129,7 +129,6 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
   <div class="h-icons">
     <button class="h-btn" onclick="$('createMenuModal').classList.add('show')" title="Create">＋</button>
     <button class="h-btn" onclick="go('notifications')" title="Activity">♡<span id="notifBadge" class="badge hidden"></span></button>
-    <button class="h-btn" onclick="go('inbox')" title="Direct Messages">✉<span id="inboxBadge" class="badge hidden"></span></button>
   </div>
 </header>
 <main>
@@ -232,7 +231,7 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 
 <!-- Direct Messages Inbox -->
 <section id="inbox" class="screen">
-  <div class="title-bar"><div style="display:flex;align-items:center;gap:12px"><button class="h-btn" onclick="go('feed')">←</button><span>Direct Messages</span></div></div>
+  <div class="title-bar"><span>Direct Messages</span></div>
   <div id="chatList"></div>
 </section>
 
@@ -266,7 +265,7 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
     <div class="row"><span>Privacy Policy</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/privacy-policy.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
     <div class="row"><span>Terms of Service</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/terms.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
     <div class="row"><span>Report a problem</span><button class="btn2" onclick="reportPrompt()">Report</button></div>
-    <div class="row"><span>Version</span><b>3.0.9</b></div>
+    <div class="row"><span>Version</span><b>3.1.0</b></div>
     <button class="btn btn-danger" style="margin-top:14px" onclick="logout()">Log out</button>
   </div>
 </section>
@@ -274,11 +273,11 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 
 <!-- Instagram 5-Tab Bottom Bar -->
 <nav id="nav" class="bottom hidden">
-  <button class="tab active" onclick="go('feed')">⌂</button>
-  <button class="tab" onclick="go('discover')">⌕</button>
-  <button class="tab" onclick="go('create')">＋</button>
-  <button class="tab" onclick="go('reels')">▶</button>
-  <button class="tab" onclick="go('profile')">◎</button>
+  <button class="tab active" onclick="go('feed')" title="Home">⌂</button>
+  <button class="tab" onclick="go('reels')" title="Reels">▶</button>
+  <button class="tab" onclick="go('inbox')" title="Messages">✉<span id="inboxBadge" class="badge hidden" style="top:8px;right:10px"></span></button>
+  <button class="tab" onclick="go('discover')" title="Search">⌕</button>
+  <button class="tab" onclick="go('profile')" title="Profile">◎</button>
 </nav>
 </div>
 
