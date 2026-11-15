@@ -142,6 +142,17 @@ body.light-theme .textcard{background:linear-gradient(135deg,#e0e0e0,#f5f5f5);co
 body.light-theme .story-full{background:#fff;color:#000}
 body.light-theme .story-reply-input{border-color:#0003;color:#000}
 body.light-theme .story-full .h-btn{color:#000}
+
+.ig-prof-top{display:flex;align-items:center;gap:18px;padding:14px 16px 10px}
+.ig-prof-pic-wrap{position:relative;flex-shrink:0;cursor:pointer}
+.ig-prof-add-badge{position:absolute;bottom:0;right:0;width:24px;height:24px;border-radius:50%;background:#fff;color:#000;border:2.5px solid #000;display:grid;place-items:center;font-weight:900;font-size:16px;line-height:1}
+body.light-theme .ig-prof-add-badge{background:#000;color:#fff;border-color:#fff}
+.ig-prof-right{flex:1;min-width:0}
+.ig-prof-name-top{font-weight:700;font-size:15px;margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stats{display:flex;justify-content:space-between;text-align:left;padding-right:8px}
+.stats b{display:block;font-size:16px;font-weight:700}
+.stats span.small{font-size:12.5px;color:var(--txt)}
+.ig-bio-box{padding:2px 16px 12px;line-height:1.4;font-size:13.5px}
 </style></head><body><div class="app">
 <header id="mainHeader">
   <div class="logo" onclick="go('feed')" style="cursor:pointer">Quickgram</div>
@@ -204,21 +215,32 @@ body.light-theme .story-full .h-btn{color:#000}
   </div>
 </section>
 
-<!-- Own Profile (Instagram Layout) -->
+<!-- Own Profile (Exact New Instagram Layout) -->
 <section id="profile" class="screen">
-  <div class="title-bar"><span id="profTopUsername">Profile</span><button class="h-btn" style="font-size:20px" onclick="go('settings')">☰</button></div>
+  <div class="title-bar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="h-btn" style="font-size:26px" onclick="$('createMenuModal').classList.add('show')" title="Create">＋</button>
+      <span id="profTopUsername">Profile</span>
+    </div>
+    <button class="h-btn" style="font-size:22px" onclick="go('settings')" title="Settings">☰</button>
+  </div>
   <div class="ig-prof-top">
-    <div class="ig-prof-pic" onclick="openEditProfile()"><div id="myAvatar" class="ig-prof-pic-inner">Q</div></div>
-    <div class="stats">
-      <div><b id="postCount">0</b><span class="small">Posts</span></div>
-      <div onclick="openMyList('followers')" style="cursor:pointer"><b id="followerCount">0</b><span class="small">Followers</span></div>
-      <div onclick="openMyList('following')" style="cursor:pointer"><b id="followingCount">0</b><span class="small">Following</span></div>
+    <div class="ig-prof-pic-wrap" onclick="openCreateStory()" title="Add to story">
+      <div class="ig-prof-pic"><div id="myAvatar" class="ig-prof-pic-inner">Q</div></div>
+      <div class="ig-prof-add-badge">+</div>
+    </div>
+    <div class="ig-prof-right">
+      <div id="myName" class="ig-prof-name-top">Member</div>
+      <div class="stats">
+        <div><b id="postCount">0</b><span class="small">posts</span></div>
+        <div onclick="openMyList('followers')" style="cursor:pointer"><b id="followerCount">0</b><span class="small">followers</span></div>
+        <div onclick="openMyList('following')" style="cursor:pointer"><b id="followingCount">0</b><span class="small">following</span></div>
+      </div>
     </div>
   </div>
   <div class="ig-bio-box">
-    <b id="myName">Member</b>
-    <div id="myBio" style="margin-top:2px;white-space:pre-line"></div>
-    <a id="myLink" class="small" style="color:#e0f1ff;text-decoration:none;display:block;margin-top:2px" target="_blank"></a>
+    <div id="myBio" style="white-space:pre-line"></div>
+    <a id="myLink" class="small" style="color:#4da6ff;text-decoration:none;display:block;margin-top:3px;font-weight:600" target="_blank"></a>
   </div>
   <div class="ig-prof-btns">
     <button class="btn2" style="flex:1" onclick="openEditProfile()">Edit profile</button>
@@ -232,20 +254,23 @@ body.light-theme .story-full .h-btn{color:#000}
   <div id="savedPostsGrid" class="grid hidden"></div>
 </section>
 
-<!-- Other User Profile -->
+<!-- Other User Profile (Exact New Instagram Layout) -->
 <section id="userProfile" class="screen">
   <div class="title-bar"><div style="display:flex;align-items:center;gap:12px"><button class="h-btn" onclick="go('discover')">←</button><span id="upHeaderName">Profile</span></div><button id="upBlockBtn" class="btn2 btn-danger" onclick="toggleBlockViewedUser()">Block</button></div>
   <div class="ig-prof-top">
     <div class="ig-prof-pic"><div id="upAvatar" class="ig-prof-pic-inner">Q</div></div>
-    <div class="stats">
-      <div><b id="upPostCount">0</b><span class="small">Posts</span></div>
-      <div id="upFollowerStatClick"><b id="upFollowerCount">0</b><span class="small">Followers</span></div>
-      <div id="upFollowingStatClick"><b id="upFollowingCount">0</b><span class="small">Following</span></div>
+    <div class="ig-prof-right">
+      <div id="upName" class="ig-prof-name-top">Member</div>
+      <div class="stats">
+        <div><b id="upPostCount">0</b><span class="small">posts</span></div>
+        <div id="upFollowerStatClick"><b id="upFollowerCount">0</b><span class="small">followers</span></div>
+        <div id="upFollowingStatClick"><b id="upFollowingCount">0</b><span class="small">following</span></div>
+      </div>
     </div>
   </div>
   <div class="ig-bio-box">
-    <b id="upName">Member</b>
-    <div id="upBio" style="margin-top:2px;white-space:pre-line"></div>
+    <div id="upBio" style="white-space:pre-line"></div>
+    <a id="upLink" class="small" style="color:#4da6ff;text-decoration:none;display:block;margin-top:3px;font-weight:600" target="_blank"></a>
   </div>
   <div class="ig-prof-btns">
     <div id="upFollowWrap" style="flex:1"></div>
@@ -291,7 +316,7 @@ body.light-theme .story-full .h-btn{color:#000}
     <div class="row"><span>Terms of Service</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/terms.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
     <div class="row"><span>Report a problem</span><button class="btn2" onclick="reportPrompt()">Report</button></div>
     <div class="row"><span>Theme (Dark / Light)</span><button id="themeToggleBtn" class="btn2" onclick="toggleAppTheme()">Dark 🌙</button></div>
-    <div class="row"><span>Version</span><b>3.1.6</b></div>
+    <div class="row"><span>Version</span><b>3.1.7</b></div>
     <button class="btn btn-danger" style="margin-top:14px" onclick="logout()">Log out</button>
   </div>
 </section>
