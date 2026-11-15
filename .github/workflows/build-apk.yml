@@ -23,9 +23,10 @@ jobs:
       - run: cp google-services.json android/app/google-services.json
       - name: Generate Custom Quickgram App Icon & Splash Screen
         run: |
+          pip install --quiet pillow
           python3 - << 'EOF'
           import os, glob
-          from PIL import Image, ImageDraw, ImageFont
+          from PIL import Image, ImageDraw
 
           def make_gradient_icon(size):
               img = Image.new("RGBA", (size, size), (16, 13, 25, 255))
@@ -35,7 +36,6 @@ jobs:
                   g = int(98 + (121 - 98) * (y / size))
                   b = int(244 + (193 - 244) * (y / size))
                   draw.line([(0, y), (size, y)], fill=(r, g, b, 255))
-              # Draw bold white Q ring + tail
               pad = int(size * 0.22)
               thick = max(4, int(size * 0.11))
               draw.ellipse([pad, pad, size - pad, size - pad], outline=(255, 255, 255, 255), width=thick)
@@ -46,7 +46,6 @@ jobs:
               img = Image.new("RGBA", (w, h), (16, 13, 25, 255))
               icon_sz = min(w, h) // 4
               ic = make_gradient_icon(icon_sz)
-              # Rounded mask for center logo
               mask = Image.new("L", (icon_sz, icon_sz), 0)
               ImageDraw.Draw(mask).rounded_rectangle([0, 0, icon_sz, icon_sz], radius=icon_sz // 4, fill=255)
               img.paste(ic, ((w - icon_sz) // 2, (h - icon_sz) // 2), mask)
