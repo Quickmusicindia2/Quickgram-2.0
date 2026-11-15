@@ -82,6 +82,17 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 .story-media img{max-width:100%;max-height:74vh;object-fit:contain}
 .story-reply-bar{display:flex;gap:8px;align-items:center;padding-top:8px}
 .story-reply-input{flex:1;background:transparent;border:1px solid #ffffff55;border-radius:22px;padding:10px 16px;color:#fff;outline:none}
+
+/* Reels Fullscreen Vertical Feed */
+.reels-feed{height:calc(100dvh - 54px);overflow-y:scroll;scroll-snap-type:y mandatory;background:#000}
+.reel-card{height:calc(100dvh - 54px);scroll-snap-align:start;position:relative;display:grid;place-items:center;background:#080808;overflow:hidden;border-bottom:1px solid #181818}
+.reel-card video,.reel-card img{width:100%;height:100%;object-fit:cover}
+.reel-overlay{position:absolute;inset:0;background:linear-gradient(to top,#000d 0%,transparent 45%,#0006 100%);display:flex;flex-direction:column;justify-content:space-between;padding:16px;pointer-events:none}
+.reel-bottom{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;pointer-events:auto}
+.reel-side{display:flex;flex-direction:column;gap:18px;align-items:center;pointer-events:auto}
+.reel-act{background:none;border:0;color:#fff;font-size:26px;display:flex;flex-direction:column;align-items:center;gap:2px;text-shadow:0 2px 8px #000}
+.reel-act span{font-size:11px;font-weight:700}
+.msg-meta{font-size:10px;opacity:.75;margin-top:3px;display:flex;align-items:center;gap:6px}
 </style></head><body><div class="app">
 <header id="mainHeader">
   <div class="logo" onclick="go('feed')" style="cursor:pointer">Quickgram</div>
@@ -98,6 +109,16 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 <section id="feed" class="screen">
   <div id="storiesBar" class="stories"><div class="story" onclick="openCreateStory()"><div class="bubble">＋</div>Your story</div></div>
   <div id="feedList"></div>
+</section>
+
+
+<!-- Reels Vertical Feed -->
+<section id="reels" class="screen">
+  <div style="position:fixed;top:0;left:50%;transform:translateX(-50%);width:min(480px,100%);z-index:15;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;pointer-events:none">
+    <b style="font-size:20px;text-shadow:0 2px 8px #000">Reels</b>
+    <button class="h-btn" style="pointer-events:auto;font-size:22px;text-shadow:0 2px 8px #000" onclick="openCreateReel()" title="Create Reel">📷</button>
+  </div>
+  <div id="reelsList" class="reels-feed"></div>
 </section>
 
 <!-- Explore & Search -->
@@ -208,7 +229,7 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
     <div class="row"><span>Account privacy</span><button id="privacyToggleBtn" class="btn2 active-state" onclick="togglePrivacy()">Private 🔒</button></div>
     <div class="row"><span>Blocked accounts</span><button class="btn2" onclick="showBlocked()">Manage</button></div>
     <div class="row"><span>Report a problem</span><button class="btn2" onclick="reportPrompt()">Report</button></div>
-    <div class="row"><span>Version</span><b>3.0.1</b></div>
+    <div class="row"><span>Version</span><b>3.0.2</b></div>
     <button class="btn btn-danger" style="margin-top:14px" onclick="logout()">Log out</button>
   </div>
 </section>
@@ -219,12 +240,23 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
   <button class="tab active" onclick="go('feed')">⌂</button>
   <button class="tab" onclick="go('discover')">⌕</button>
   <button class="tab" onclick="go('create')">＋</button>
-  <button class="tab" onclick="go('notifications')">♡</button>
+  <button class="tab" onclick="go('reels')">▶</button>
   <button class="tab" onclick="go('profile')">◎</button>
 </nav>
 </div>
 
 <!-- Modals -->
+
+<div id="createReelModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <b>New Reel</b>
+  <input type="file" id="reelMediaInput" accept="video/*,image/*" class="hidden" onchange="handleReelMediaSelect(event)">
+  <button type="button" class="btn2" style="width:100%;margin:12px 0" onclick="$('reelMediaInput').click()">🎬 Choose Short Video or Photo</button>
+  <div id="reelMediaStatus" class="small muted" style="margin-bottom:8px">Supports short clips (under 15s) or vertical photos.</div>
+  <input id="reelCaptionInput" class="field" maxlength="200" placeholder="Write a reel caption...">
+  <input id="reelAudioInput" class="field" maxlength="60" placeholder="🎵 Audio / Song name (optional)">
+  <button id="publishReelBtn" class="btn" onclick="publishReel()">Share Reel</button>
+</div></div>
+
 <div id="commentModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet"><div style="text-align:center;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)">Comments</div><div id="commentList" style="margin:12px 0;max-height:45vh;overflow:auto"></div><div style="display:flex;gap:8px"><input id="commentText" class="field" style="margin:0;flex:1" maxlength="300" placeholder="Add a comment..."><button style="background:none;border:0;color:var(--blue);font-weight:700" onclick="sendComment()">Post</button></div></div></div>
 
 <div id="editProfileModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
