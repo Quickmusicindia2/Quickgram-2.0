@@ -227,6 +227,7 @@ window.openEditProfile = async () => {
   const s = await getDoc(doc(db, 'users', user.uid));
   const d = s.data() || {};
   $('editNameInput').value = d.displayName || user.displayName || '';
+  $('editUsernameInput').value = d.username || '';
   $('editBioInput').value = d.bio || '';
   $('editLinkInput').value = d.website || '';
   selectedAvatarData = '';
@@ -244,12 +245,19 @@ window.handleAvatarSelect = event => {
 
 window.saveProfile = async () => {
   const newName = $('editNameInput').value.trim();
+  const newUname = $('editUsernameInput').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
   const newBio = $('editBioInput').value.trim();
   const newLink = $('editLinkInput').value.trim();
   if (newName.length < 2) { alert('Name must be at least 2 characters.'); return; }
+  if (newUname.length < 3) { alert('Username must be at least 3 characters.'); return; }
   $('saveProfileBtn').disabled = true;
   try {
-    const updateData = { displayName: newName, bio: newBio, website: newLink };
+    const curr = await getDoc(doc(db, 'users', user.uid));
+    if (curr.data()?.username !== newUname) {
+      const unameSnap = await getDocs(query(collection(db, 'users'), where('username', '==', newUname), limit(1)));
+      if (!unameSnap.empty) throw Error('Username @' + newUname + ' is already taken.');
+    }
+    const updateData = { displayName: newName, username: newUname, bio: newBio, website: newLink };
     if (selectedAvatarData) updateData.photoURL = selectedAvatarData;
     await updateDoc(doc(db, 'users', user.uid), updateData);
     $('editProfileModal').classList.remove('show');
@@ -1569,3 +1577,53 @@ if (localStorage.getItem('qg_theme') === 'light') {
     if (btn) btn.textContent = 'Light ☀️';
   });
 }
+
+window.openMyList = async type => {
+  $('userListTitle').textContent = type === 'followers' ? 'Followers' : 'Following';
+  $('userListContent').innerHTML = '<div class="muted small" style="text-align:center;padding:16px">Loading...</div>';
+  $('userListModal').classList.add('show');
+  try {
+    const snap = await getDocs(collection(db, 'users', user.uid, type));
+    if (snap.empty) {
+      $('userListContent').innerHTML = `<div class="muted small" style="text-align:center;padding:20px">No ${type} yet.</div>`;
+      return;
+    }
+    const list = await Promise.all(snap.docs.map(async d => {
+      const uSnap = await getDoc(doc(db, 'users', d.id));
+      const ud = uSnap.data() || {};
+      return `<div class="row" style="cursor:pointer" onclick="$('userListModal').classList.remove('show');openUserProfile('${d.id}')">
+        <div style="display:flex;align-items:center;gap:10px">${avatarHtml(ud.photoURL, ud.displayName)}<div><b>${esc(ud.displayName || 'Member')}</b><div class="muted small">@${esc(ud.username || 'user')}</div></div></div>
+      </div>`;
+    }));
+    $('userListContent').innerHTML = list.join('');
+  } catch (e) {
+    $('userListContent').innerHTML = `<div class="muted small" style="text-align:center;padding:16px">Error: ${esc(e.message)}</div>`;
+  }
+};
+
+window.openUserListExternal = async (uid, type, canView) => {
+  if (!canView) {
+    alert('This account is private. Follow this account (and have them follow you back) to see their ' + type + '.');
+    return;
+  }
+  $('userListTitle').textContent = type === 'followers' ? 'Followers' : 'Following';
+  $('userListContent').innerHTML = '<div class="muted small" style="text-align:center;padding:16px">Loading...</div>';
+  $('userListModal').classList.add('show');
+  try {
+    const snap = await getDocs(collection(db, 'users', uid, type));
+    if (snap.empty) {
+      $('userListContent').innerHTML = `<div class="muted small" style="text-align:center;padding:20px">No ${type} yet.</div>`;
+      return;
+    }
+    const list = await Promise.all(snap.docs.map(async d => {
+      const uSnap = await getDoc(doc(db, 'users', d.id));
+      const ud = uSnap.data() || {};
+      return `<div class="row" style="cursor:pointer" onclick="$('userListModal').classList.remove('show');openUserProfile('${d.id}')">
+        <div style="display:flex;align-items:center;gap:10px">${avatarHtml(ud.photoURL, ud.displayName)}<div><b>${esc(ud.displayName || 'Member')}</b><div class="muted small">@${esc(ud.username || 'user')}</div></div></div>
+      </div>`;
+    }));
+    $('userListContent').innerHTML = list.join('');
+  } catch (e) {
+    $('userListContent').innerHTML = `<div class="muted small" style="text-align:center;padding:16px">Error: ${esc(e.message)}</div>`;
+  }
+};
