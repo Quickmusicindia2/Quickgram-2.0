@@ -16,8 +16,7 @@ const firebaseConfig = {
 const WEB_CLIENT_ID = "1093661213076-tamc8b00krg3eq1esrn2kavn1673iqmo.apps.googleusercontent.com";
 const configured = !Object.values(firebaseConfig).some(v => String(v).includes("PASTE_"));
 
-let app, auth, db, user = null, signup = true, commentPost = null;
-
+let app, auth, db, user = null, signup = true, commentPost = null, selectedImageData = '';
 
 if (configured) {
   app = initializeApp(firebaseConfig);
@@ -31,7 +30,6 @@ if (configured) {
       await ensureUser();
       await loadProfile();
       go('feed');
-      loadFeed();
       loadRequests();
     } else {
       document.getElementById('nav').classList.add('hidden');
@@ -43,6 +41,7 @@ if (configured) {
 }
 
 const $ = id => document.getElementById(id);
+window.$ = $;
 
 window.toggleAuth = () => {
   signup = !signup;
@@ -54,7 +53,7 @@ window.toggleAuth = () => {
 
 window.authAction = async () => {
   if (!configured) {
-    $('authMsg').textContent = 'Firebase is not configured yet. Follow the README setup steps.';
+    $('authMsg').textContent = 'Firebase is not configured yet.';
     return;
   }
   let email = $('email').value.trim(), password = $('password').value, name = $('displayName').value.trim();
@@ -75,8 +74,6 @@ window.authAction = async () => {
     $('authMsg').textContent = e.message;
   }
 };
-
-
 
 async function ensureUser() {
   let r = doc(db, 'users', user.uid), s = await getDoc(r);
@@ -123,13 +120,15 @@ window.googleLogin = async () => {
     $('authMsg').textContent = 'Error: ' + (e.code || '') + ' | ' + (e.message || '') + ' | ' + details;
   }
 };
-     
+
 window.go = id => {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
   document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', ['feed', 'discover', 'create', 'inbox', 'profile'][i] === id));
   if (id === 'feed') loadFeed();
   if (id === 'discover') searchUsers();
   if (id === 'inbox') loadChats();
+  if (id === 'profile') loadProfile();
+  if (id === 'notifications') loadRequests();
 };
 
 window.logout = async () => {
@@ -139,14 +138,59 @@ window.logout = async () => {
   await signOut(auth);
 };
 
+// Photo selection & auto-compression (keeps image under ~200KB for fast free loading)
+window.handlePhotoSelect = event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  $('postMsg').textContent = 'Optimizing photo...';
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const MAX = 900;
+      let w = img.width, h = img.height;
+      if (w > h && w > MAX) { h = Math.round(h * MAX / w); w = MAX; }
+      else if (h > MAX) { w = Math.round(w * MAX / h); h = MAX; }
+      canvas.width = w;
+      canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      selectedImageData = canvas.toDataURL('image/jpeg', 0.72);
+      $('photoPreview').src = selectedImageData;
+      $('photoPreviewWrap').classList.remove('hidden');
+      $('postMsg').textContent = '';
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+};
+
+window.clearPhoto = () => {
+  selectedImageData = '';
+  $('photoInput').value = '';
+  $('photoPreview').src = '';
+  $('photoPreviewWrap').classList.add('hidden');
+};
+
 async function loadProfile() {
   let s = await getDoc(doc(db, 'users', user.uid)), d = s.data() || {};
-  $('myName').textContent = d.displayName || user.displayName || 'Member';
+  const name = d.displayName || user.displayName || 'Member';
+  $('myName').textContent = name;
   $('myEmail').textContent = user.email || '';
-  $('myAvatar').textContent = ($('myName').textContent || 'Q')[0].toUpperCase();
+  if (d.photoURL || user.photoURL) {
+    $('myAvatar').innerHTML = `<img src="${esc(d.photoURL || user.photoURL)}" alt="Avatar">`;
+  } else {
+    $('myAvatar').textContent = (name || 'Q')[0].toUpperCase();
+  }
   let p = await getDocs(query(collection(db, 'posts'), where('authorId', '==', user.uid), limit(30)));
-  $('postCount').textContent = p.size;
-  $('myPosts').innerHTML = p.docs.map(x => `<div class="tile">▧</div>`).join('');
+  const sortedPosts = p.docs.sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0));
+  $('postCount').textContent = sortedPosts.length;
+  $('myPosts').innerHTML = sortedPosts.map(x => {
+    const data = x.data();
+    return data.imageData
+      ? `<div class="tile"><img src="${data.imageData}" alt="Post"></div>`
+      : `<div class="tile">${esc((data.caption || 'Post').slice(0, 35))}</div>`;
+  }).join('');
   let f = await getDocs(collection(db, 'users', user.uid, 'followers'));
   let g = await getDocs(collection(db, 'users', user.uid, 'following'));
   $('followerCount').textContent = f.size;
@@ -165,42 +209,97 @@ async function loadFeed() {
       docs.push(...snap.docs);
     }
     docs.sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0));
-    $('feedList').innerHTML = docs.map(s => postHtml(s.id, s.data())).join('') || '<div class="card muted">No posts from your connections yet. Find people you know or share your first post.</div>';
+    const htmlList = await Promise.all(docs.map(async s => {
+      const likeSnap = await getDoc(doc(db, 'posts', s.id, 'likes', user.uid));
+      return postHtml(s.id, s.data(), likeSnap.exists());
+    }));
+    $('feedList').innerHTML = htmlList.join('') || '<div class="card muted">No posts yet. Tap ⊞ below to share your first photo!</div>';
   } catch (e) {
-    $('feedList').innerHTML = '<div class="card muted">Feed could not load. Check Firestore setup and indexes.</div>';
+    $('feedList').innerHTML = `<div class="card muted">Feed error: ${esc(e.message)}</div>`;
   }
 }
 
-function postHtml(id, p) {
-  return `<article class="post"><div class="posthead"><div class="avatar">${esc((p.authorName || 'Q')[0].toUpperCase())}</div><div class="grow"><b>${esc(p.authorName || 'Member')}</b><div class="muted small">Quickgram</div></div><button class="icon" onclick="reportPost('${id}')">⋯</button></div><div class="postimg">💜</div><div class="actions"><button onclick="likePost('${id}')">♡</button><button onclick="openComments('${id}')">♧</button><button onclick="sharePost('${id}')">↗</button></div><div class="caption"><b>${esc(p.authorName || 'Member')}</b> ${esc(p.caption || '')}</div><div class="caption muted small">${p.likeCount || 0} likes</div></article>`;
+function postHtml(id, p, isLiked) {
+  const isMine = p.authorId === user.uid;
+  const mediaHtml = p.imageData
+    ? `<img src="${p.imageData}" alt="Post photo">`
+    : `<div class="textcard">${esc(p.caption || '')}</div>`;
+  const captionBlock = p.imageData && p.caption
+    ? `<div class="caption"><b>${esc(p.authorName || 'Member')}</b> ${esc(p.caption)}</div>`
+    : '';
+  return `<article class="post" id="post-${id}">
+    <div class="posthead">
+      <div class="avatar">${esc((p.authorName || 'Q')[0].toUpperCase())}</div>
+      <div class="grow"><b>${esc(p.authorName || 'Member')}</b><div class="muted small">Quickgram</div></div>
+      <button class="icon" onclick="${isMine ? `deletePost('${id}')` : `reportPost('${id}')`}">${isMine ? '🗑' : '⋯'}</button>
+    </div>
+    <div class="postimg" ondblclick="likePost('${id}', true)">${mediaHtml}</div>
+    <div class="actions">
+      <button id="likebtn-${id}" onclick="likePost('${id}')">${isLiked ? '❤️' : '♡'}</button>
+      <button onclick="openComments('${id}')">💬</button>
+      <button onclick="sharePost('${id}')">↗</button>
+    </div>
+    <div class="caption muted small" id="likecount-${id}">${p.likeCount || 0} likes</div>
+    ${captionBlock}
+  </article>`;
 }
 
 window.createPost = async () => {
   if (!user) return;
   let caption = $('caption').value.trim();
-  if (!caption) {
-    $('postMsg').textContent = 'Write something before publishing.';
+  if (!caption && !selectedImageData) {
+    $('postMsg').textContent = 'Select a photo or write a caption before publishing.';
     return;
   }
+  $('publishBtn').disabled = true;
+  $('postMsg').textContent = 'Publishing...';
   try {
     let me = await getDoc(doc(db, 'users', user.uid));
-    await addDoc(collection(db, 'posts'), { authorId: user.uid, authorName: me.data()?.displayName || user.displayName || 'Member', caption, likeCount: 0, createdAt: serverTimestamp() });
+    await addDoc(collection(db, 'posts'), {
+      authorId: user.uid,
+      authorName: me.data()?.displayName || user.displayName || 'Member',
+      caption,
+      imageData: selectedImageData || '',
+      likeCount: 0,
+      createdAt: serverTimestamp()
+    });
     $('caption').value = '';
-    $('postMsg').textContent = 'Post published.';
+    clearPhoto();
+    $('postMsg').textContent = '';
     go('feed');
   } catch (e) {
     $('postMsg').textContent = e.message;
+  } finally {
+    $('publishBtn').disabled = false;
   }
 };
 
-window.likePost = async id => {
+window.deletePost = async id => {
+  if (!confirm('Delete this post permanently?')) return;
+  try {
+    await deleteDoc(doc(db, 'posts', id));
+    loadFeed();
+    loadProfile();
+  } catch (e) {
+    alert(e.message);
+  }
+};
+
+window.likePost = async (id, onlyAdd = false) => {
   try {
     let l = doc(db, 'posts', id, 'likes', user.uid), s = await getDoc(l);
-    if (s.exists()) await deleteDoc(l);
-    else await setDoc(l, { userId: user.uid, createdAt: serverTimestamp() });
+    if (s.exists()) {
+      if (onlyAdd) return;
+      await deleteDoc(l);
+    } else {
+      await setDoc(l, { userId: user.uid, createdAt: serverTimestamp() });
+    }
     let all = await getDocs(collection(db, 'posts', id, 'likes'));
     await updateDoc(doc(db, 'posts', id), { likeCount: all.size });
-    loadFeed();
+    const btn = $('likebtn-' + id);
+    const cnt = $('likecount-' + id);
+    if (btn) btn.textContent = !s.exists() ? '❤️' : '♡';
+    if (cnt) cnt.textContent = `${all.size} likes`;
   } catch (e) {
     alert(e.message);
   }
@@ -217,7 +316,7 @@ window.sendComment = async () => {
   let text = $('commentText').value.trim();
   if (!text) return;
   let me = await getDoc(doc(db, 'users', user.uid));
-  await addDoc(collection(db, 'posts', commentPost, 'comments'), { authorId: user.uid, authorName: me.data().displayName, text, createdAt: serverTimestamp() });
+  await addDoc(collection(db, 'posts', commentPost, 'comments'), { authorId: user.uid, authorName: me.data()?.displayName || 'Member', text, createdAt: serverTimestamp() });
   $('commentText').value = '';
   openComments(commentPost);
 };
@@ -239,6 +338,7 @@ window.followUser = async uid => {
 };
 
 async function loadRequests() {
+  if (!user) return;
   let s = await getDocs(query(collection(db, 'followRequests'), where('to', '==', user.uid)));
   $('requests').innerHTML = s.docs.map(x => `<div class="card row"><span>Follow request</span><button class="btn2" onclick="acceptRequest('${x.id}','${x.data().from}')">Accept</button></div>`).join('') || '<div class="card muted">No new requests.</div>';
 }
@@ -263,7 +363,7 @@ window.reportPrompt = async () => {
   if (reason) await addDoc(collection(db, 'reports'), { reporterId: user.uid, reason: reason.slice(0, 300), createdAt: serverTimestamp(), status: 'open' });
 };
 
-window.showBlocked = () => alert('Blocked-user controls are not available in this starter build yet. Use report and sign out if you feel unsafe.');
+window.showBlocked = () => alert('Blocked-user controls will be added in Settings.');
 
 window.sharePost = id => {
   let url = location.href + '#post-' + id;
@@ -273,11 +373,12 @@ window.sharePost = id => {
 
 async function loadChats() {
   if (!user) return;
-  $('chatList').innerHTML = '<div class="card muted">Chat starts only with accepted connections. Open a connected profile to start a conversation. Chat directory setup is included in the next release.</div>';
+  $('chatList').innerHTML = '<div class="card muted">Chat starts only with accepted connections. Mutual-follow chat is coming in the next step!</div>';
 }
 
-window.sendMessage = () => alert('Messaging UI will be enabled after the mutual-connection chat rules are configured.');
+window.sendMessage = () => alert('Messaging UI will be enabled in Phase 3.');
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
+  }
+                            
