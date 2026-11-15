@@ -965,15 +965,28 @@ window.toggleChatHeart = async (msgId, currentLiked) => {
 // Reels / Short Videos (100% Free Spark Plan - Auto Video Compressor up to 30s / 20MB)
 let selectedReelData = '', selectedReelType = '';
 
-window.toggleReelMute = vid => {
+window.reelsGlobalUnmuted = false;
+
+window.toggleReelMute = (vid, btnEl = null) => {
+  if (!vid) return;
   vid.muted = !vid.muted;
-  const toast = vid.parentElement?.querySelector('.mute-toast');
+  vid.volume = 1.0;
+  if (!vid.muted) {
+    vid.play().catch(() => {});
+    window.reelsGlobalUnmuted = true;
+  } else {
+    window.reelsGlobalUnmuted = false;
+  }
+  const card = vid.closest('.reel-card');
+  const toast = card?.querySelector('.mute-toast');
   if (toast) {
     toast.textContent = vid.muted ? '🔇 Muted' : '🔊 Sound On';
     toast.classList.add('show');
     clearTimeout(toast._t);
-    toast._t = setTimeout(() => toast.classList.remove('show'), 900);
+    toast._t = setTimeout(() => toast.classList.remove('show'), 1100);
   }
+  const spkBtn = btnEl || card?.querySelector('.reel-spk-btn');
+  if (spkBtn) spkBtn.innerHTML = vid.muted ? '🔇<span>Muted</span>' : '🔊<span>Sound</span>';
 };
 
 window.openCreateReel = () => {
@@ -1008,13 +1021,18 @@ function compressVideoToDataUrl(file, maxDurSec = 30) {
       canvas.height = Math.round((vid.videoHeight || 640) * scale);
       const ctx = canvas.getContext('2d');
 
-      const stream = canvas.captureStream(18);
+      const stream = canvas.captureStream(20);
       try {
-        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        const srcNode = audioCtx.createMediaElementSource(vid);
-        const dest = audioCtx.createMediaStreamDestination();
-        srcNode.connect(dest);
-        dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+        const vidStream = vid.captureStream ? vid.captureStream() : (vid.mozCaptureStream ? vid.mozCaptureStream() : null);
+        if (vidStream && vidStream.getAudioTracks().length > 0) {
+          vidStream.getAudioTracks().forEach(t => stream.addTrack(t));
+        } else {
+          const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const srcNode = audioCtx.createMediaElementSource(vid);
+          const dest = audioCtx.createMediaStreamDestination();
+          srcNode.connect(dest);
+          dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+        }
       } catch (_) {}
 
       const targetBits = Math.min(260000, Math.floor((640 * 1024 * 8) / Math.max(dur, 1)));
@@ -1174,7 +1192,7 @@ async function loadReels() {
       const isFollowing = followingSet.has(r.authorId);
 
       const mediaTag = r.mediaType === 'video'
-        ? `<video src="${r.mediaData}" autoplay loop muted playsinline onclick="toggleReelMute(this)"></video><div class="mute-toast">🔇 Muted</div>`
+        ? `<video src="${r.mediaData}" autoplay loop muted playsinline onclick="event.stopPropagation();toggleReelMute(this)"></video><div class="mute-toast">🔇 Muted</div>`
         : `<img src="${r.mediaData}" alt="Reel">`;
 
       const followPill = isMine ? '' : `<button class="reel-follow-btn ${isFollowing ? 'following' : ''}" onclick="toggleReelFollow('${r.authorId}', this)">${isFollowing ? 'Following' : 'Follow'}</button>`;
@@ -1199,6 +1217,7 @@ async function loadReels() {
               <div style="font-size:13px;line-height:1.35;max-height:38px;overflow:hidden">${esc(r.caption || '')}</div>
             </div>
             <div class="reel-side">
+              ${r.mediaType === 'video' ? `<button class="reel-act reel-spk-btn" style="font-size:22px" onclick="event.stopPropagation();toggleReelMute(this.closest('.reel-card').querySelector('video'), this)">🔇<span>Muted</span></button>` : ''}
               <button class="reel-act ${isLiked ? 'liked' : ''}" id="reellike-${d.id}" onclick="likeReel('${d.id}')">
                 <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
                 <span id="reelcnt-${d.id}">${r.likeCount || 'Likes'}</span>
@@ -1318,7 +1337,11 @@ function setupReelAutoPause() {
       const vid = entry.target.querySelector('video');
       if (!vid) return;
       if (isReelsActive && entry.isIntersecting && entry.intersectionRatio >= 0.6) {
-        vid.play().catch(() => {});
+        vid.muted = !window.reelsGlobalUnmuted;
+        vid.volume = 1.0;
+        vid.play().catch(() => { vid.muted = true; vid.play().catch(() => {}); });
+        const spkBtn = entry.target.querySelector('.reel-spk-btn');
+        if (spkBtn) spkBtn.innerHTML = vid.muted ? '🔇<span>Muted</span>' : '🔊<span>Sound</span>';
       } else {
         vid.pause();
         vid.muted = true;
