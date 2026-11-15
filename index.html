@@ -211,8 +211,8 @@ body.light-theme .story-full .h-btn{color:#000}
     <div class="ig-prof-pic" onclick="openEditProfile()"><div id="myAvatar" class="ig-prof-pic-inner">Q</div></div>
     <div class="stats">
       <div><b id="postCount">0</b><span class="small">Posts</span></div>
-      <div><b id="followerCount">0</b><span class="small">Followers</span></div>
-      <div><b id="followingCount">0</b><span class="small">Following</span></div>
+      <div onclick="openMyList('followers')" style="cursor:pointer"><b id="followerCount">0</b><span class="small">Followers</span></div>
+      <div onclick="openMyList('following')" style="cursor:pointer"><b id="followingCount">0</b><span class="small">Following</span></div>
     </div>
   </div>
   <div class="ig-bio-box">
@@ -239,8 +239,8 @@ body.light-theme .story-full .h-btn{color:#000}
     <div class="ig-prof-pic"><div id="upAvatar" class="ig-prof-pic-inner">Q</div></div>
     <div class="stats">
       <div><b id="upPostCount">0</b><span class="small">Posts</span></div>
-      <div><b id="upFollowerCount">0</b><span class="small">Followers</span></div>
-      <div><b id="upFollowingCount">0</b><span class="small">Following</span></div>
+      <div id="upFollowerStatClick"><b id="upFollowerCount">0</b><span class="small">Followers</span></div>
+      <div id="upFollowingStatClick"><b id="upFollowingCount">0</b><span class="small">Following</span></div>
     </div>
   </div>
   <div class="ig-bio-box">
@@ -291,7 +291,7 @@ body.light-theme .story-full .h-btn{color:#000}
     <div class="row"><span>Terms of Service</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/terms.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
     <div class="row"><span>Report a problem</span><button class="btn2" onclick="reportPrompt()">Report</button></div>
     <div class="row"><span>Theme (Dark / Light)</span><button id="themeToggleBtn" class="btn2" onclick="toggleAppTheme()">Dark 🌙</button></div>
-    <div class="row"><span>Version</span><b>3.1.5</b></div>
+    <div class="row"><span>Version</span><b>3.1.6</b></div>
     <button class="btn btn-danger" style="margin-top:14px" onclick="logout()">Log out</button>
   </div>
 </section>
@@ -308,6 +308,12 @@ body.light-theme .story-full .h-btn{color:#000}
 </div>
 
 <!-- Modals -->
+
+<div id="userListModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <div style="text-align:center;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)" id="userListTitle">Users</div>
+  <div id="userListContent" style="margin:12px 0;max-height:55vh;overflow:auto"></div>
+</div></div>
+
 
 <div id="liveModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="text-align:center;padding:24px">
   <div style="font-size:48px;margin-bottom:10px">🔴</div>
@@ -384,6 +390,7 @@ body.light-theme .story-full .h-btn{color:#000}
   <input type="file" id="avatarInput" accept="image/*" class="hidden" onchange="handleAvatarSelect(event)">
   <button type="button" class="btn2" style="width:100%;margin-bottom:12px;color:var(--blue)" onclick="$('avatarInput').click()">Change profile photo</button>
   <span class="small muted">Name</span><input id="editNameInput" class="field" maxlength="30" placeholder="Name">
+  <span class="small muted">Username</span><input id="editUsernameInput" class="field" maxlength="30" placeholder="Username">
   <span class="small muted">Bio</span><textarea id="editBioInput" class="field" maxlength="150" placeholder="Bio"></textarea>
   <span class="small muted">Website / Link</span><input id="editLinkInput" class="field" maxlength="80" placeholder="https://...">
 </div></div>
