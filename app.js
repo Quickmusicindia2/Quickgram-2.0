@@ -1499,3 +1499,12 @@ window.saveEditedPost = async () => {
   } catch (e) { alert(e.message); }
   finally { btn.disabled = false; }
 };
+
+window.openLiveModal = () => {
+  $('liveModal').classList.add('show');
+};
+
+window.startLiveBroadcast = () => {
+  $('liveModal').classList.remove('show');
+  alert('Live broadcasting simulation started! Your followers will be notified.');
+};
