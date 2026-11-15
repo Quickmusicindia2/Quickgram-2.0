@@ -16,7 +16,7 @@ const firebaseConfig = {
 const WEB_CLIENT_ID = "1093661213076-tamc8b00krg3eq1esrn2kavn1673iqmo.apps.googleusercontent.com";
 const configured = !Object.values(firebaseConfig).some(v => String(v).includes("PASTE_"));
 
-let app, auth, db, user = null, signup = true, commentPost = null, selectedImageData = '';
+let app, auth, db, user = null, signup = true, commentPost = null, selectedImageData = '', selectedAvatarData = '';
 
 if (configured) {
   app = initializeApp(firebaseConfig);
@@ -65,7 +65,7 @@ window.authAction = async () => {
     if (signup) {
       if (name.length < 2) throw Error('Enter a display name (at least 2 characters).');
       let cred = await createUserWithEmailAndPassword(auth, email, password);
-      await setDoc(doc(db, 'users', cred.user.uid), { displayName: name, isPrivate: true, createdAt: serverTimestamp() });
+      await setDoc(doc(db, 'users', cred.user.uid), { displayName: name, bio: '', isPrivate: true, createdAt: serverTimestamp() });
     } else {
       await signInWithEmailAndPassword(auth, email, password);
     }
@@ -82,6 +82,7 @@ async function ensureUser() {
     await setDoc(r, {
       displayName: fallbackName,
       photoURL: user.photoURL || '',
+      bio: '',
       isPrivate: true,
       createdAt: serverTimestamp()
     });
@@ -138,31 +139,36 @@ window.logout = async () => {
   await signOut(auth);
 };
 
-// Photo selection & auto-compression (keeps image under ~200KB for fast free loading)
-window.handlePhotoSelect = event => {
-  const file = event.target.files?.[0];
-  if (!file) return;
-  $('postMsg').textContent = 'Optimizing photo...';
+// Helper: compress image file to Base64
+function compressImage(file, maxDim, quality, cb) {
   const reader = new FileReader();
   reader.onload = e => {
     const img = new Image();
     img.onload = () => {
       const canvas = document.createElement('canvas');
-      const MAX = 900;
       let w = img.width, h = img.height;
-      if (w > h && w > MAX) { h = Math.round(h * MAX / w); w = MAX; }
-      else if (h > MAX) { w = Math.round(w * MAX / h); h = MAX; }
+      if (w > h && w > maxDim) { h = Math.round(h * maxDim / w); w = maxDim; }
+      else if (h > maxDim) { w = Math.round(w * maxDim / h); h = maxDim; }
       canvas.width = w;
       canvas.height = h;
       canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-      selectedImageData = canvas.toDataURL('image/jpeg', 0.72);
-      $('photoPreview').src = selectedImageData;
-      $('photoPreviewWrap').classList.remove('hidden');
-      $('postMsg').textContent = '';
+      cb(canvas.toDataURL('image/jpeg', quality));
     };
     img.src = e.target.result;
   };
   reader.readAsDataURL(file);
+}
+
+window.handlePhotoSelect = event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  $('postMsg').textContent = 'Optimizing photo...';
+  compressImage(file, 900, 0.72, dataUrl => {
+    selectedImageData = dataUrl;
+    $('photoPreview').src = selectedImageData;
+    $('photoPreviewWrap').classList.remove('hidden');
+    $('postMsg').textContent = '';
+  });
 };
 
 window.clearPhoto = () => {
@@ -172,13 +178,61 @@ window.clearPhoto = () => {
   $('photoPreviewWrap').classList.add('hidden');
 };
 
+// Profile Edit & Avatar Upload
+window.openEditProfile = async () => {
+  const s = await getDoc(doc(db, 'users', user.uid));
+  const d = s.data() || {};
+  $('editNameInput').value = d.displayName || user.displayName || '';
+  $('editBioInput').value = d.bio || '';
+  selectedAvatarData = '';
+  $('editProfileModal').classList.add('show');
+};
+
+window.handleAvatarSelect = event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  compressImage(file, 250, 0.75, dataUrl => {
+    selectedAvatarData = dataUrl;
+    alert('Profile photo selected! Tap "Save Changes" to update.');
+  });
+};
+
+window.saveProfile = async () => {
+  const newName = $('editNameInput').value.trim();
+  const newBio = $('editBioInput').value.trim();
+  if (newName.length < 2) {
+    alert('Name must be at least 2 characters.');
+    return;
+  }
+  $('saveProfileBtn').disabled = true;
+  try {
+    const updateData = { displayName: newName, bio: newBio };
+    if (selectedAvatarData) updateData.photoURL = selectedAvatarData;
+    await updateDoc(doc(db, 'users', user.uid), updateData);
+    $('editProfileModal').classList.remove('show');
+    await loadProfile();
+  } catch (e) {
+    alert(e.message);
+  } finally {
+    $('saveProfileBtn').disabled = false;
+  }
+};
+
+function avatarHtml(photoURL, name, cls = 'avatar') {
+  return photoURL
+    ? `<div class="${cls}"><img src="${photoURL}" alt="Avatar"></div>`
+    : `<div class="${cls}">${esc((name || 'Q')[0].toUpperCase())}</div>`;
+}
+
 async function loadProfile() {
   let s = await getDoc(doc(db, 'users', user.uid)), d = s.data() || {};
   const name = d.displayName || user.displayName || 'Member';
+  const photo = d.photoURL || user.photoURL || '';
   $('myName').textContent = name;
+  $('myBio').textContent = d.bio || 'No bio yet.';
   $('myEmail').textContent = user.email || '';
-  if (d.photoURL || user.photoURL) {
-    $('myAvatar').innerHTML = `<img src="${esc(d.photoURL || user.photoURL)}" alt="Avatar">`;
+  if (photo) {
+    $('myAvatar').innerHTML = `<img src="${photo}" alt="Avatar">`;
   } else {
     $('myAvatar').textContent = (name || 'Q')[0].toUpperCase();
   }
@@ -213,7 +267,7 @@ async function loadFeed() {
       const likeSnap = await getDoc(doc(db, 'posts', s.id, 'likes', user.uid));
       return postHtml(s.id, s.data(), likeSnap.exists());
     }));
-    $('feedList').innerHTML = htmlList.join('') || '<div class="card muted">No posts yet. Tap ⊞ below to share your first photo!</div>';
+    $('feedList').innerHTML = htmlList.join('') || '<div class="card muted">No posts yet. Tap ⊞ below to share your first photo or find friends in Discover!</div>';
   } catch (e) {
     $('feedList').innerHTML = `<div class="card muted">Feed error: ${esc(e.message)}</div>`;
   }
@@ -229,7 +283,7 @@ function postHtml(id, p, isLiked) {
     : '';
   return `<article class="post" id="post-${id}">
     <div class="posthead">
-      <div class="avatar">${esc((p.authorName || 'Q')[0].toUpperCase())}</div>
+      ${avatarHtml(p.authorPhoto, p.authorName)}
       <div class="grow"><b>${esc(p.authorName || 'Member')}</b><div class="muted small">Quickgram</div></div>
       <button class="icon" onclick="${isMine ? `deletePost('${id}')` : `reportPost('${id}')`}">${isMine ? '🗑' : '⋯'}</button>
     </div>
@@ -255,9 +309,11 @@ window.createPost = async () => {
   $('postMsg').textContent = 'Publishing...';
   try {
     let me = await getDoc(doc(db, 'users', user.uid));
+    const md = me.data() || {};
     await addDoc(collection(db, 'posts'), {
       authorId: user.uid,
-      authorName: me.data()?.displayName || user.displayName || 'Member',
+      authorName: md.displayName || user.displayName || 'Member',
+      authorPhoto: md.photoURL || user.photoURL || '',
       caption,
       imageData: selectedImageData || '',
       likeCount: 0,
@@ -321,26 +377,106 @@ window.sendComment = async () => {
   openComments(commentPost);
 };
 
+// Smart Discover with Following / Requested / Follow states
 window.searchUsers = async () => {
   if (!user) return;
   let qtext = ($('searchBox').value || '').toLowerCase();
-  let s = await getDocs(query(collection(db, 'users'), limit(50)));
-  $('usersList').innerHTML = s.docs.filter(x => x.id !== user.uid && (x.data().displayName || '').toLowerCase().includes(qtext)).map(x => `<div class="card row"><span>${esc(x.data().displayName || 'Member')}</span><button class="btn2" onclick="followUser('${x.id}')">Request follow</button></div>`).join('');
+  const [usersSnap, followingSnap, sentReqSnap] = await Promise.all([
+    getDocs(query(collection(db, 'users'), limit(50))),
+    getDocs(collection(db, 'users', user.uid, 'following')),
+    getDocs(query(collection(db, 'followRequests'), where('from', '==', user.uid)))
+  ]);
+  const followingSet = new Set(followingSnap.docs.map(d => d.id));
+  const requestedSet = new Set(sentReqSnap.docs.map(d => d.data().to));
+
+  const filtered = usersSnap.docs.filter(x => x.id !== user.uid && (x.data().displayName || '').toLowerCase().includes(qtext));
+  $('usersList').innerHTML = filtered.map(x => {
+    const ud = x.data();
+    const isFollowing = followingSet.has(x.id);
+    const isRequested = requestedSet.has(x.id);
+    let btnHtml = `<button class="btn2" onclick="followUser('${x.id}')">Request follow</button>`;
+    if (isFollowing) btnHtml = `<button class="btn2 active-state" onclick="unfollowUser('${x.id}')">Following ✓</button>`;
+    else if (isRequested) btnHtml = `<button class="btn2 active-state" onclick="cancelRequest('${x.id}')">Requested</button>`;
+
+    return `<div class="card row">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0">
+        ${avatarHtml(ud.photoURL, ud.displayName)}
+        <div class="grow">
+          <b>${esc(ud.displayName || 'Member')}</b>
+          <div class="muted small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(ud.bio || 'Quickgram user')}</div>
+        </div>
+      </div>
+      ${btnHtml}
+    </div>`;
+  }).join('') || '<div class="card muted">No users found.</div>';
 };
 
 window.followUser = async uid => {
   try {
-    await setDoc(doc(db, 'followRequests', uid + '_' + user.uid), { from: user.uid, to: uid, createdAt: serverTimestamp() });
-    alert('Follow request sent.');
+    const meSnap = await getDoc(doc(db, 'users', user.uid));
+    const md = meSnap.data() || {};
+    await setDoc(doc(db, 'followRequests', uid + '_' + user.uid), {
+      from: user.uid,
+      fromName: md.displayName || user.displayName || 'Member',
+      fromPhoto: md.photoURL || user.photoURL || '',
+      to: uid,
+      createdAt: serverTimestamp()
+    });
+    searchUsers();
   } catch (e) {
     alert(e.message);
   }
 };
 
+window.cancelRequest = async uid => {
+  try {
+    await deleteDoc(doc(db, 'followRequests', uid + '_' + user.uid));
+    searchUsers();
+  } catch (e) {
+    alert(e.message);
+  }
+};
+
+window.unfollowUser = async uid => {
+  if (!confirm('Unfollow this user?')) return;
+  try {
+    await deleteDoc(doc(db, 'users', user.uid, 'following', uid));
+    await deleteDoc(doc(db, 'users', uid, 'followers', user.uid));
+    searchUsers();
+    loadProfile();
+  } catch (e) {
+    alert(e.message);
+  }
+};
+
+// Notifications with sender's real name, photo, Accept & Decline
 async function loadRequests() {
   if (!user) return;
   let s = await getDocs(query(collection(db, 'followRequests'), where('to', '==', user.uid)));
-  $('requests').innerHTML = s.docs.map(x => `<div class="card row"><span>Follow request</span><button class="btn2" onclick="acceptRequest('${x.id}','${x.data().from}')">Accept</button></div>`).join('') || '<div class="card muted">No new requests.</div>';
+  const badge = $('notifBadge');
+  if (badge) badge.classList.toggle('hidden', s.empty);
+
+  const items = await Promise.all(s.docs.map(async x => {
+    const d = x.data();
+    let senderName = d.fromName;
+    let senderPhoto = d.fromPhoto || '';
+    if (!senderName) {
+      const uSnap = await getDoc(doc(db, 'users', d.from));
+      senderName = uSnap.data()?.displayName || 'Member';
+      senderPhoto = uSnap.data()?.photoURL || '';
+    }
+    return `<div class="card row">
+      <div style="display:flex;align-items:center;gap:10px">
+        ${avatarHtml(senderPhoto, senderName)}
+        <div><b>${esc(senderName)}</b><div class="muted small">wants to follow you</div></div>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="btn2 active-state" onclick="acceptRequest('${x.id}','${d.from}')">Accept</button>
+        <button class="btn2" onclick="declineRequest('${x.id}')">✕</button>
+      </div>
+    </div>`;
+  }));
+  $('requests').innerHTML = items.join('') || '<div class="card muted">No new follow requests.</div>';
 }
 
 window.acceptRequest = async (id, from) => {
@@ -349,6 +485,11 @@ window.acceptRequest = async (id, from) => {
   await deleteDoc(doc(db, 'followRequests', id));
   loadRequests();
   loadProfile();
+};
+
+window.declineRequest = async id => {
+  await deleteDoc(doc(db, 'followRequests', id));
+  loadRequests();
 };
 
 window.reportPost = async id => {
@@ -373,12 +514,12 @@ window.sharePost = id => {
 
 async function loadChats() {
   if (!user) return;
-  $('chatList').innerHTML = '<div class="card muted">Chat starts only with accepted connections. Mutual-follow chat is coming in the next step!</div>';
+  $('chatList').innerHTML = '<div class="card muted">Mutual-follow real-time chat will be enabled in Phase 3!</div>';
 }
 
 window.sendMessage = () => alert('Messaging UI will be enabled in Phase 3.');
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  }
-                            
+      }
+      
