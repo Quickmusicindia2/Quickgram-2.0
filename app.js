@@ -730,16 +730,22 @@ window.sendComment = async () => {
 
 window.searchUsers = async () => {
   if (!user) return;
-  let qtext = ($('searchBox').value || '').toLowerCase();
+  let qtext = ($('searchBox').value || '').trim().toLowerCase();
+  let cleanQuery = qtext.startsWith('@') ? qtext.slice(1) : qtext;
   const [usersSnap, followingSnap, sentReqSnap] = await Promise.all([
-    getDocs(query(collection(db, 'users'), limit(50))),
+    getDocs(query(collection(db, 'users'), limit(100))),
     getDocs(collection(db, 'users', user.uid, 'following')),
     getDocs(query(collection(db, 'followRequests'), where('from', '==', user.uid)))
   ]);
   const followingSet = new Set(followingSnap.docs.map(d => d.id));
   const requestedSet = new Set(sentReqSnap.docs.map(d => d.data().to));
-
-  const filtered = usersSnap.docs.filter(x => x.id !== user.uid && !blockedSet.has(x.id) && (x.data().displayName || '').toLowerCase().includes(qtext));
+  const filtered = usersSnap.docs.filter(x => {
+    if (x.id === user.uid || blockedSet.has(x.id)) return false;
+    const ud = x.data();
+    const dName = (ud.displayName || '').toLowerCase();
+    const uName = (ud.username || '').toLowerCase();
+    return dName.includes(qtext) || (cleanQuery && uName.includes(cleanQuery));
+  });
   $('usersList').innerHTML = filtered.map(x => {
     const ud = x.data();
     const isFollowing = followingSet.has(x.id);
@@ -747,13 +753,13 @@ window.searchUsers = async () => {
     let btnHtml = `<button class="btn" style="width:auto;padding:7px 16px" onclick="followUser('${x.id}')">Follow</button>`;
     if (isFollowing) btnHtml = `<button class="btn2 active-state" onclick="unfollowUser('${x.id}')">Following</button>`;
     else if (isRequested) btnHtml = `<button class="btn2 active-state" onclick="cancelRequest('${x.id}')">Requested</button>`;
-
+    const subText = ud.username ? '@' + ud.username + (ud.bio ? ' • ' + ud.bio : '') : (ud.bio || 'Quickgram');
     return `<div class="row">
       <div style="display:flex;align-items:center;gap:10px;min-width:0;cursor:pointer" class="grow" onclick="openUserProfile('${x.id}')">
         ${avatarHtml(ud.photoURL, ud.displayName)}
         <div class="grow">
           <b>${esc(ud.displayName || 'Member')}</b>
-          <div class="muted small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(ud.bio || 'Quickgram')}</div>
+          <div class="muted small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(subText)}</div>
         </div>
       </div>
       ${btnHtml}
