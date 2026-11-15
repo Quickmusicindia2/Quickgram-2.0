@@ -152,7 +152,13 @@ body.light-theme .story-full .h-btn{color:#000}
 </header>
 <main>
 <!-- Auth Screen -->
-<section id="auth" class="screen active"><div class="card" style="margin-top:8vh;padding:24px;text-align:center"><div class="logo" style="font-size:40px;margin-bottom:6px">Quickgram</div><p class="muted small" style="margin-bottom:18px">Sign up to see photos and stories from your friends.</p><div id="nameField" style="text-align:left"><input id="displayName" class="field" maxlength="30" placeholder="Full Name"></div><input id="email" class="field" type="email" autocomplete="email" placeholder="Email address"><input id="password" class="field" type="password" autocomplete="new-password" placeholder="Password (min 8 chars)"><button class="btn" onclick="authAction()">Sign up</button><div style="margin:14px 0;color:#737373;font-size:12px">OR</div><button class="btn2" style="width:100%;padding:11px;background:#fff;color:#000;font-weight:700" onclick="googleLogin()">Continue with Google</button><p id="authMsg" class="muted small" style="margin-top:10px"></p><div style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px"><button style="background:none;border:0;color:var(--blue);font-weight:600" onclick="toggleAuth()" id="authToggle">Already have an account? Log in.</button></div></div></section>
+<section id="auth" class="screen active"><div class="card" style="margin-top:8vh;padding:24px;text-align:center"><div class="logo" style="font-size:40px;margin-bottom:6px">Quickgram</div><p class="muted small" style="margin-bottom:18px">Sign up to see photos and stories from your friends.</p><div id="nameField" style="text-align:left">
+  <input id="displayName" class="field" maxlength="30" placeholder="Full Name">
+  <input id="usernameInput" class="field" maxlength="30" placeholder="Username (e.g. @vikram)">
+</div>
+<input id="email" class="field" type="text" placeholder="Email address or Username">
+<input id="password" class="field" type="password" autocomplete="current-password" placeholder="Password (min 8 chars)">
+<button class="btn" onclick="authAction()">Sign up</button><div style="margin:14px 0;color:#737373;font-size:12px">OR</div><button class="btn2" style="width:100%;padding:11px;background:#fff;color:#000;font-weight:700" onclick="googleLogin()">Continue with Google</button><p id="authMsg" class="muted small" style="margin-top:10px"></p><div style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px"><button style="background:none;border:0;color:var(--blue);font-weight:600" onclick="toggleAuth()" id="authToggle">Already have an account? Log in.</button></div></div></section>
 
 <!-- Home Feed -->
 <section id="feed" class="screen">
@@ -285,7 +291,7 @@ body.light-theme .story-full .h-btn{color:#000}
     <div class="row"><span>Terms of Service</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/terms.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
     <div class="row"><span>Report a problem</span><button class="btn2" onclick="reportPrompt()">Report</button></div>
     <div class="row"><span>Theme (Dark / Light)</span><button id="themeToggleBtn" class="btn2" onclick="toggleAppTheme()">Dark 🌙</button></div>
-    <div class="row"><span>Version</span><b>3.1.4</b></div>
+    <div class="row"><span>Version</span><b>3.1.5</b></div>
     <button class="btn btn-danger" style="margin-top:14px" onclick="logout()">Log out</button>
   </div>
 </section>
