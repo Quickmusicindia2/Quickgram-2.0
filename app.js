@@ -1508,3 +1508,20 @@ window.startLiveBroadcast = () => {
   $('liveModal').classList.remove('show');
   alert('Live broadcasting simulation started! Your followers will be notified.');
 };
+
+// Dark & Light Theme Switcher
+window.toggleAppTheme = () => {
+  const isLight = document.body.classList.toggle('light-theme');
+  localStorage.setItem('qg_theme', isLight ? 'light' : 'dark');
+  const btn = document.getElementById('themeToggleBtn');
+  if (btn) btn.textContent = isLight ? 'Light ☀️' : 'Dark 🌙';
+};
+
+// Initialize theme on load
+if (localStorage.getItem('qg_theme') === 'light') {
+  document.body.classList.add('light-theme');
+  window.addEventListener('DOMContentLoaded', () => {
+    const btn = document.getElementById('themeToggleBtn');
+    if (btn) btn.textContent = 'Light ☀️';
+  });
+}
