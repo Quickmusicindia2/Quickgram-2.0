@@ -444,58 +444,56 @@ window.openUserProfile = async uid => {
   if (!uid || uid === user.uid) { go('profile'); return; }
   viewedUserId = uid;
   go('userProfile');
-  $('upPosts').innerHTML = '<div class="muted small" style="padding:16px">Loading...</div>';
-
-  const [uSnap, pSnap, fSnap, gSnap, isFollowingSnap, isFollowerSnap, reqSnap] = await Promise.all([
-    getDoc(doc(db, 'users', uid)),
-    getDocs(query(collection(db, 'posts'), where('authorId', '==', uid), limit(30))),
-    getDocs(collection(db, 'users', uid, 'followers')),
-    getDocs(collection(db, 'users', uid, 'following')),
-    getDoc(doc(db, 'users', user.uid, 'following', uid)),
-    getDoc(doc(db, 'users', user.uid, 'followers', uid)),
-    getDoc(doc(db, 'followRequests', uid + '_' + user.uid))
-  ]);
-
-  const ud = uSnap.data() || {};
-  const name = ud.displayName || 'Member';
-  viewedUserName = name;
-  const targetIsPrivate = ud.isPrivate !== false;
-  $('upHeaderName').textContent = name;
-  $('upName').textContent = name;
-  $('upBio').textContent = (ud.bio || '') + (ud.website ? '\n🔗 ' + ud.website : '');
-  if (ud.photoURL) $('upAvatar').innerHTML = `<img src="${ud.photoURL}" alt="Avatar">`;
-  else $('upAvatar').textContent = (name || 'Q')[0].toUpperCase();
-
-  $('upFollowerCount').textContent = fSnap.size;
-  $('upFollowingCount').textContent = gSnap.size;
-
-  const isFollowing = isFollowingSnap.exists();
-  const isMutual = isFollowing && isFollowerSnap.exists();
-  $('upMsgBtn').classList.toggle('hidden', !isMutual);
-
-  const isRequested = reqSnap.exists();
-  const isBlocked = blockedSet.has(uid);
-  $('upBlockBtn').textContent = isBlocked ? 'Unblock' : 'Block';
-
-  if (isFollowing) {
-    $('upFollowWrap').innerHTML = `<button class="btn2 active-state" style="width:100%" onclick="unfollowUser('${uid}').then(()=>openUserProfile('${uid}'))">Following</button>`;
-  } else if (isRequested) {
-    $('upFollowWrap').innerHTML = `<button class="btn2 active-state" style="width:100%" onclick="cancelRequest('${uid}').then(()=>openUserProfile('${uid}'))">Requested</button>`;
-  } else {
-    $('upFollowWrap').innerHTML = `<button class="btn" style="padding:8px" onclick="followUser('${uid}').then(()=>openUserProfile('${uid}'))">Follow</button>`;
-  }
-
-  const sorted = pSnap.docs.sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0));
-  $('upPostCount').textContent = sorted.length;
-  if (!isFollowing && targetIsPrivate) {
-    $('upPosts').innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:32px 16px"><div style="font-size:28px;margin-bottom:8px">🔒</div><b>This Account is Private</b><div class="muted small">Follow this account to see their photos and posts.</div></div>';
-  } else {
-    $('upPosts').innerHTML = sorted.map(x => {
-      const data = x.data();
-      return data.imageData
-        ? `<div class="tile" onclick="openSinglePost('${x.id}')"><img src="${data.imageData}" alt="Post"></div>`
-        : `<div class="tile" onclick="openSinglePost('${x.id}')">${esc((data.caption || 'Post').slice(0, 35))}</div>`;
-    }).join('') || '<div class="muted small" style="padding:20px;grid-column:1/-1;text-align:center">No posts yet.</div>';
+  $('upPosts').innerHTML = '<div class="muted small" style="padding:16px;text-align:center">Loading profile...</div>';
+  try {
+    const [uSnap, pSnap, fSnap, gSnap, isFollowingSnap, isFollowerSnap, reqSnap] = await Promise.all([
+      getDoc(doc(db, 'users', uid)),
+      getDocs(query(collection(db, 'posts'), where('authorId', '==', uid), limit(30))).catch(() => ({ docs: [] })),
+      getDocs(collection(db, 'users', uid, 'followers')).catch(() => ({ size: 0 })),
+      getDocs(collection(db, 'users', uid, 'following')).catch(() => ({ size: 0 })),
+      getDoc(doc(db, 'users', user.uid, 'following', uid)).catch(() => ({ exists: () => false })),
+      getDoc(doc(db, 'users', user.uid, 'followers', uid)).catch(() => ({ exists: () => false })),
+      getDoc(doc(db, 'followRequests', uid + '_' + user.uid)).catch(() => ({ exists: () => false }))
+    ]);
+    const ud = uSnap.exists() ? uSnap.data() : {};
+    const name = ud.displayName || 'Member';
+    viewedUserName = name;
+    const targetIsPrivate = ud.isPrivate !== false;
+    $('upHeaderName').textContent = name;
+    $('upName').textContent = name;
+    $('upBio').textContent = (ud.bio || '') + (ud.website ? '\n🔗 ' + ud.website : '');
+    if (ud.photoURL) $('upAvatar').innerHTML = `<img src="${ud.photoURL}" alt="Avatar">`;
+    else $('upAvatar').textContent = (name || 'Q')[0].toUpperCase();
+    $('upFollowerCount').textContent = fSnap?.size || 0;
+    $('upFollowingCount').textContent = gSnap?.size || 0;
+    const isFollowing = isFollowingSnap?.exists() || false;
+    const isMutual = isFollowing && (isFollowerSnap?.exists() || false);
+    $('upMsgBtn').classList.toggle('hidden', !isMutual);
+    const isRequested = reqSnap?.exists() || false;
+    const isBlocked = blockedSet.has(uid);
+    $('upBlockBtn').textContent = isBlocked ? 'Unblock' : 'Block';
+    if (isFollowing) {
+      $('upFollowWrap').innerHTML = `<button class="btn2 active-state" style="width:100%" onclick="unfollowUser('${uid}').then(()=>openUserProfile('${uid}'))">Following</button>`;
+    } else if (isRequested) {
+      $('upFollowWrap').innerHTML = `<button class="btn2 active-state" style="width:100%" onclick="cancelRequest('${uid}').then(()=>openUserProfile('${uid}'))">Requested</button>`;
+    } else {
+      $('upFollowWrap').innerHTML = `<button class="btn" style="padding:8px" onclick="followUser('${uid}').then(()=>openUserProfile('${uid}'))">Follow</button>`;
+    }
+    const docs = pSnap?.docs || [];
+    const sorted = docs.sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0));
+    $('upPostCount').textContent = sorted.length;
+    if (!isFollowing && targetIsPrivate) {
+      $('upPosts').innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:32px 16px"><div style="font-size:28px;margin-bottom:8px">🔒</div><b>This Account is Private</b><div class="muted small">Follow this account to see their photos and posts.</div></div>';
+    } else {
+      $('upPosts').innerHTML = sorted.map(x => {
+        const data = x.data();
+        return data.imageData
+          ? `<div class="tile" onclick="openSinglePost('${x.id}')"><img src="${data.imageData}" alt="Post"></div>`
+          : `<div class="tile" onclick="openSinglePost('${x.id}')">${esc((data.caption || 'Post').slice(0, 35))}</div>`;
+      }).join('') || '<div class="muted small" style="padding:20px;grid-column:1/-1;text-align:center">No posts yet.</div>';
+    }
+  } catch (e) {
+    $('upPosts').innerHTML = `<div class="card muted">Error loading profile: ${esc(e.message)}</div>`;
   }
 };
 
