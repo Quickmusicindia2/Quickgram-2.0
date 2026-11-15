@@ -116,7 +116,18 @@ window.googleLogin = async () => {
   }
 };
 
+window.stopAllReelsAudio = () => {
+  document.querySelectorAll('#reelsList video').forEach(v => {
+    try { v.pause(); v.muted = true; } catch (_) {}
+  });
+};
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopAllReelsAudio();
+});
+
 window.go = id => {
+  if (id !== 'reels') stopAllReelsAudio();
   if (id !== 'chat' && chatUnsub) { chatUnsub(); chatUnsub = null; }
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
   const navOrder = ['feed', 'discover', 'create', 'reels', 'profile'];
@@ -345,7 +356,13 @@ window.deleteCurrentStory = async () => {
   const st = activeStories[currentStoryIdx];
   if (!st || !confirm('Delete this story?')) return;
   await deleteDoc(doc(db, 'stories', st.id));
-  closeStoryViewer();
+  activeStories.splice(currentStoryIdx, 1);
+  if (activeStories.length > 0) {
+    if (currentStoryIdx >= activeStories.length) currentStoryIdx = activeStories.length - 1;
+    renderStoryViewer();
+  } else {
+    closeStoryViewer();
+  }
   loadStories();
 };
 
@@ -542,9 +559,16 @@ async function loadExplore() {
 window.toggleSavePost = async id => {
   if (!user) return;
   const ref = doc(db, 'users', user.uid, 'saved', id);
-  const btn = $('savebtn-' + id);
-  if (savedSet.has(id)) { await deleteDoc(ref); savedSet.delete(id); if (btn) btn.style.opacity = '0.45'; }
-  else { await setDoc(ref, { postId: id, savedAt: serverTimestamp() }); savedSet.add(id); if (btn) btn.style.opacity = '1'; }
+  const btns = document.querySelectorAll(`[data-save="${id}"]`);
+  if (savedSet.has(id)) {
+    await deleteDoc(ref);
+    savedSet.delete(id);
+    btns.forEach(b => b.style.opacity = '0.45');
+  } else {
+    await setDoc(ref, { postId: id, savedAt: serverTimestamp() });
+    savedSet.add(id);
+    btns.forEach(b => b.style.opacity = '1');
+  }
 };
 
 function postHtml(id, p, isLiked) {
@@ -567,12 +591,12 @@ function postHtml(id, p, isLiked) {
     </div>
     <div class="postimg" ondblclick="triggerHeartBurst(this);likePost('${id}', true)">${mediaHtml}</div>
     <div class="actions">
-      <button id="likebtn-${id}" onclick="likePost('${id}')">${isLiked ? '❤️' : '♡'}</button>
+      <button data-like="${id}" onclick="likePost('${id}')">${isLiked ? '❤️' : '♡'}</button>
       <button onclick="openComments('${id}')">💬</button>
       <button onclick="sharePost('${id}')">↗</button>
-      <button id="savebtn-${id}" style="margin-left:auto;opacity:${isSaved ? '1' : '0.45'}" onclick="toggleSavePost('${id}')">🔖</button>
+      <button data-save="${id}" style="margin-left:auto;opacity:${isSaved ? '1' : '0.45'}" onclick="toggleSavePost('${id}')">🔖</button>
     </div>
-    <div class="caption" style="font-weight:700;font-size:13px" id="likecount-${id}">${p.likeCount || 0} likes</div>
+    <div class="caption" style="font-weight:700;font-size:13px" data-likecnt="${id}">${p.likeCount || 0} likes</div>
     ${captionBlock}
   </article>`;
 }
@@ -616,9 +640,8 @@ window.likePost = async (id, onlyAdd = false) => {
     else { await setDoc(l, { userId: user.uid, createdAt: serverTimestamp() }); }
     let all = await getDocs(collection(db, 'posts', id, 'likes'));
     await updateDoc(doc(db, 'posts', id), { likeCount: all.size });
-    const btn = $('likebtn-' + id), cnt = $('likecount-' + id);
-    if (btn) btn.textContent = !s.exists() ? '❤️' : '♡';
-    if (cnt) cnt.textContent = `${all.size} likes`;
+    document.querySelectorAll(`[data-like="${id}"]`).forEach(b => b.textContent = !s.exists() ? '❤️' : '♡');
+    document.querySelectorAll(`[data-likecnt="${id}"]`).forEach(c => c.textContent = `${all.size} likes`);
   } catch (e) { alert(e.message); }
 };
 
@@ -632,10 +655,16 @@ window.openComments = async id => {
 window.sendComment = async () => {
   let text = $('commentText').value.trim();
   if (!text) return;
-  let me = await getDoc(doc(db, 'users', user.uid));
-  await addDoc(collection(db, 'posts', commentPost, 'comments'), { authorId: user.uid, authorName: me.data()?.displayName || 'Member', text, createdAt: serverTimestamp() });
-  $('commentText').value = '';
-  openComments(commentPost);
+  const btn = $('sendCommentBtn');
+  if (btn) btn.disabled = true;
+  try {
+    let me = await getDoc(doc(db, 'users', user.uid));
+    await addDoc(collection(db, 'posts', commentPost, 'comments'), { authorId: user.uid, authorName: me.data()?.displayName || 'Member', text, createdAt: serverTimestamp() });
+    $('commentText').value = '';
+    await openComments(commentPost);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 };
 
 window.searchUsers = async () => {
@@ -932,36 +961,133 @@ window.toggleChatHeart = async (msgId, currentLiked) => {
   } catch (_) {}
 };
 
-// Reels / Short Videos
+// Reels / Short Videos (100% Free Spark Plan - Auto Video Compressor up to 30s / 20MB)
 let selectedReelData = '', selectedReelType = '';
 
+window.toggleReelMute = vid => {
+  vid.muted = !vid.muted;
+  const toast = vid.parentElement?.querySelector('.mute-toast');
+  if (toast) {
+    toast.textContent = vid.muted ? '🔇 Muted' : '🔊 Sound On';
+    toast.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => toast.classList.remove('show'), 900);
+  }
+};
+
 window.openCreateReel = () => {
+  stopAllReelsAudio();
   selectedReelData = ''; selectedReelType = '';
   $('reelMediaInput').value = '';
   $('reelCaptionInput').value = '';
   $('reelAudioInput').value = '';
-  $('reelMediaStatus').textContent = 'Supports short clips (under 15s) or vertical photos.';
+  $('reelMediaStatus').textContent = 'Max duration: 30 seconds • Max size: 20 MB (100% Free).';
   $('createReelModal').classList.add('show');
 };
 
-window.handleReelMediaSelect = event => {
-  const file = event.target.files?.[0];
-  if (!file) return;
-  if (file.type.startsWith('video/')) {
-    if (file.size > 900 * 1024) {
-      alert('Please choose a short video clip under 900 KB (around 5-10 seconds) for fast playback.');
-      event.target.value = '';
+function compressVideoToDataUrl(file, maxDurSec = 30) {
+  return new Promise((resolve, reject) => {
+    if (file.size <= 700 * 1024) {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.onerror = reject;
+      r.readAsDataURL(file);
       return;
     }
-    const reader = new FileReader();
-    reader.onload = e => {
-      selectedReelData = e.target.result;
-      selectedReelType = 'video';
-      $('reelMediaStatus').textContent = '✅ Video ready (' + Math.round(file.size / 1024) + ' KB)';
+    const url = URL.createObjectURL(file);
+    const vid = document.createElement('video');
+    vid.src = url;
+    vid.playsInline = true;
+    vid.muted = false;
+    vid.onloadedmetadata = () => {
+      const dur = Math.min(vid.duration || 10, maxDurSec);
+      const scale = Math.min(1, 360 / Math.max(vid.videoWidth || 360, 1));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round((vid.videoWidth || 360) * scale);
+      canvas.height = Math.round((vid.videoHeight || 640) * scale);
+      const ctx = canvas.getContext('2d');
+
+      const stream = canvas.captureStream(18);
+      try {
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const srcNode = audioCtx.createMediaElementSource(vid);
+        const dest = audioCtx.createMediaStreamDestination();
+        srcNode.connect(dest);
+        dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+      } catch (_) {}
+
+      const targetBits = Math.min(260000, Math.floor((640 * 1024 * 8) / Math.max(dur, 1)));
+      const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus') ? 'video/webm;codecs=vp8,opus' : 'video/webm';
+      const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: targetBits });
+      const chunks = [];
+      rec.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+      rec.onstop = () => {
+        URL.revokeObjectURL(url);
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      };
+
+      let raf;
+      const drawFrame = () => {
+        if (vid.paused || vid.ended) return;
+        ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+        $('reelMediaStatus').textContent = `Compressing video: ${Math.min(100, Math.round((vid.currentTime / dur) * 100))}%...`;
+        raf = requestAnimationFrame(drawFrame);
+      };
+
+      vid.onended = () => { cancelAnimationFrame(raf); if (rec.state !== 'inactive') rec.stop(); };
+      rec.start(250);
+      vid.play().then(drawFrame).catch(err => { URL.revokeObjectURL(url); reject(err); });
+      setTimeout(() => {
+        if (!vid.paused) vid.pause();
+        cancelAnimationFrame(raf);
+        if (rec.state !== 'inactive') rec.stop();
+      }, dur * 1000 + 300);
     };
-    reader.readAsDataURL(file);
+    vid.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read video file.')); };
+  });
+}
+
+window.handleReelMediaSelect = async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const maxBytes = 20 * 1024 * 1024;
+  if (file.size > maxBytes) {
+    alert('File size must be 20 MB or less.');
+    event.target.value = '';
+    return;
+  }
+  if (file.type.startsWith('video/')) {
+    $('reelMediaStatus').textContent = 'Checking video duration...';
+    const tempVid = document.createElement('video');
+    tempVid.preload = 'metadata';
+    tempVid.onloadedmetadata = async () => {
+      const dur = tempVid.duration || 0;
+      URL.revokeObjectURL(tempVid.src);
+      if (dur > 30.5) {
+        alert('Video must be 30 seconds or shorter (selected: ' + Math.round(dur) + 's).');
+        event.target.value = '';
+        $('reelMediaStatus').textContent = 'Max duration: 30 seconds • Max size: 20 MB.';
+        return;
+      }
+      try {
+        $('publishReelBtn').disabled = true;
+        selectedReelData = await compressVideoToDataUrl(file, 30);
+        selectedReelType = 'video';
+        $('reelMediaStatus').textContent = `✅ Video compressed & ready (${Math.round(dur)}s)!`;
+      } catch (err) {
+        alert('Video optimization failed: ' + err.message);
+        $('reelMediaStatus').textContent = 'Try another short clip or photo.';
+      } finally {
+        $('publishReelBtn').disabled = false;
+      }
+    };
+    tempVid.src = URL.createObjectURL(file);
   } else {
-    $('reelMediaStatus').textContent = 'Optimizing vertical photo...';
+    $('reelMediaStatus').textContent = 'Optimizing photo...';
     compressImage(file, 900, 0.74, dataUrl => {
       selectedReelData = dataUrl;
       selectedReelType = 'image';
@@ -975,7 +1101,9 @@ window.publishReel = async () => {
   const caption = $('reelCaptionInput').value.trim();
   const audio = $('reelAudioInput').value.trim() || 'Original Audio';
   if (!selectedReelData) { alert('Please select a video or photo for your Reel.'); return; }
-  $('publishReelBtn').disabled = true;
+  const btn = $('publishReelBtn');
+  btn.disabled = true;
+  btn.textContent = 'Sharing...';
   try {
     const me = await getDoc(doc(db, 'users', user.uid));
     const md = me.data() || {};
@@ -991,9 +1119,13 @@ window.publishReel = async () => {
       createdAt: serverTimestamp()
     });
     $('createReelModal').classList.remove('show');
-    loadReels();
-  } catch (e) { alert(e.message); }
-  finally { $('publishReelBtn').disabled = false; }
+    go('reels');
+  } catch (e) {
+    alert('Upload error: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Share Reel';
+  }
 };
 
 async function loadReels() {
@@ -1017,7 +1149,7 @@ async function loadReels() {
       const isLiked = likeSnap.exists();
       const isMine = r.authorId === user.uid;
       const mediaTag = r.mediaType === 'video'
-        ? `<video src="${r.mediaData}" autoplay loop muted playsinline onclick="this.muted=!this.muted"></video>`
+        ? `<video src="${r.mediaData}" autoplay loop muted playsinline onclick="toggleReelMute(this)"></video><div class="mute-toast">🔇 Muted</div>`
         : `<img src="${r.mediaData}" alt="Reel">`;
       return `<div class="reel-card" ondblclick="triggerHeartBurst(this);likeReel('${d.id}', true)">
         ${mediaTag}
@@ -1041,7 +1173,26 @@ async function loadReels() {
       </div>`;
     }));
     list.innerHTML = html.join('');
+    setupReelAutoPause();
   } catch (e) { list.innerHTML = `<div class="card muted">Reels error: ${esc(e.message)}</div>`; }
+}
+
+function setupReelAutoPause() {
+  const observer = new IntersectionObserver(entries => {
+    const isReelsActive = $('reels')?.classList.contains('active');
+    entries.forEach(entry => {
+      const vid = entry.target.querySelector('video');
+      if (!vid) return;
+      if (isReelsActive && entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+        vid.play().catch(() => {});
+      } else {
+        vid.pause();
+        vid.muted = true;
+      }
+    });
+  }, { root: $('reelsList'), threshold: [0.2, 0.6] });
+
+  document.querySelectorAll('#reelsList .reel-card').forEach(card => observer.observe(card));
 }
 
 window.likeReel = async (id, onlyAdd = false) => {
