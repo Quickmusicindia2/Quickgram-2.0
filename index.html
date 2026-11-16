@@ -215,6 +215,67 @@ body.light-theme .reel-act.saved svg {
   fill: #000000 !important;
   stroke: #000000 !important;
 }
+
+.reel-overlay {
+  background: linear-gradient(to top, rgba(0,0,0,0.8) 0%, transparent 40%, rgba(0,0,0,0.4) 100%) !important;
+  color: #ffffff !important;
+}
+.reel-overlay b, .reel-overlay span, .reel-overlay div {
+  color: #ffffff !important;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.9) !important;
+}
+.reels-top-bar {
+  background: linear-gradient(to bottom, rgba(0,0,0,0.7) 0%, transparent 100%) !important;
+}
+.reels-top-bar button, .reels-top-bar span, .reels-top-bar div {
+  color: #ffffff !important;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.9) !important;
+}
+.reel-act {
+  color: #ffffff !important;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.9) !important;
+}
+.reel-act svg {
+  stroke: #ffffff !important;
+  filter: drop-shadow(0 1px 3px rgba(0,0,0,0.9));
+}
+
+body.light-theme .reel-overlay {
+  background: linear-gradient(to top, rgba(255,255,255,0.75) 0%, transparent 40%, rgba(255,255,255,0.4) 100%) !important;
+  color: #000000 !important;
+}
+body.light-theme .reel-overlay b, 
+body.light-theme .reel-overlay span, 
+body.light-theme .reel-overlay div {
+  color: #000000 !important;
+  text-shadow: 0 1px 4px rgba(255,255,255,0.9) !important;
+}
+body.light-theme .reels-top-bar {
+  background: linear-gradient(to bottom, rgba(255,255,255,0.8) 0%, transparent 100%) !important;
+}
+body.light-theme .reels-top-bar button, 
+body.light-theme .reels-top-bar span, 
+body.light-theme .reels-top-bar div {
+  color: #000000 !important;
+  text-shadow: 0 1px 4px rgba(255,255,255,0.9) !important;
+}
+body.light-theme .reel-act {
+  color: #000000 !important;
+  text-shadow: 0 1px 4px rgba(255,255,255,0.9) !important;
+}
+body.light-theme .reel-act svg {
+  stroke: #000000 !important;
+  fill: none !important;
+  filter: drop-shadow(0 1px 3px rgba(255,255,255,0.9));
+}
+body.light-theme .reel-act.liked svg {
+  fill: #ff3040 !important;
+  stroke: #ff3040 !important;
+}
+body.light-theme .reel-act.saved svg {
+  fill: #000000 !important;
+  stroke: #000000 !important;
+}
 </style></head><body><div class="app">
 <header id="mainHeader">
   <div class="logo" onclick="go('feed')" style="cursor:pointer">Quickgram</div>
@@ -378,7 +439,7 @@ body.light-theme .reel-act.saved svg {
     <div class="row"><span>Terms of Service</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/terms.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
     <div class="row"><span>Report a problem</span><button class="btn2" onclick="reportPrompt()">Report</button></div>
     <div class="row"><span>Theme (Dark / Light)</span><button id="themeToggleBtn" class="btn2" onclick="toggleAppTheme()">Dark 🌙</button></div>
-    <div class="row"><span>Version</span><b>3.2.7</b></div>
+    <div class="row"><span>Version</span><b>3.2.8</b></div>
     <button class="btn btn-danger" style="margin-top:14px" onclick="logout()">Log out</button>
   </div>
 </section>
