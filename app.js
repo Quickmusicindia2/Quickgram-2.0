@@ -1607,7 +1607,8 @@ window.startLiveBroadcast = () => {
 };
 
 // Dark & Light Theme Switcher
-window.toggleAppTheme = () => {
+window.toggleAppTheme = () => {}; // Disabled for pure light mode
+/*
   const isLight = document.body.classList.toggle('light-theme');
   localStorage.setItem('qg_theme', isLight ? 'light' : 'dark');
   const btn = document.getElementById('themeToggleBtn');
@@ -1615,7 +1616,7 @@ window.toggleAppTheme = () => {
 };
 
 // Initialize theme on load
-if (localStorage.getItem('qg_theme') === 'light') {
+if (false) {
   document.body.classList.add('light-theme');
   window.addEventListener('DOMContentLoaded', () => {
     const btn = document.getElementById('themeToggleBtn');
