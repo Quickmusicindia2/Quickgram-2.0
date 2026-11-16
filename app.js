@@ -1606,19 +1606,6 @@ window.startLiveBroadcast = () => {
   alert('Live broadcasting simulation started! Your followers will be notified.');
 };
 
-// Dark & Light Theme Switcher
-// 
-  const isLight = document.body.classList.toggle('light-theme');
-  localStorage.setItem('qg_theme', isLight ? 'light' : 'dark');
-};
-
-// Initialize theme on load
-if (false) {
-  document.body.classList.add('light-theme');
-  window.addEventListener('DOMContentLoaded', () => {
-  });
-}
-
 window.openMyList = async type => {
   $('userListTitle').textContent = type === 'followers' ? 'Followers' : 'Following';
   $('userListContent').innerHTML = '<div class="muted small" style="text-align:center;padding:16px">Loading...</div>';
