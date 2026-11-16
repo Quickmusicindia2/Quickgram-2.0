@@ -400,12 +400,14 @@ body.light-theme .reel-follow-btn {
 <!-- Reels Vertical Feed -->
 <section id="reels" class="screen">
   <div class="reels-top-bar">
-    <button class="h-btn" style="font-size:26px;text-shadow:0 2px 8px #000" onclick="$('createMenuModal').classList.add('show')" title="Create">＋</button>
+    <button class="h-btn" style="font-size:24px" onclick="$('createMenuModal').classList.add('show')" title="Create">＋</button>
     <div class="reels-tabs">
-      <button id="reelTabAll" class="reels-tab-btn active" onclick="switchReelFilter('all')">Reels</button>
-      <button id="reelTabFriends" class="reels-tab-btn" onclick="switchReelFilter('friends')">Friends <span class="friends-stack"><span>👤</span><span>👤</span></span></button>
+      <button id="reelTabAll" class="reels-tab-btn active" onclick="switchReelFilter('all')">Reels ▾</button>
+      <button id="reelTabFriends" class="reels-tab-btn" onclick="switchReelFilter('friends')">Friends</button>
     </div>
-    <div style="width:28px"></div>
+    <div style="display:flex;align-items:center;gap:-4px">
+      <span class="friends-stack" style="transform:scale(0.85)"><span>👤</span><span>👤</span><span>👤</span></span>
+    </div>
   </div>
   <div id="reelsList" class="reels-feed"></div>
 </section>
@@ -535,7 +537,7 @@ body.light-theme .reel-follow-btn {
     <div class="row"><span>Terms of Service</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/terms.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
     <div class="row"><span>Report a problem</span><button class="btn2" onclick="reportPrompt()">Report</button></div>
     
-    <div class="row"><span>Version</span><b>3.3.6</b></div>
+    <div class="row"><span>Version</span><b>3.4.0</b></div>
     <button class="btn btn-danger" style="margin-top:14px" onclick="logout()">Log out</button>
   </div>
 </section>
