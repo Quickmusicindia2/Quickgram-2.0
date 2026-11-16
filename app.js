@@ -744,7 +744,7 @@ window.searchUsers = async () => {
     const ud = x.data();
     const dName = (ud.displayName || '').toLowerCase();
     const uName = (ud.username || '').toLowerCase();
-    return dName.includes(qtext) || (cleanQuery && uName.includes(cleanQuery));
+    return dName.includes(qtext) || uName.includes(qtext) || (cleanQuery && uName.includes(cleanQuery));
   });
   $('usersList').innerHTML = filtered.map(x => {
     const ud = x.data();
