@@ -276,6 +276,19 @@ body.light-theme .reel-act.saved svg {
   fill: #000000 !important;
   stroke: #000000 !important;
 }
+
+.reels-feed{background:#000}
+.reel-overlay{background:linear-gradient(to top,rgba(0,0,0,0.75) 0%,transparent 40%,rgba(0,0,0,0.3) 100%)!important;color:#fff!important}
+.reels-top-bar{background:linear-gradient(to bottom,rgba(0,0,0,0.6),transparent)!important;color:#fff!important}
+.reels-top-btn, .reels-tab-btn{color:#fff!important;text-shadow:0 1px 4px rgba(0,0,0,0.8)!important}
+.reels-tab-btn.active{color:#fff!important}
+.reel-act{color:#fff!important;text-shadow:0 1px 4px rgba(0,0,0,0.8)!important}
+.reel-act span{color:#fff!important;font-size:12px!important;font-weight:600!important}
+.reel-act svg{stroke:#fff!important;fill:none!important;filter:drop-shadow(0 1px 3px rgba(0,0,0,0.8))}
+.reel-act.liked svg{fill:#ff3040!important;stroke:#ff3040!important}
+.reel-act.saved svg{fill:#fff!important;stroke:#fff!important}
+.reel-follow-btn{border-color:rgba(255,255,255,0.8)!important;color:#fff!important;background:transparent!important}
+.reel-overlay b, .reel-overlay span, .reel-overlay div{color:#fff!important;text-shadow:0 1px 4px rgba(0,0,0,0.9)!important}
 </style></head><body class="light-theme"><div class="app">
 <header id="mainHeader">
   <div class="logo" onclick="go('feed')" style="cursor:pointer">Quickgram</div>
@@ -439,7 +452,7 @@ body.light-theme .reel-act.saved svg {
     <div class="row"><span>Terms of Service</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/terms.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
     <div class="row"><span>Report a problem</span><button class="btn2" onclick="reportPrompt()">Report</button></div>
     
-    <div class="row"><span>Version</span><b>3.3.3</b></div>
+    <div class="row"><span>Version</span><b>3.3.4</b></div>
     <button class="btn btn-danger" style="margin-top:14px" onclick="logout()">Log out</button>
   </div>
 </section>
