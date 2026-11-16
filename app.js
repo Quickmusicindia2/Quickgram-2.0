@@ -1299,37 +1299,34 @@ async function loadReels() {
           <div></div>
           <div class="reel-bottom">
             <div style="flex:1;min-width:0;padding-right:8px">
-              <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-                <div style="display:flex;align-items:center;gap:8px;cursor:pointer" onclick="openUserProfile('${r.authorId}')">
-                  ${avatarHtml(r.authorPhoto, r.authorName)}
-                  <div>
-                    <b style="font-size:14px">${esc(r.authorName || 'Member')}</b>
-                    <div class="xs" style="opacity:.8">🎵 ${esc(r.audio || 'Original Audio')}</div>
-                  </div>
-                </div>
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;cursor:pointer" onclick="openUserProfile('${r.authorId}')">
+                ${avatarHtml(r.authorPhoto, r.authorName)}
+                <b style="font-size:14px">${esc(r.authorName || 'Member')}</b>
                 ${followPill}
               </div>
-              <div style="font-size:13px;line-height:1.35;max-height:38px;overflow:hidden">${esc(r.caption || '')}</div>
+              <div style="font-size:13px;line-height:1.35;max-height:38px;overflow:hidden;margin-bottom:6px">${esc(r.caption || '')}</div>
+              <div class="xs" style="opacity:.9;display:flex;align-items:center;gap:6px">🎵 <span>${esc(r.audio || 'Original Audio')}</span></div>
             </div>
             <div class="reel-side">
-              ${r.mediaType === 'video' ? `<button class="reel-act reel-spk-btn" style="font-size:22px" onclick="event.stopPropagation();toggleReelMute(this.closest('.reel-card').querySelector('video'), this)">🔇<span>Muted</span></button>` : ''}
+              ${r.mediaType === 'video' ? `<button class="reel-act reel-spk-btn" onclick="event.stopPropagation();toggleReelMute(this.closest('.reel-card').querySelector('video'), this)"><svg viewBox="0 0 24 24" style="width:24px;height:24px;stroke:#fff;fill:none;stroke-width:2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg><span>Muted</span></button>` : ''}
               <button class="reel-act ${isLiked ? 'liked' : ''}" id="reellike-${d.id}" onclick="likeReel('${d.id}')">
                 <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                <span id="reelcnt-${d.id}">${r.likeCount || 'Likes'}</span>
+                <span style="font-size:11px;font-weight:700">Likes</span>
               </button>
               <button class="reel-act" onclick="openReelComments('${d.id}')">
                 <svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-                <span id="reelcommcnt-${d.id}">${commSnap.size}</span>
+                <span id="reelcommcnt-${d.id}" style="font-size:11px;font-weight:700">${commSnap.size}</span>
               </button>
               <button class="reel-act" onclick="repostReel('${d.id}', this)">
                 <svg viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
-                <span>${r.repostCount || 0}</span>
+                <span style="font-size:11px;font-weight:700">${r.repostCount || 0}</span>
               </button>
               <button class="reel-act" onclick="shareReel('${d.id}')">
                 <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
               </button>
               <button class="reel-act ${isSaved ? 'saved' : ''}" id="reelsave-${d.id}" onclick="toggleSaveReel('${d.id}')">
                 <svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                <span style="font-size:11px;font-weight:700">Save</span>
               </button>
               <button class="reel-act" onclick="openReelOptions('${d.id}', ${isMine})">
                 <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="#fff"/><circle cx="12" cy="12" r="1.5" fill="#fff"/><circle cx="12" cy="19" r="1.5" fill="#fff"/></svg>
