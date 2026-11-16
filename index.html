@@ -213,13 +213,38 @@ body.light-theme #inbox, body.light-theme #chat, body.light-theme #discover, bod
   background: #ffffff !important;
   color: #000000 !important;
 }
+
+body.light-theme header {
+  background: #ffffff !important;
+  border-bottom: 1px solid #dbdbdb !important;
+}
+body.light-theme .logo {
+  color: #000000 !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
+  font-weight: 800 !important;
+  font-size: 22px !important;
+}
+body.light-theme .h-btn {
+  color: #000000 !important;
+}
+body.light-theme .bottom {
+  background: #ffffff !important;
+  border-top: 1px solid #dbdbdb !important;
+}
+body.light-theme .tab {
+  color: #000000 !important;
+}
+body.light-theme .tab.active {
+  color: #000000 !important;
+  transform: scale(1.05);
+}
 </style>
 </head>
 <body class="light-theme">
 <div class="app">
   <header id="mainHeader" style="display:flex;align-items:center;justify-content:space-between;padding:0 16px">
     <button class="h-btn" onclick="$('createMenuModal').classList.add('show')" title="Create" style="font-size:24px;font-weight:700">＋</button>
-    <div class="logo" onclick="go('feed')" style="cursor:pointer;position:absolute;left:50%;transform:translateX(-50%)">Quickgram</div>
+    <div class="logo" onclick="go('feed')" style="cursor:pointer;position:absolute;left:50%;transform:translateX(-50%);font-weight:800;font-size:22px;display:flex;align-items:center;gap:4px">Quickgram <span style="font-size:14px">▾</span></div>
     <div class="h-icons">
       <button class="h-btn" onclick="go('notifications')" title="Activity"><span id="notifBadge" class="badge hidden"></span></button>
     </div>
@@ -360,7 +385,7 @@ body.light-theme #inbox, body.light-theme #chat, body.light-theme #discover, bod
         <div class="row"><span>Privacy Policy</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/privacy-policy.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
         <div class="row"><span>Terms of Service</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/terms.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
         <div class="row"><span>Report a problem</span><button class="btn2" onclick="reportPrompt()">Report</button></div>
-        <div class="row"><span>Version</span><b>3.8.1</b></div>
+        <div class="row"><span>Version</span><b>3.9.0</b></div>
         <button class="btn btn-danger" style="margin-top:14px" onclick="logout()">Log out</button>
       </div>
     </section>
