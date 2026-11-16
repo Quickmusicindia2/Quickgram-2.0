@@ -333,7 +333,6 @@ async function loadStories() {
       });
     }
     list.sort((a, b) => (a.expiresAt || 0) - (b.expiresAt || 0));
-
     const map = new Map();
     list.forEach(st => {
       if (!map.has(st.authorId)) {
@@ -351,18 +350,47 @@ async function loadStories() {
     });
 
     const groups = [...map.values()];
-    groups.sort((a, b) => (a.authorId === user.uid ? -1 : b.authorId === user.uid ? 1 : 0));
+    let myGrpIdx = groups.findIndex(g => g.authorId === user.uid);
+    let myGrp;
+    if (myGrpIdx !== -1) {
+      myGrp = groups.splice(myGrpIdx, 1)[0];
+      groups.unshift(myGrp);
+    } else {
+      myGrp = {
+        authorId: user.uid,
+        authorName: 'Your story',
+        authorPhoto: '',
+        stories: []
+      };
+      groups.unshift(myGrp);
+    }
+
     groupedStoryUsers = groups;
 
-    const addBtn = `<div class="story" onclick="openCreateStory()"><div class="bubble" style="border:1.5px dashed #555">＋</div><div>Add story</div></div>`;
-    const items = groups.map((grp, gIdx) => `
-      <div class="story" onclick="viewUserStories(${gIdx})">
-        <div class="story-ring">${avatarHtml(grp.authorPhoto, grp.authorName, 'bubble')}</div>
-        <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(grp.authorId === user.uid ? 'Your story' : grp.authorName)}</div>
-      </div>`).join('');
-    $('storiesBar').innerHTML = addBtn + items;
+    const items = groups.map((grp, gIdx) => {
+      const isMe = grp.authorId === user.uid;
+      const hasStories = grp.stories && grp.stories.length > 0;
+      const ringStyle = (isMe && !hasStories) ? 'padding:2.5px;border-radius:50%;background:#555;display:inline-block;margin-bottom:4px' : 'padding:2.5px;border-radius:50%;background:var(--grad);display:inline-block;margin-bottom:4px';
+      
+      let clickAction = hasStories ? `viewUserStories(${gIdx})` : (isMe ? 'openCreateStory()' : `viewUserStories(${gIdx})`);
+      let plusBadge = '';
+      if (isMe) {
+        plusBadge = `<div onclick="event.stopPropagation();openCreateStory()" style="position:absolute;bottom:2px;right:2px;width:20px;height:20px;border-radius:50%;background:#0095f6;color:#fff;border:2px solid var(--bg);display:grid;place-items:center;font-weight:900;font-size:12px;line-height:1">+</div>`;
+      }
+
+      return `
+      <div class="story" onclick="${clickAction}">
+        <div style="position:relative;display:inline-block">
+          <div style="${ringStyle}">${avatarHtml(grp.authorPhoto, grp.authorName, 'bubble')}</div>
+          ${plusBadge}
+        </div>
+        <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(isMe ? 'Your story' : grp.authorName)}</div>
+      </div>`;
+    }).join('');
+
+    $('storiesBar').innerHTML = items;
   } catch (_) {}
-}
+};
 
 window.viewUserStories = gIdx => {
   currentUserGroupIdx = gIdx;
