@@ -42,8 +42,6 @@ if (configured) {
       go('auth');
     }
   });
-} else {
-  document.getElementById('authMsg').textContent = "Setup needed: add your Firebase Web App config in app.js before using real accounts.";
 }
 
 const $ = id => document.getElementById(id);
@@ -68,7 +66,6 @@ window.authAction = async () => {
       if (name.length < 2) throw Error('Enter a valid full name.');
       if (uname.length < 3) throw Error('Username must be at least 3 characters (letters, numbers, underscores).');
 
-      // Check if username is already taken
       const unameSnap = await getDocs(query(collection(db, 'users'), where('username', '==', uname), limit(1)));
       if (!unameSnap.empty) throw Error('Username @' + uname + ' is already taken. Choose another.');
 
@@ -86,12 +83,9 @@ window.authAction = async () => {
       });
     } else {
       let loginEmail = identifier;
-      // If user typed a username instead of email, lookup their email from Firestore
       if (!loginEmail.includes('@')) {
         const qSnap = await getDocs(query(collection(db, 'users'), where('username', '==', loginEmail.toLowerCase()), limit(1)));
         if (qSnap.empty) throw Error('Username not found.');
-        // We need email to sign in with Firebase Auth. We can store email in user doc or prompt email.
-        // For security, let's look up doc data. If email is stored:
         loginEmail = qSnap.docs[0].data().email;
         if (!loginEmail) throw Error('Please login using your registered email address.');
       }
@@ -117,7 +111,6 @@ async function ensureUser() {
       createdAt: serverTimestamp()
     });
   } else {
-    // Ensure existing user doc has email field updated
     if (user.email && !s.data().email) {
       await updateDoc(r, { email: user.email });
     }
@@ -279,7 +272,6 @@ function avatarHtml(photoURL, name, cls = 'avatar') {
     : `<div class="${cls}">${esc((name || 'Q')[0].toUpperCase())}</div>`;
 }
 
-// Stories with Progress Bar & Direct Reply
 window.openCreateStory = () => {
   selectedStoryData = ''; $('storyInput').value = ''; $('storyTextInput').value = '';
   $('createStoryModal').classList.add('show');
@@ -677,7 +669,7 @@ function postHtml(id, p, isLiked) {
         ${avatarHtml(p.authorPhoto, p.authorName)}
         <div class="grow"><b style="font-size:13px">${esc(p.authorName || 'Member')}</b>${locHtml}</div>
       </div>
-      <button class="h-btn" style="font-size:20px;font-weight:700" onclick="openPostOptions('${id}')">⋮</button>
+      <button class="h-btn" style="font-size:20px;font-weight:700;color:#000" onclick="openPostOptions('${id}')">⋮</button>
     </div>
     <div class="postimg" ondblclick="triggerHeartBurst(this);likePost('${id}', true)">${mediaHtml}</div>
     <div class="actions">
@@ -1042,7 +1034,6 @@ window.triggerHeartBurst = el => {
   setTimeout(() => h.remove(), 700);
 };
 
-// Chat Unsend & Heart Reaction
 window.unsendMessage = async msgId => {
   if (!activeChatId || !confirm('Unsend this message?')) return;
   try {
@@ -1057,9 +1048,7 @@ window.toggleChatHeart = async (msgId, currentLiked) => {
   } catch (_) {}
 };
 
-// Reels / Short Videos (100% Free Spark Plan - Auto Video Compressor up to 30s / 20MB)
 let selectedReelData = '', selectedReelType = '';
-
 window.reelsGlobalUnmuted = false;
 
 window.toggleReelMute = (vid, btnEl = null) => {
@@ -1242,14 +1231,7 @@ window.publishReel = async () => {
   }
 };
 
-let currentReelFilter = 'all', activeCommentReelId = null;
-
-window.switchReelFilter = mode => {
-  currentReelFilter = mode;
-  $('reelTabAll')?.classList.toggle('active', mode === 'all');
-  $('reelTabFriends')?.classList.toggle('active', mode === 'friends');
-  loadReels();
-};
+let activeCommentReelId = null;
 
 async function loadReels() {
   if (!user) return;
@@ -1266,12 +1248,8 @@ async function loadReels() {
       .filter(d => !blockedSet.has(d.data().authorId))
       .sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0));
 
-    if (currentReelFilter === 'friends') {
-      docs = docs.filter(d => followingSet.has(d.data().authorId) || d.data().authorId === user.uid);
-    }
-
     if (!docs.length) {
-      list.innerHTML = `<div style="height:75vh;display:grid;place-items:center;text-align:center;padding:24px"><div><div style="font-size:42px;margin-bottom:10px">🎬</div><b>${currentReelFilter === 'friends' ? 'No Friends Reels Yet' : 'No Reels Yet'}</b><p class="muted small">Tap ＋ at the top-left to share a Reel!</p></div></div>`;
+      list.innerHTML = `<div style="height:75vh;display:grid;place-items:center;text-align:center;padding:24px"><div><div style="font-size:42px;margin-bottom:10px">🎬</div><b>No Reels Yet</b><p class="muted small">Share your first reel!</p></div></div>`;
       return;
     }
 
@@ -1301,32 +1279,32 @@ async function loadReels() {
             <div style="flex:1;min-width:0;padding-right:8px">
               <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;cursor:pointer" onclick="openUserProfile('${r.authorId}')">
                 ${avatarHtml(r.authorPhoto, r.authorName)}
-                <b style="font-size:14px">${esc(r.authorName || 'Member')}</b>
+                <b style="font-size:14px;color:#fff">${esc(r.authorName || 'Member')}</b>
                 ${followPill}
               </div>
-              <div style="font-size:13px;line-height:1.35;max-height:38px;overflow:hidden;margin-bottom:6px">${esc(r.caption || '')}</div>
-              <div class="xs" style="opacity:.9;display:flex;align-items:center;gap:6px">🎵 <span>${esc(r.audio || 'Original Audio')}</span></div>
+              <div style="font-size:13px;line-height:1.35;max-height:38px;overflow:hidden;margin-bottom:6px;color:#fff">${esc(r.caption || '')}</div>
+              <div class="xs" style="color:#fff;opacity:.9;display:flex;align-items:center;gap:6px">🎵 <span>${esc(r.audio || 'Original Audio')}</span></div>
             </div>
             <div class="reel-side">
               ${r.mediaType === 'video' ? `<button class="reel-act reel-spk-btn" onclick="event.stopPropagation();toggleReelMute(this.closest('.reel-card').querySelector('video'), this)"><svg viewBox="0 0 24 24" style="width:24px;height:24px;stroke:#fff;fill:none;stroke-width:2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg><span>Muted</span></button>` : ''}
               <button class="reel-act ${isLiked ? 'liked' : ''}" id="reellike-${d.id}" onclick="likeReel('${d.id}')">
                 <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                <span style="font-size:11px;font-weight:700">Likes</span>
+                <span>Likes</span>
               </button>
               <button class="reel-act" onclick="openReelComments('${d.id}')">
                 <svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-                <span id="reelcommcnt-${d.id}" style="font-size:11px;font-weight:700">${commSnap.size}</span>
+                <span id="reelcommcnt-${d.id}">${commSnap.size}</span>
               </button>
               <button class="reel-act" onclick="repostReel('${d.id}', this)">
                 <svg viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
-                <span style="font-size:11px;font-weight:700">${r.repostCount || 0}</span>
+                <span>${r.repostCount || 0}</span>
               </button>
               <button class="reel-act" onclick="shareReel('${d.id}')">
                 <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
               </button>
               <button class="reel-act ${isSaved ? 'saved' : ''}" id="reelsave-${d.id}" onclick="toggleSaveReel('${d.id}')">
                 <svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-                <span style="font-size:11px;font-weight:700">Save</span>
+                <span>Save</span>
               </button>
               <button class="reel-act" onclick="openReelOptions('${d.id}', ${isMine})">
                 <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="#fff"/><circle cx="12" cy="12" r="1.5" fill="#fff"/><circle cx="12" cy="19" r="1.5" fill="#fff"/></svg>
@@ -1463,7 +1441,6 @@ window.deleteReel = async id => {
   loadReels();
 };
 
-// Instagram Post 3-Dots Bottom Sheet Menu
 let hiddenPostsSet = new Set(JSON.parse(localStorage.getItem('qg_hidden_posts') || '[]'));
 let editingPostId = null;
 
@@ -1653,8 +1630,7 @@ window.openUserListExternal = async (uid, type, canView) => {
   }
 };
 
-// Photo Cropper Logic
-let activeCropType = null; // 'post' or 'avatar'
+let activeCropType = null;
 let rawCropImage = null;
 let cropCanvas, cropCtx;
 let cropScale = 1, cropOffsetX = 0, cropOffsetY = 0;
@@ -1686,7 +1662,6 @@ function drawCrop() {
   cropCtx.drawImage(rawCropImage, 0, 0);
   cropCtx.restore();
 
-  // Draw overlay border / guide
   cropCtx.strokeStyle = '#0095f6';
   cropCtx.lineWidth = 2;
   cropCtx.strokeRect(10, 10, 280, 280);
@@ -1712,7 +1687,6 @@ window.applyCrop = () => {
   }
 };
 
-// Add drag listeners for crop canvas panning
 setTimeout(() => {
   const c = document.getElementById('cropCanvas');
   if (c) {
