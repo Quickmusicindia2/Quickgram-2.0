@@ -12,6 +12,7 @@ const firebaseConfig = {
   appId: "1:1093661213076:web:9b791ebd8134f116e24f81",
   measurementId: "G-2530N7MDBD"
 };
+};
 
 const WEB_CLIENT_ID = "1093661213076-tamc8b00krg3eq1esrn2kavn1673iqmo.apps.googleusercontent.com";
 const configured = !Object.values(firebaseConfig).some(v => String(v).includes("PASTE_"));
