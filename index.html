@@ -386,6 +386,99 @@ body.light-theme .reel-follow-btn {
   padding: 12px 16px;
   background: transparent !important;
 }
+
+.reel-overlay {
+  background: linear-gradient(to top, rgba(0,0,0,0.65) 0%, transparent 40%, rgba(0,0,0,0.2) 100%) !important;
+  color: #ffffff !important;
+}
+.reel-overlay b, 
+.reel-overlay span, 
+.reel-overlay div,
+.reel-overlay .xs,
+.reel-overlay .caption {
+  color: #ffffff !important;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.9) !important;
+}
+.reels-top-bar {
+  background: transparent !important;
+}
+.reels-top-bar button, 
+.reels-top-bar span, 
+.reels-top-bar div {
+  color: #ffffff !important;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.9) !important;
+}
+.reel-act {
+  background: none !important;
+  width: auto !important;
+  height: auto !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  color: #ffffff !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 2px !important;
+  text-shadow: 0 1px 6px rgba(0,0,0,0.9) !important;
+  margin-bottom: 14px !important;
+}
+.reel-act svg {
+  width: 27px !important;
+  height: 27px !important;
+  stroke: #ffffff !important;
+  fill: none !important;
+  filter: drop-shadow(0 1px 3px rgba(0,0,0,0.9)) !important;
+}
+.reel-act.liked svg {
+  fill: #ff3040 !important;
+  stroke: #ff3040 !important;
+}
+.reel-act.saved svg {
+  fill: #ffffff !important;
+  stroke: #ffffff !important;
+}
+.reel-act span {
+  color: #ffffff !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.9) !important;
+}
+.reel-follow-btn {
+  border-color: rgba(255,255,255,0.8) !important;
+  color: #ffffff !important;
+  background: transparent !important;
+}
+
+.bottom {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(480px, 100%);
+  height: 54px;
+  display: flex;
+  justify-content:space-around;
+  align-items: center;
+  background: #000000 !important;
+  border-top: 1px solid #1a1a1a !important;
+  z-index: 12;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.tab {
+  border: 0;
+  background: none;
+  color: #a8a8a8;
+  font-size: 24px;
+  width: 48px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.tab.active {
+  color: #ffffff !important;
+  transform: scale(1.06);
+}
 </style></head><body class="light-theme"><div class="app">
 <header id="mainHeader">
   <div class="logo" onclick="go('feed')" style="cursor:pointer">Quickgram</div>
@@ -413,16 +506,6 @@ body.light-theme .reel-follow-btn {
 
 <!-- Reels Vertical Feed -->
 <section id="reels" class="screen">
-  <div class="reels-top-bar">
-    <button class="h-btn" style="font-size:24px" onclick="$('createMenuModal').classList.add('show')" title="Create">＋</button>
-    <div class="reels-tabs">
-      <button id="reelTabAll" class="reels-tab-btn active" onclick="switchReelFilter('all')">Reels ▾</button>
-      <button id="reelTabFriends" class="reels-tab-btn" onclick="switchReelFilter('friends')">Friends</button>
-    </div>
-    <div style="display:flex;align-items:center;gap:-4px">
-      <span class="friends-stack" style="transform:scale(0.85)"><span>👤</span><span>👤</span><span>👤</span></span>
-    </div>
-  </div>
   <div id="reelsList" class="reels-feed"></div>
 </section>
 
@@ -551,7 +634,7 @@ body.light-theme .reel-follow-btn {
     <div class="row"><span>Terms of Service</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/terms.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
     <div class="row"><span>Report a problem</span><button class="btn2" onclick="reportPrompt()">Report</button></div>
     
-    <div class="row"><span>Version</span><b>3.4.1</b></div>
+    <div class="row"><span>Version</span><b>3.5.0</b></div>
     <button class="btn btn-danger" style="margin-top:14px" onclick="logout()">Log out</button>
   </div>
 </section>
