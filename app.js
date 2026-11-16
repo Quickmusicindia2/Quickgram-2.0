@@ -210,13 +210,13 @@ function compressImage(file, maxDim, quality, cb) {
 window.handlePhotoSelect = event => {
   const file = event.target.files?.[0];
   if (!file) return;
-  $('postMsg').textContent = 'Optimizing photo...';
-  compressImage(file, 900, 0.72, dataUrl => {
-    selectedImageData = dataUrl;
-    $('photoPreview').src = selectedImageData;
-    $('photoPreviewWrap').classList.remove('hidden');
+  $('postMsg').textContent = 'Preparing photo...';
+  const reader = new FileReader();
+  reader.onload = e => {
     $('postMsg').textContent = '';
-  });
+    initCropper(e.target.result, 'post');
+  };
+  reader.readAsDataURL(file);
 };
 
 window.clearPhoto = () => {
@@ -237,10 +237,11 @@ window.openEditProfile = async () => {
 window.handleAvatarSelect = event => {
   const file = event.target.files?.[0];
   if (!file) return;
-  compressImage(file, 250, 0.75, dataUrl => {
-    selectedAvatarData = dataUrl;
-    alert('Profile photo selected! Tap "Done" to save.');
-  });
+  const reader = new FileReader();
+  reader.onload = e => {
+    initCropper(e.target.result, 'avatar');
+  };
+  reader.readAsDataURL(file);
 };
 
 window.saveProfile = async () => {
@@ -1671,3 +1672,75 @@ window.openUserListExternal = async (uid, type, canView) => {
     $('userListContent').innerHTML = `<div class="muted small" style="text-align:center;padding:16px">Error: ${esc(e.message)}</div>`;
   }
 };
+
+// Photo Cropper Logic
+let activeCropType = null; // 'post' or 'avatar'
+let rawCropImage = null;
+let cropCanvas, cropCtx;
+let cropScale = 1, cropOffsetX = 0, cropOffsetY = 0;
+let isDragging = false, startX = 0, startY = 0;
+
+window.initCropper = (dataUrl, type) => {
+  activeCropType = type;
+  rawCropImage = new Image();
+  rawCropImage.onload = () => {
+    cropCanvas = document.getElementById('cropCanvas');
+    cropCtx = cropCanvas.getContext('2d');
+    cropCanvas.width = 300;
+    cropCanvas.height = 300;
+    cropScale = Math.max(300 / rawCropImage.width, 300 / rawCropImage.height);
+    cropOffsetX = (300 - rawCropImage.width * cropScale) / 2;
+    cropOffsetY = (300 - rawCropImage.height * cropScale) / 2;
+    drawCrop();
+    document.getElementById('cropModal').classList.add('show');
+  };
+  rawCropImage.src = dataUrl;
+};
+
+function drawCrop() {
+  if (!cropCtx || !rawCropImage) return;
+  cropCtx.clearRect(0, 0, 300, 300);
+  cropCtx.save();
+  cropCtx.translate(cropOffsetX, cropOffsetY);
+  cropCtx.scale(cropScale, cropScale);
+  cropCtx.drawImage(rawCropImage, 0, 0);
+  cropCtx.restore();
+
+  // Draw overlay border / guide
+  cropCtx.strokeStyle = '#0095f6';
+  cropCtx.lineWidth = 2;
+  cropCtx.strokeRect(10, 10, 280, 280);
+}
+
+window.cancelCrop = () => {
+  document.getElementById('cropModal').classList.remove('show');
+  rawCropImage = null;
+};
+
+window.applyCrop = () => {
+  const croppedDataUrl = cropCanvas.toDataURL('image/jpeg', 0.85);
+  document.getElementById('cropModal').classList.remove('show');
+  
+  if (activeCropType === 'post') {
+    selectedImageData = croppedDataUrl;
+    document.getElementById('photoPreview').src = selectedImageData;
+    document.getElementById('photoPreviewWrap').classList.remove('hidden');
+    document.getElementById('postMsg').textContent = '';
+  } else if (activeCropType === 'avatar') {
+    selectedAvatarData = croppedDataUrl;
+    alert('Profile photo cropped & ready! Tap "Done" to save.');
+  }
+};
+
+// Add drag listeners for crop canvas panning
+setTimeout(() => {
+  const c = document.getElementById('cropCanvas');
+  if (c) {
+    c.onmousedown = e => { isDragging = true; startX = e.clientX - cropOffsetX; startY = e.clientY - cropOffsetY; };
+    window.onmousemove = e => { if (!isDragging) return; cropOffsetX = e.clientX - startX; cropOffsetY = e.clientY - startY; drawCrop(); };
+    window.onmouseup = () => { isDragging = false; };
+    c.ontouchstart = e => { if(e.touches.length===1){ isDragging = true; startX = e.touches[0].clientX - cropOffsetX; startY = e.touches[0].clientY - cropOffsetY; } };
+    c.ontouchmove = e => { if (!isDragging || e.touches.length!==1) return; cropOffsetX = e.touches[0].clientX - startX; cropOffsetY = e.touches[0].clientY - startY; drawCrop(); };
+    c.ontouchend = () => { isDragging = false; };
+  }
+}, 1000);
