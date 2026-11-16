@@ -348,7 +348,7 @@ body.light-theme #usersList .muted{color:#737373 !important}
     <div class="row"><span>Terms of Service</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/terms.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
     <div class="row"><span>Report a problem</span><button class="btn2" onclick="reportPrompt()">Report</button></div>
     <div class="row"><span>Theme (Dark / Light)</span><button id="themeToggleBtn" class="btn2" onclick="toggleAppTheme()">Dark 🌙</button></div>
-    <div class="row"><span>Version</span><b>3.2.5</b></div>
+    <div class="row"><span>Version</span><b>3.2.6</b></div>
     <button class="btn btn-danger" style="margin-top:14px" onclick="logout()">Log out</button>
   </div>
 </section>
@@ -365,6 +365,18 @@ body.light-theme #usersList .muted{color:#737373 !important}
 </div>
 
 <!-- Modals -->
+
+<div id="cropModal" class="modal" onclick="if(event.target===this)cancelCrop()"><div class="sheet" style="text-align:center">
+  <div style="font-weight:700;margin-bottom:12px">Crop & Adjust Photo</div>
+  <div style="margin:10px auto;max-width:320px;max-height:320px;overflow:hidden;border-radius:12px;background:#000;display:grid;place-items:center">
+    <canvas id="cropCanvas" style="max-width:100%;max-height:300px;display:block;margin:auto"></canvas>
+  </div>
+  <div style="display:flex;gap:10px;margin-top:16px">
+    <button class="btn2" style="flex:1" onclick="cancelCrop()">Cancel</button>
+    <button class="btn" style="flex:1" onclick="applyCrop()">Crop & Use</button>
+  </div>
+</div></div>
+
 
 <div id="userListModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
   <div style="text-align:center;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)" id="userListTitle">Users</div>
