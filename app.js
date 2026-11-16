@@ -1608,7 +1608,7 @@ window.startLiveBroadcast = () => {
 
 // Dark & Light Theme Switcher
 window.toggleAppTheme = () => {}; // Disabled for pure light mode
-/*
+// 
   const isLight = document.body.classList.toggle('light-theme');
   localStorage.setItem('qg_theme', isLight ? 'light' : 'dark');
   const btn = document.getElementById('themeToggleBtn');
