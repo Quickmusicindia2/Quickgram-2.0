@@ -1607,20 +1607,15 @@ window.startLiveBroadcast = () => {
 };
 
 // Dark & Light Theme Switcher
-window.toggleAppTheme = () => {}; // Disabled for pure light mode
 // 
   const isLight = document.body.classList.toggle('light-theme');
   localStorage.setItem('qg_theme', isLight ? 'light' : 'dark');
-  const btn = document.getElementById('themeToggleBtn');
-  if (btn) btn.textContent = isLight ? 'Light ☀️' : 'Dark 🌙';
 };
 
 // Initialize theme on load
 if (false) {
   document.body.classList.add('light-theme');
   window.addEventListener('DOMContentLoaded', () => {
-    const btn = document.getElementById('themeToggleBtn');
-    if (btn) btn.textContent = 'Light ☀️';
   });
 }
 
