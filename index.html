@@ -185,6 +185,36 @@ body.light-theme #searchBox::placeholder{color:#737373 !important}
 body.light-theme #usersList .row{color:#000000 !important}
 body.light-theme #usersList b{color:#000000 !important}
 body.light-theme #usersList .muted{color:#737373 !important}
+
+body.light-theme .reels-top-bar button, 
+body.light-theme .reels-top-bar span, 
+body.light-theme .reels-top-bar div,
+body.light-theme .reel-overlay,
+body.light-theme .reel-overlay b,
+body.light-theme .reel-overlay span,
+body.light-theme .reel-overlay div {
+  color: #000000 !important;
+  text-shadow: 0 1px 4px #ffffffe6 !important;
+}
+body.light-theme .reel-follow-btn {
+  border-color: #000000cc !important;
+  color: #000000 !important;
+}
+body.light-theme .reel-act {
+  color: #000000 !important;
+  text-shadow: 0 1px 4px #ffffffe6 !important;
+}
+body.light-theme .reel-act svg {
+  stroke: #000000 !important;
+}
+body.light-theme .reel-act.liked svg {
+  fill: #ff3040 !important;
+  stroke: #ff3040 !important;
+}
+body.light-theme .reel-act.saved svg {
+  fill: #000000 !important;
+  stroke: #000000 !important;
+}
 </style></head><body><div class="app">
 <header id="mainHeader">
   <div class="logo" onclick="go('feed')" style="cursor:pointer">Quickgram</div>
@@ -348,7 +378,7 @@ body.light-theme #usersList .muted{color:#737373 !important}
     <div class="row"><span>Terms of Service</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/terms.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
     <div class="row"><span>Report a problem</span><button class="btn2" onclick="reportPrompt()">Report</button></div>
     <div class="row"><span>Theme (Dark / Light)</span><button id="themeToggleBtn" class="btn2" onclick="toggleAppTheme()">Dark 🌙</button></div>
-    <div class="row"><span>Version</span><b>3.2.6</b></div>
+    <div class="row"><span>Version</span><b>3.2.7</b></div>
     <button class="btn btn-danger" style="margin-top:14px" onclick="logout()">Log out</button>
   </div>
 </section>
