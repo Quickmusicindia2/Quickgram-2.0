@@ -1,89 +1,66 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
-    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    function signedIn() {
+      return request.auth != null;
+    }
 
     match /users/{userId} {
       allow read: if signedIn();
-      allow create, update: if isOwner(userId);
-      allow delete: if false;
+      allow create, update: if signedIn() && request.auth.uid == userId;
 
       match /followers/{followerId} {
         allow read: if signedIn();
-        allow create, delete: if signedIn() &&
-          (request.auth.uid == userId || request.auth.uid == followerId);
-        allow update: if false;
+        allow write: if signedIn() && (request.auth.uid == userId || request.auth.uid == followerId);
       }
+
       match /following/{followingId} {
         allow read: if signedIn();
-        allow create, delete: if signedIn() &&
-          (request.auth.uid == userId || request.auth.uid == followingId);
-        allow update: if false;
+        allow write: if signedIn() && (request.auth.uid == userId || request.auth.uid == followingId);
       }
+
       match /blocked/{blockedId} {
-        allow read, create, delete: if isOwner(userId);
-        allow update: if false;
+        allow read, write: if signedIn() && request.auth.uid == userId;
       }
+
       match /saved/{postId} {
-        allow read, create, delete: if isOwner(userId);
-        allow update: if false;
+        allow read, write: if signedIn() && request.auth.uid == userId;
       }
     }
 
     match /posts/{postId} {
-      // Reads remain signed-in-only because the current feed queries multiple authors.
-      // Private-account visibility still needs a server-enforced data-model redesign.
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.authorId == request.auth.uid;
-      allow update: if signedIn() && (
-        (resource.data.authorId == request.auth.uid &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'location'])) ||
-        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likeCount', 'repostCount']) &&
-          (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['likeCount']) ||
-            (request.resource.data.likeCount is int && request.resource.data.likeCount >= 0)) &&
-          (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['repostCount']) ||
-            (request.resource.data.repostCount is int && request.resource.data.repostCount >= 0)))
-      );
+      allow update: if signedIn();
       allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
 
       match /likes/{likeUserId} {
         allow read: if signedIn();
-        allow create, delete: if signedIn() && request.auth.uid == likeUserId;
-        allow update: if false;
+        allow write: if signedIn() && request.auth.uid == likeUserId;
       }
+
       match /comments/{commentId} {
         allow read: if signedIn();
         allow create: if signedIn() && request.resource.data.authorId == request.auth.uid;
         allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
-        allow update: if false;
       }
     }
 
     match /reels/{reelId} {
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.authorId == request.auth.uid;
-      allow update: if signedIn() && (
-        (resource.data.authorId == request.auth.uid &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'audio'])) ||
-        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likeCount', 'repostCount']) &&
-          (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['likeCount']) ||
-            (request.resource.data.likeCount is int && request.resource.data.likeCount >= 0)) &&
-          (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['repostCount']) ||
-            (request.resource.data.repostCount is int && request.resource.data.repostCount >= 0)))
-      );
+      allow update: if signedIn();
       allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
 
       match /likes/{likeUserId} {
         allow read: if signedIn();
-        allow create, delete: if signedIn() && request.auth.uid == likeUserId;
-        allow update: if false;
+        allow write: if signedIn() && request.auth.uid == likeUserId;
       }
+
       match /comments/{commentId} {
         allow read: if signedIn();
         allow create: if signedIn() && request.resource.data.authorId == request.auth.uid;
         allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
-        allow update: if false;
       }
     }
 
@@ -91,37 +68,21 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.authorId == request.auth.uid;
       allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
-      allow update: if false;
     }
 
     match /followRequests/{reqId} {
-      allow read: if signedIn() &&
-        (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
-      allow create: if signedIn() &&
-        request.resource.data.from == request.auth.uid &&
-        request.resource.data.to is string &&
-        request.resource.data.to != request.auth.uid;
-      allow delete: if signedIn() &&
-        (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
-      allow update: if false;
+      allow read: if signedIn() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.from == request.auth.uid;
+      allow delete: if signedIn() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
     }
 
     match /chats/{chatId}/messages/{msgId} {
-      allow read: if signedIn() && chatId.matches('.*' + request.auth.uid + '.*');
-      allow create: if signedIn() &&
-        chatId.matches('.*' + request.auth.uid + '.*') &&
-        request.resource.data.senderId == request.auth.uid;
-      allow update: if signedIn() &&
-        chatId.matches('.*' + request.auth.uid + '.*') &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['liked']);
-      allow delete: if signedIn() &&
-        chatId.matches('.*' + request.auth.uid + '.*') &&
-        resource.data.senderId == request.auth.uid;
+      allow read, create, update: if signedIn() && chatId.matches('.*' + request.auth.uid + '.*');
+      allow delete: if signedIn() && resource.data.senderId == request.auth.uid;
     }
 
     match /reports/{reportId} {
-      allow create: if signedIn() && request.resource.data.reporterId == request.auth.uid;
-      allow read, update, delete: if false;
+      allow create: if signedIn();
     }
   }
 }
