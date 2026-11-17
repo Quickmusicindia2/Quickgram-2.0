@@ -1,0 +1,1729 @@
+import { SocialLogin } from "@capgo/capacitor-social-login";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, GoogleAuthProvider, signInWithCredential, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, query, where, orderBy, limit, serverTimestamp, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDL3otcaTjCGQ0JQAieCHIpXHkf6fNggBU",
+  authDomain: "quickgram-28049.firebaseapp.com",
+  projectId: "quickgram-28049",
+  storageBucket: "quickgram-28049.firebasestorage.app",
+  messagingSenderId: "1093661213076",
+  appId: "1:1093661213076:web:9b791ebd8134f116e24f81",
+  measurementId: "G-2530N7MDBD"
+};
+
+const WEB_CLIENT_ID = "1093661213076-tamc8b00krg3eq1esrn2kavn1673iqmo.apps.googleusercontent.com";
+const configured = !Object.values(firebaseConfig).some(v => String(v).includes("PASTE_"));
+
+let app, auth, db, user = null, signup = true, commentPost = null;
+let selectedImageData = '', selectedAvatarData = '', selectedStoryData = '';
+let activeChatId = null, chatUnsub = null;
+let activeStories = [], currentStoryIdx = 0, storyTimer = null;
+let viewedUserId = null, viewedUserName = '', blockedSet = new Set(), savedSet = new Set();
+
+if (configured) {
+  app = initializeApp(firebaseConfig);
+  auth = getAuth(app);
+  db = getFirestore(app);
+
+  onAuthStateChanged(auth, async u => {
+    user = u;
+    if (u) {
+      document.getElementById('nav').classList.remove('hidden');
+      await ensureUser();
+      await Promise.all([loadBlockedSet(), loadSavedSet()]);
+      await loadProfile();
+      go('feed');
+      loadRequests();
+    } else {
+      if (chatUnsub) { chatUnsub(); chatUnsub = null; }
+      document.getElementById('nav').classList.add('hidden');
+      go('auth');
+    }
+  });
+} else {
+  document.getElementById('authMsg').textContent = "Setup needed: add your Firebase Web App config in app.js before using real accounts.";
+}
+
+const $ = id => document.getElementById(id);
+window.$ = $;
+
+window.toggleAuth = () => {
+  signup = !signup;
+  $('authHeading').textContent = signup ? 'Create your account' : 'Welcome back';
+  $('nameField').classList.toggle('hidden', !signup);
+  document.querySelector('#auth .btn').textContent = signup ? 'Sign up' : 'Log in';
+  $('authToggle').textContent = signup ? 'Already have an account? Log in.' : "Don't have an account? Sign up.";
+};
+
+window.authAction = async () => {
+  if (!configured) { $('authMsg').textContent = 'Firebase is not configured yet.'; return; }
+  let identifier = $('email').value.trim(), password = $('password').value;
+  if (password.length < 8) { $('authMsg').textContent = 'Use a password with at least 8 characters.'; return; }
+  try {
+    if (signup) {
+      let name = $('displayName').value.trim();
+      let uname = $('usernameInput').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+      if (name.length < 2) throw Error('Enter a valid full name.');
+      if (uname.length < 3) throw Error('Username must be at least 3 characters (letters, numbers, underscores).');
+
+      // Check if username is already taken
+      const unameSnap = await getDocs(query(collection(db, 'users'), where('username', '==', uname), limit(1)));
+      if (!unameSnap.empty) throw Error('Username @' + uname + ' is already taken. Choose another.');
+
+      let loginEmail = identifier;
+      if (!loginEmail.includes('@')) throw Error('Enter a valid email address for registration.');
+
+      let cred = await createUserWithEmailAndPassword(auth, loginEmail, password);
+      await setDoc(doc(db, 'users', cred.user.uid), {
+        displayName: name,
+        username: uname,
+        bio: '',
+        website: '',
+        isPrivate: true,
+        createdAt: serverTimestamp()
+      });
+    } else {
+      let loginEmail = identifier;
+      // If user typed a username instead of email, lookup their email from Firestore
+      if (!loginEmail.includes('@')) {
+        const qSnap = await getDocs(query(collection(db, 'users'), where('username', '==', loginEmail.toLowerCase()), limit(1)));
+        if (qSnap.empty) throw Error('Username not found.');
+        // We need email to sign in with Firebase Auth. We can store email in user doc or prompt email.
+        // For security, let's look up doc data. If email is stored:
+        loginEmail = qSnap.docs[0].data().email;
+        if (!loginEmail) throw Error('Please login using your registered email address.');
+      }
+      await signInWithEmailAndPassword(auth, loginEmail, password);
+    }
+    $('authMsg').textContent = '';
+  } catch (e) { $('authMsg').textContent = e.message; }
+};
+
+async function ensureUser() {
+  let r = doc(db, 'users', user.uid), s = await getDoc(r);
+  if (!s.exists()) {
+    const fallbackName = user.displayName || (user.email ? user.email.split('@')[0] : 'Member');
+    let baseUname = (user.email ? user.email.split('@')[0] : 'user').toLowerCase().replace(/[^a-z0-9_]/g, '') + Math.floor(Math.random() * 900 + 100);
+    await setDoc(r, {
+      displayName: fallbackName,
+      username: baseUname,
+      email: user.email || '',
+      photoURL: user.photoURL || '',
+      bio: '',
+      website: '',
+      isPrivate: true,
+      createdAt: serverTimestamp()
+    });
+  } else {
+    // Ensure existing user doc has email field updated
+    if (user.email && !s.data().email) {
+      await updateDoc(r, { email: user.email });
+    }
+  }
+}
+
+async function loadBlockedSet() {
+  if (!user) return;
+  try {
+    const snap = await getDocs(collection(db, 'users', user.uid, 'blocked'));
+    blockedSet = new Set(snap.docs.map(d => d.id));
+  } catch (_) { blockedSet = new Set(); }
+}
+
+async function loadSavedSet() {
+  if (!user) return;
+  try {
+    const snap = await getDocs(collection(db, 'users', user.uid, 'saved'));
+    savedSet = new Set(snap.docs.map(d => d.id));
+  } catch (_) { savedSet = new Set(); }
+}
+
+let socialLoginInitialized = false;
+window.googleLogin = async () => {
+  $('authMsg').textContent = 'Opening Google Sign-In...';
+  try {
+    if (!socialLoginInitialized) {
+      await SocialLogin.initialize({ google: { webClientId: WEB_CLIENT_ID } });
+      socialLoginInitialized = true;
+    }
+    const res = await SocialLogin.login({ provider: 'google', options: {} });
+    const idToken = res?.result?.idToken;
+    if (!idToken) throw new Error('No ID token received');
+    const cred = GoogleAuthProvider.credential(idToken);
+    await signInWithCredential(auth, cred);
+    $('authMsg').textContent = '';
+  } catch (e) {
+    $('authMsg').textContent = 'Google Sign-In error: ' + (e.message || JSON.stringify(e));
+  }
+};
+
+window.stopAllReelsAudio = () => {
+  document.querySelectorAll('#reelsList video').forEach(v => {
+    try { v.pause(); v.muted = true; } catch (_) {}
+  });
+};
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopAllReelsAudio();
+});
+
+window.go = id => {
+  if (id !== 'reels') stopAllReelsAudio();
+  if (id !== 'chat' && chatUnsub) { chatUnsub(); chatUnsub = null; }
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+  const navOrder = ['feed', 'reels', 'inbox', 'discover', 'profile'];
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', navOrder[i] === id));
+  $('mainHeader').classList.toggle('hidden', id !== 'feed');
+  if (id === 'feed') { loadStories(); loadFeed(); }
+  if (id === 'discover') { searchUsers(); loadExplore(); }
+  if (id === 'inbox') loadChats();
+  if (id === 'profile') loadProfile();
+  if (id === 'notifications') { loadRequests(); loadActivity(); }
+  if (id === 'reels') loadReels();
+};
+
+window.logout = async () => {
+  try { await SocialLogin.logout({ provider: 'google' }); } catch (_) {}
+  await signOut(auth);
+};
+
+function compressImage(file, maxDim, quality, cb) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      let w = img.width, h = img.height;
+      if (w > h && w > maxDim) { h = Math.round(h * maxDim / w); w = maxDim; }
+      else if (h > maxDim) { w = Math.round(w * maxDim / h); h = maxDim; }
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      cb(canvas.toDataURL('image/jpeg', quality));
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+window.handlePhotoSelect = event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  $('postMsg').textContent = 'Preparing photo...';
+  const reader = new FileReader();
+  reader.onload = e => {
+    $('postMsg').textContent = '';
+    initCropper(e.target.result, 'post');
+  };
+  reader.readAsDataURL(file);
+};
+
+window.clearPhoto = () => {
+  selectedImageData = ''; $('photoInput').value = ''; $('photoPreview').src = ''; $('photoPreviewWrap').classList.add('hidden');
+};
+
+window.openEditProfile = async () => {
+  const s = await getDoc(doc(db, 'users', user.uid));
+  const d = s.data() || {};
+  $('editNameInput').value = d.displayName || user.displayName || '';
+  $('editUsernameInput').value = d.username || '';
+  $('editBioInput').value = d.bio || '';
+  $('editLinkInput').value = d.website || '';
+  selectedAvatarData = '';
+  $('editProfileModal').classList.add('show');
+};
+
+window.handleAvatarSelect = event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    initCropper(e.target.result, 'avatar');
+  };
+  reader.readAsDataURL(file);
+};
+
+window.saveProfile = async () => {
+  const newName = $('editNameInput').value.trim();
+  const newUname = $('editUsernameInput').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+  const newBio = $('editBioInput').value.trim();
+  const newLink = $('editLinkInput').value.trim();
+  if (newName.length < 2) { alert('Name must be at least 2 characters.'); return; }
+  if (newUname.length < 3) { alert('Username must be at least 3 characters.'); return; }
+  $('saveProfileBtn').disabled = true;
+  try {
+    const curr = await getDoc(doc(db, 'users', user.uid));
+    if (curr.data()?.username !== newUname) {
+      const unameSnap = await getDocs(query(collection(db, 'users'), where('username', '==', newUname), limit(1)));
+      if (!unameSnap.empty) throw Error('Username @' + newUname + ' is already taken.');
+    }
+    const updateData = { displayName: newName, username: newUname, bio: newBio, website: newLink };
+    if (selectedAvatarData) updateData.photoURL = selectedAvatarData;
+    await updateDoc(doc(db, 'users', user.uid), updateData);
+    $('editProfileModal').classList.remove('show');
+    await loadProfile();
+  } catch (e) { alert(e.message); }
+  finally { $('saveProfileBtn').disabled = false; }
+};
+
+window.shareOwnProfile = () => {
+  const name = $('myName').textContent || 'Quickgram';
+  if (navigator.share) navigator.share({ title: name + ' on Quickgram', text: 'Follow me on Quickgram!' });
+  else alert('Profile: ' + name + ' on Quickgram');
+};
+
+function avatarHtml(photoURL, name, cls = 'avatar') {
+  return photoURL
+    ? `<div class="${cls}"><img src="${photoURL}" alt="Avatar"></div>`
+    : `<div class="${cls}">${esc((name || 'Q')[0].toUpperCase())}</div>`;
+}
+
+// Stories with Progress Bar & Direct Reply
+window.openCreateStory = () => {
+  selectedStoryData = ''; $('storyInput').value = ''; $('storyTextInput').value = '';
+  $('createStoryModal').classList.add('show');
+};
+
+window.handleStorySelect = event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  compressImage(file, 800, 0.7, dataUrl => {
+    selectedStoryData = dataUrl;
+    alert('Story photo ready! Tap "Your story".');
+  });
+};
+
+window.publishStory = async () => {
+  const text = $('storyTextInput').value.trim();
+  if (!selectedStoryData && !text) { alert('Choose a photo or write text for your story.'); return; }
+  $('publishStoryBtn').disabled = true;
+  try {
+    const me = await getDoc(doc(db, 'users', user.uid));
+    const md = me.data() || {};
+    await addDoc(collection(db, 'stories'), {
+      authorId: user.uid,
+      authorName: md.displayName || user.displayName || 'Member',
+      authorPhoto: md.photoURL || user.photoURL || '',
+      imageData: selectedStoryData || '',
+      text,
+      expiresAt: Date.now() + 24 * 60 * 60 * 1000,
+      createdAt: serverTimestamp()
+    });
+    $('createStoryModal').classList.remove('show');
+    loadStories();
+  } catch (e) { alert(e.message); }
+  finally { $('publishStoryBtn').disabled = false; }
+};
+
+let groupedStoryUsers = [], currentUserGroupIdx = 0;
+
+async function loadStories() {
+  if (!user) return;
+  try {
+    const following = await getDocs(collection(db, 'users', user.uid, 'following'));
+    const ids = [user.uid, ...following.docs.map(x => x.id)].filter(id => !blockedSet.has(id));
+    const now = Date.now();
+    let list = [];
+    for (let i = 0; i < ids.length; i += 10) {
+      const batch = ids.slice(i, i + 10);
+      const snap = await getDocs(query(collection(db, 'stories'), where('authorId', 'in', batch), limit(50)));
+      snap.docs.forEach(d => {
+        const data = d.data();
+        if ((data.expiresAt || 0) > now) list.push({ id: d.id, ...data });
+      });
+    }
+    list.sort((a, b) => (a.expiresAt || 0) - (b.expiresAt || 0));
+    const map = new Map();
+    list.forEach(st => {
+      if (!map.has(st.authorId)) {
+        map.set(st.authorId, {
+          authorId: st.authorId,
+          authorName: st.authorName,
+          authorPhoto: st.authorPhoto,
+          stories: []
+        });
+      }
+      const grp = map.get(st.authorId);
+      grp.authorName = st.authorName || grp.authorName;
+      grp.authorPhoto = st.authorPhoto || grp.authorPhoto;
+      grp.stories.push(st);
+    });
+
+    const groups = [...map.values()];
+    let myGrpIdx = groups.findIndex(g => g.authorId === user.uid);
+    let myGrp;
+    if (myGrpIdx !== -1) {
+      myGrp = groups.splice(myGrpIdx, 1)[0];
+      groups.unshift(myGrp);
+    } else {
+      myGrp = {
+        authorId: user.uid,
+        authorName: 'Your story',
+        authorPhoto: '',
+        stories: []
+      };
+      groups.unshift(myGrp);
+    }
+
+    groupedStoryUsers = groups;
+
+    const items = groups.map((grp, gIdx) => {
+      const isMe = grp.authorId === user.uid;
+      const hasStories = grp.stories && grp.stories.length > 0;
+      const ringStyle = (isMe && !hasStories) ? 'padding:2.5px;border-radius:50%;background:#555;display:inline-block;margin-bottom:4px' : 'padding:2.5px;border-radius:50%;background:var(--grad);display:inline-block;margin-bottom:4px';
+      
+      let clickAction = hasStories ? `viewUserStories(${gIdx})` : (isMe ? 'openCreateStory()' : `viewUserStories(${gIdx})`);
+      let plusBadge = '';
+      if (isMe) {
+        plusBadge = `<div onclick="event.stopPropagation();openCreateStory()" style="position:absolute;bottom:2px;right:2px;width:20px;height:20px;border-radius:50%;background:#0095f6;color:#fff;border:2px solid var(--bg);display:grid;place-items:center;font-weight:900;font-size:12px;line-height:1">+</div>`;
+      }
+
+      return `
+      <div class="story" onclick="${clickAction}">
+        <div style="position:relative;display:inline-block">
+          <div style="${ringStyle}">${avatarHtml(grp.authorPhoto, grp.authorName, 'bubble')}</div>
+          ${plusBadge}
+        </div>
+        <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(isMe ? 'Your story' : grp.authorName)}</div>
+      </div>`;
+    }).join('');
+
+    $('storiesBar').innerHTML = items;
+  } catch (_) {}
+};
+
+window.viewUserStories = gIdx => {
+  currentUserGroupIdx = gIdx;
+  activeStories = groupedStoryUsers[gIdx]?.stories || [];
+  currentStoryIdx = 0;
+  renderStoryViewer();
+  $('storyViewer').classList.add('show');
+};
+
+function renderStoryViewer() {
+  if (storyTimer) clearTimeout(storyTimer);
+  const st = activeStories[currentStoryIdx];
+  if (!st) { closeStoryViewer(); return; }
+  $('storyProgRow').innerHTML = activeStories.map((_, i) => `
+    <div class="story-prog-seg"><div class="story-prog-fill" style="width:${i <= currentStoryIdx ? '100%' : '0%'};transition:${i === currentStoryIdx ? 'width 5s linear' : 'none'}"></div></div>
+  `).join('');
+  $('svName').textContent = st.authorName || 'Member';
+  $('svTime').textContent = `${currentStoryIdx + 1}/${activeStories.length}`;
+  $('svAvatar').innerHTML = st.authorPhoto ? `<img src="${st.authorPhoto}" alt="Avatar">` : esc((st.authorName || 'Q')[0].toUpperCase());
+  $('svMedia').innerHTML = st.imageData
+    ? `<img src="${st.imageData}" alt="Story">`
+    : `<div class="textcard" style="font-size:24px">${esc(st.text || '')}</div>`;
+  $('svCaption').textContent = st.imageData ? (st.text || '') : '';
+  const isMine = st.authorId === user.uid;
+  $('svDeleteBtn').classList.toggle('hidden', !isMine);
+  $('svReplyBar').classList.toggle('hidden', isMine);
+  storyTimer = setTimeout(() => nextStory(), 5000);
+}
+
+window.nextStory = () => {
+  if (currentStoryIdx + 1 < activeStories.length) {
+    currentStoryIdx++;
+    renderStoryViewer();
+  } else if (currentUserGroupIdx + 1 < groupedStoryUsers.length) {
+    viewUserStories(currentUserGroupIdx + 1);
+  } else {
+    closeStoryViewer();
+  }
+};
+
+window.deleteCurrentStory = async () => {
+  const st = activeStories[currentStoryIdx];
+  if (!st || !confirm('Delete this story?')) return;
+  await deleteDoc(doc(db, 'stories', st.id));
+  activeStories.splice(currentStoryIdx, 1);
+  if (activeStories.length > 0) {
+    if (currentStoryIdx >= activeStories.length) currentStoryIdx = activeStories.length - 1;
+    renderStoryViewer();
+  } else {
+    closeStoryViewer();
+  }
+  loadStories();
+};
+
+window.sendStoryReply = async () => {
+  const st = activeStories[currentStoryIdx];
+  const txt = $('storyReplyInput').value.trim();
+  if (!st || !txt || st.authorId === user.uid) return;
+  $('storyReplyInput').value = '';
+  const chatId = [user.uid, st.authorId].sort().join('_');
+  await addDoc(collection(db, 'chats', chatId, 'messages'), {
+    senderId: user.uid,
+    text: `Replied to story: "${txt}"`,
+    createdAt: serverTimestamp()
+  });
+  alert('Reply sent to ' + st.authorName + '!');
+};
+
+window.closeStoryViewer = () => {
+  if (storyTimer) clearTimeout(storyTimer);
+  $('storyViewer').classList.remove('show');
+};
+
+window.switchProfileTab = tab => {
+  const isPosts = tab === 'posts';
+  $('tabMyPosts').classList.toggle('active', isPosts);
+  $('tabSavedPosts').classList.toggle('active', !isPosts);
+  $('myPosts').classList.toggle('hidden', !isPosts);
+  $('savedPostsGrid').classList.toggle('hidden', isPosts);
+  if (!isPosts) loadSavedPostsGrid();
+};
+
+async function loadSavedPostsGrid() {
+  const grid = $('savedPostsGrid');
+  grid.innerHTML = '<div class="muted small" style="padding:16px;grid-column:1/-1;text-align:center">Loading saved...</div>';
+  await loadSavedSet();
+  if (!savedSet.size) { grid.innerHTML = '<div class="muted small" style="padding:24px;grid-column:1/-1;text-align:center">No saved posts yet.</div>'; return; }
+  const postSnaps = await Promise.all([...savedSet].map(pid => getDoc(doc(db, 'posts', pid))));
+  const valid = postSnaps.filter(s => s.exists());
+  grid.innerHTML = valid.map(x => {
+    const data = x.data();
+    return data.imageData
+      ? `<div class="tile" onclick="openSinglePost('${x.id}')"><img src="${data.imageData}" alt="Post"></div>`
+      : `<div class="tile" onclick="openSinglePost('${x.id}')">${esc((data.caption || 'Post').slice(0, 35))}</div>`;
+  }).join('') || '<div class="muted small" style="padding:24px;grid-column:1/-1;text-align:center">No saved posts available.</div>';
+}
+
+async function loadProfile() {
+  let s = await getDoc(doc(db, 'users', user.uid)), d = s.data() || {};
+  const name = d.displayName || user.displayName || 'Member';
+  const photo = d.photoURL || user.photoURL || '';
+  const isPrivate = d.isPrivate !== false;
+  const uname = d.username ? '@' + d.username : '';
+  $('profTopUsername').textContent = uname || (name + (isPrivate ? ' 🔒' : ''));
+  const pBtn = $('privacyToggleBtn');
+  if (pBtn) { pBtn.textContent = isPrivate ? 'Private 🔒' : 'Public 🌐'; pBtn.classList.toggle('active-state', isPrivate); }
+  $('myName').textContent = name;
+  $('myBio').textContent = d.bio || '';
+  const linkEl = $('myLink');
+  if (d.website) { linkEl.textContent = '🔗 ' + d.website; linkEl.href = d.website.startsWith('http') ? d.website : 'https://' + d.website; }
+  else { linkEl.textContent = ''; }
+  if (photo) $('myAvatar').innerHTML = `<img src="${photo}" alt="Avatar">`;
+  else $('myAvatar').textContent = (name || 'Q')[0].toUpperCase();
+
+  let p = await getDocs(query(collection(db, 'posts'), where('authorId', '==', user.uid), limit(30)));
+  const sortedPosts = p.docs.sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0));
+  $('postCount').textContent = sortedPosts.length;
+  $('myPosts').innerHTML = sortedPosts.map(x => {
+    const data = x.data();
+    return data.imageData
+      ? `<div class="tile" onclick="openSinglePost('${x.id}')"><img src="${data.imageData}" alt="Post"></div>`
+      : `<div class="tile" onclick="openSinglePost('${x.id}')">${esc((data.caption || 'Post').slice(0, 35))}</div>`;
+  }).join('');
+  let f = await getDocs(collection(db, 'users', user.uid, 'followers'));
+  let g = await getDocs(collection(db, 'users', user.uid, 'following'));
+  $('followerCount').textContent = f.size;
+  $('followingCount').textContent = g.size;
+}
+
+window.openUserProfile = async uid => {
+  if (!uid || uid === user.uid) { go('profile'); return; }
+  viewedUserId = uid;
+  go('userProfile');
+  $('upPosts').innerHTML = '<div class="muted small" style="padding:16px;text-align:center">Loading profile...</div>';
+  try {
+    const [uSnap, pSnap, fSnap, gSnap, isFollowingSnap, isFollowerSnap, reqSnap] = await Promise.all([
+      getDoc(doc(db, 'users', uid)),
+      getDocs(query(collection(db, 'posts'), where('authorId', '==', uid), limit(30))).catch(() => ({ docs: [] })),
+      getDocs(collection(db, 'users', uid, 'followers')).catch(() => ({ size: 0 })),
+      getDocs(collection(db, 'users', uid, 'following')).catch(() => ({ size: 0 })),
+      getDoc(doc(db, 'users', user.uid, 'following', uid)).catch(() => ({ exists: () => false })),
+      getDoc(doc(db, 'users', user.uid, 'followers', uid)).catch(() => ({ exists: () => false })),
+      getDoc(doc(db, 'followRequests', uid + '_' + user.uid)).catch(() => ({ exists: () => false }))
+    ]);
+    const ud = uSnap.exists() ? uSnap.data() : {};
+    const name = ud.displayName || 'Member';
+    const topUname = ud.username ? '@' + ud.username : name;
+    viewedUserName = name;
+    const targetIsPrivate = ud.isPrivate !== false;
+    $('upHeaderName').textContent = topUname + (targetIsPrivate ? ' 🔒' : '');
+    $('upName').textContent = name;
+    $('upBio').textContent = ud.bio || '';
+    const upLinkEl = $('upLink');
+    if (upLinkEl) {
+      if (ud.website) {
+        upLinkEl.textContent = '🔗 ' + ud.website;
+        upLinkEl.href = ud.website.startsWith('http') ? ud.website : 'https://' + ud.website;
+      } else {
+        upLinkEl.textContent = '';
+      }
+    }
+    if (ud.photoURL) $('upAvatar').innerHTML = `<img src="${ud.photoURL}" alt="Avatar">`;
+    else $('upAvatar').textContent = (name || 'Q')[0].toUpperCase();
+    $('upFollowerCount').textContent = fSnap?.size || 0;
+    $('upFollowingCount').textContent = gSnap?.size || 0;
+    const isFollowing = isFollowingSnap?.exists() || false;
+    const isMutual = isFollowing && (isFollowerSnap?.exists() || false);
+    $('upMsgBtn').classList.toggle('hidden', !isMutual);
+    const isRequested = reqSnap?.exists() || false;
+    const isBlocked = blockedSet.has(uid);
+    $('upBlockBtn').textContent = isBlocked ? 'Unblock' : 'Block';
+    if (isFollowing) {
+      $('upFollowWrap').innerHTML = `<button class="btn2 active-state" style="width:100%" onclick="unfollowUser('${uid}').then(()=>openUserProfile('${uid}'))">Following</button>`;
+    } else if (isRequested) {
+      $('upFollowWrap').innerHTML = `<button class="btn2 active-state" style="width:100%" onclick="cancelRequest('${uid}').then(()=>openUserProfile('${uid}'))">Requested</button>`;
+    } else {
+      $('upFollowWrap').innerHTML = `<button class="btn" style="padding:8px" onclick="followUser('${uid}').then(()=>openUserProfile('${uid}'))">Follow</button>`;
+    }
+    const docs = pSnap?.docs || [];
+    const sorted = docs.sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0));
+    $('upPostCount').textContent = sorted.length;
+    if (!isFollowing && targetIsPrivate) {
+      $('upPosts').innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:32px 16px"><div style="font-size:28px;margin-bottom:8px">🔒</div><b>This Account is Private</b><div class="muted small">Follow this account to see their photos and posts.</div></div>';
+    } else {
+      $('upPosts').innerHTML = sorted.map(x => {
+        const data = x.data();
+        return data.imageData
+          ? `<div class="tile" onclick="openSinglePost('${x.id}')"><img src="${data.imageData}" alt="Post"></div>`
+          : `<div class="tile" onclick="openSinglePost('${x.id}')">${esc((data.caption || 'Post').slice(0, 35))}</div>`;
+      }).join('') || '<div class="muted small" style="padding:20px;grid-column:1/-1;text-align:center">No posts yet.</div>';
+    }
+  } catch (e) {
+    $('upPosts').innerHTML = `<div class="card muted">Error loading profile: ${esc(e.message)}</div>`;
+  }
+};
+
+window.messageViewedUser = () => {
+  if (viewedUserId) openChat(viewedUserId, viewedUserName || 'Chat');
+};
+
+window.openSinglePost = async postId => {
+  const [pSnap, likeSnap] = await Promise.all([
+    getDoc(doc(db, 'posts', postId)),
+    getDoc(doc(db, 'posts', postId, 'likes', user.uid))
+  ]);
+  if (!pSnap.exists()) return;
+  $('singlePostContainer').innerHTML = postHtml(postId, pSnap.data(), likeSnap.exists());
+  $('postModal').classList.add('show');
+};
+
+async function loadFeed() {
+  if (!user) return;
+  try {
+    let following = await getDocs(collection(db, 'users', user.uid, 'following'));
+    let ids = [user.uid, ...following.docs.map(x => x.id)].filter(id => !blockedSet.has(id));
+    let docs = [];
+    for (let i = 0; i < ids.length; i += 10) {
+      let batch = ids.slice(i, i + 10);
+      let snap = await getDocs(query(collection(db, 'posts'), where('authorId', 'in', batch), limit(30)));
+      docs.push(...snap.docs);
+    }
+    docs = docs.filter(d => !hiddenPostsSet.has(d.id));
+    docs.sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0));
+    const htmlList = await Promise.all(docs.map(async s => {
+      const likeSnap = await getDoc(doc(db, 'posts', s.id, 'likes', user.uid));
+      return postHtml(s.id, s.data(), likeSnap.exists());
+    }));
+    $('feedList').innerHTML = htmlList.join('') || '<div style="text-align:center;padding:40px 20px"><h3>Welcome to Quickgram</h3><p class="muted small">Tap ＋ below to share your first photo or ⌕ to discover people!</p></div>';
+  } catch (e) { $('feedList').innerHTML = `<div class="card muted">Feed error: ${esc(e.message)}</div>`; }
+}
+
+async function loadExplore() {
+  if (!user) return;
+  const grid = $('exploreGrid');
+  try {
+    const [usersSnap, postsSnap] = await Promise.all([
+      getDocs(query(collection(db, 'users'), limit(60))),
+      getDocs(query(collection(db, 'posts'), limit(60)))
+    ]);
+    const publicUids = new Set(usersSnap.docs.filter(u => u.data().isPrivate === false && !blockedSet.has(u.id)).map(u => u.id));
+    const explorePosts = postsSnap.docs
+      .filter(p => publicUids.has(p.data().authorId))
+      .sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0))
+      .slice(0, 30);
+
+    grid.innerHTML = explorePosts.map(x => {
+      const data = x.data();
+      return data.imageData
+        ? `<div class="tile" onclick="openSinglePost('${x.id}')"><img src="${data.imageData}" alt="Explore"></div>`
+        : `<div class="tile" onclick="openSinglePost('${x.id}')">${esc((data.caption || 'Post').slice(0, 35))}</div>`;
+    }).join('') || '<div class="muted small" style="grid-column:1/-1;text-align:center;padding:24px">No public posts yet.</div>';
+  } catch (_) {}
+}
+
+window.toggleSavePost = async id => {
+  if (!user) return;
+  const ref = doc(db, 'users', user.uid, 'saved', id);
+  const btns = document.querySelectorAll(`[data-save="${id}"]`);
+  if (savedSet.has(id)) {
+    await deleteDoc(ref);
+    savedSet.delete(id);
+    btns.forEach(b => b.style.opacity = '0.45');
+  } else {
+    await setDoc(ref, { postId: id, savedAt: serverTimestamp() });
+    savedSet.add(id);
+    btns.forEach(b => b.style.opacity = '1');
+  }
+};
+
+function postHtml(id, p, isLiked) {
+  const isMine = p.authorId === user.uid;
+  const isSaved = savedSet.has(id);
+  const mediaHtml = p.imageData
+    ? `<img src="${p.imageData}" alt="Post photo">`
+    : `<div class="textcard">${esc(p.caption || '')}</div>`;
+  const captionBlock = p.imageData && p.caption
+    ? `<div class="caption"><b>${esc(p.authorName || 'Member')}</b> ${esc(p.caption)}</div>`
+    : '';
+  const locHtml = p.location ? `<div class="xs muted">${esc(p.location)}</div>` : '';
+  return `<article class="post" id="post-${id}">
+    <div class="posthead">
+      <div style="display:flex;align-items:center;gap:10px;cursor:pointer" class="grow" onclick="$('postModal').classList.remove('show');openUserProfile('${p.authorId}')">
+        ${avatarHtml(p.authorPhoto, p.authorName)}
+        <div class="grow"><b style="font-size:13px">${esc(p.authorName || 'Member')}</b>${locHtml}</div>
+      </div>
+      <button class="h-btn" style="font-size:20px;font-weight:700" onclick="openPostOptions('${id}')">⋮</button>
+    </div>
+    <div class="postimg" ondblclick="triggerHeartBurst(this);likePost('${id}', true)">${mediaHtml}</div>
+    <div class="actions">
+      <button data-like="${id}" onclick="likePost('${id}')">${isLiked ? '❤️' : '♡'}</button>
+      <button onclick="openComments('${id}')">💬</button>
+      <button onclick="sharePost('${id}')">↗</button>
+      <button data-save="${id}" style="margin-left:auto;opacity:${isSaved ? '1' : '0.45'}" onclick="toggleSavePost('${id}')">🔖</button>
+    </div>
+    <div class="caption" style="font-weight:700;font-size:13px" data-likecnt="${id}">${p.likeCount || 0} likes</div>
+    ${captionBlock}
+  </article>`;
+}
+
+window.createPost = async () => {
+  if (!user) return;
+  let caption = $('caption').value.trim();
+  let loc = $('postLocation').value.trim();
+  if (!caption && !selectedImageData) { $('postMsg').textContent = 'Select a photo or write a caption.'; return; }
+  $('publishBtn').disabled = true;
+  $('postMsg').textContent = 'Sharing...';
+  try {
+    let me = await getDoc(doc(db, 'users', user.uid));
+    const md = me.data() || {};
+    await addDoc(collection(db, 'posts'), {
+      authorId: user.uid,
+      authorName: md.displayName || user.displayName || 'Member',
+      authorPhoto: md.photoURL || user.photoURL || '',
+      caption,
+      location: loc,
+      imageData: selectedImageData || '',
+      likeCount: 0,
+      createdAt: serverTimestamp()
+    });
+    $('caption').value = ''; $('postLocation').value = ''; clearPhoto(); $('postMsg').textContent = '';
+    go('feed');
+  } catch (e) { $('postMsg').textContent = e.message; }
+  finally { $('publishBtn').disabled = false; }
+};
+
+window.deletePost = async id => {
+  if (!confirm('Delete this post?')) return;
+  try { await deleteDoc(doc(db, 'posts', id)); $('postModal').classList.remove('show'); loadFeed(); loadProfile(); }
+  catch (e) { alert(e.message); }
+};
+
+window.likePost = async (id, onlyAdd = false) => {
+  try {
+    let l = doc(db, 'posts', id, 'likes', user.uid), s = await getDoc(l);
+    if (s.exists()) { if (onlyAdd) return; await deleteDoc(l); }
+    else { await setDoc(l, { userId: user.uid, createdAt: serverTimestamp() }); }
+    let all = await getDocs(collection(db, 'posts', id, 'likes'));
+    await updateDoc(doc(db, 'posts', id), { likeCount: all.size });
+    document.querySelectorAll(`[data-like="${id}"]`).forEach(b => b.textContent = !s.exists() ? '❤️' : '♡');
+    document.querySelectorAll(`[data-likecnt="${id}"]`).forEach(c => c.textContent = `${all.size} likes`);
+  } catch (e) { alert(e.message); }
+};
+
+window.openComments = async id => {
+  commentPost = id;
+  let s = await getDocs(query(collection(db, 'posts', id, 'comments'), orderBy('createdAt', 'asc'), limit(50)));
+  $('commentList').innerHTML = s.docs.map(x => `<p style="margin:8px 0"><b>${esc(x.data().authorName)}</b> ${esc(x.data().text)}</p>`).join('') || '<p class="muted small">No comments yet.</p>';
+  $('commentModal').classList.add('show');
+};
+
+window.sendComment = async () => {
+  let text = $('commentText').value.trim();
+  if (!text) return;
+  const btn = $('sendCommentBtn');
+  if (btn) btn.disabled = true;
+  try {
+    let me = await getDoc(doc(db, 'users', user.uid));
+    await addDoc(collection(db, 'posts', commentPost, 'comments'), { authorId: user.uid, authorName: me.data()?.displayName || 'Member', text, createdAt: serverTimestamp() });
+    $('commentText').value = '';
+    await openComments(commentPost);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+};
+
+window.searchUsers = async () => {
+  if (!user) return;
+  let qtext = ($('searchBox').value || '').trim().toLowerCase();
+  let cleanQuery = qtext.startsWith('@') ? qtext.slice(1) : qtext;
+  const [usersSnap, followingSnap, sentReqSnap] = await Promise.all([
+    getDocs(query(collection(db, 'users'), limit(100))),
+    getDocs(collection(db, 'users', user.uid, 'following')),
+    getDocs(query(collection(db, 'followRequests'), where('from', '==', user.uid)))
+  ]);
+  const followingSet = new Set(followingSnap.docs.map(d => d.id));
+  const requestedSet = new Set(sentReqSnap.docs.map(d => d.data().to));
+  const filtered = usersSnap.docs.filter(x => {
+    if (x.id === user.uid || blockedSet.has(x.id)) return false;
+    const ud = x.data();
+    const dName = (ud.displayName || '').toLowerCase();
+    const uName = (ud.username || '').toLowerCase();
+    return dName.includes(qtext) || uName.includes(qtext) || (cleanQuery && uName.includes(cleanQuery));
+  });
+  $('usersList').innerHTML = filtered.map(x => {
+    const ud = x.data();
+    const isFollowing = followingSet.has(x.id);
+    const isRequested = requestedSet.has(x.id);
+    let btnHtml = `<button class="btn" style="width:auto;padding:7px 16px" onclick="followUser('${x.id}')">Follow</button>`;
+    if (isFollowing) btnHtml = `<button class="btn2 active-state" onclick="unfollowUser('${x.id}')">Following</button>`;
+    else if (isRequested) btnHtml = `<button class="btn2 active-state" onclick="cancelRequest('${x.id}')">Requested</button>`;
+    const subText = ud.username ? '@' + ud.username + (ud.bio ? ' • ' + ud.bio : '') : (ud.bio || 'Quickgram');
+    return `<div class="row">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;cursor:pointer" class="grow" onclick="openUserProfile('${x.id}')">
+        ${avatarHtml(ud.photoURL, ud.displayName)}
+        <div class="grow">
+          <b>${esc(ud.displayName || 'Member')}</b>
+          <div class="muted small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(subText)}</div>
+        </div>
+      </div>
+      ${btnHtml}
+    </div>`;
+  }).join('') || '<div class="muted small" style="padding:14px">No users found.</div>';
+};
+
+window.togglePrivacy = async () => {
+  if (!user) return;
+  try {
+    const uRef = doc(db, 'users', user.uid);
+    const snap = await getDoc(uRef);
+    const currentPrivate = snap.data()?.isPrivate !== false;
+    await updateDoc(uRef, { isPrivate: !currentPrivate });
+    await loadProfile();
+  } catch (e) { alert(e.message); }
+};
+
+window.followUser = async uid => {
+  try {
+    const [meSnap, targetSnap] = await Promise.all([getDoc(doc(db, 'users', user.uid)), getDoc(doc(db, 'users', uid))]);
+    const targetIsPrivate = targetSnap.data()?.isPrivate !== false;
+    if (!targetIsPrivate) {
+      await setDoc(doc(db, 'users', uid, 'followers', user.uid), { uid: user.uid, createdAt: serverTimestamp() });
+      await setDoc(doc(db, 'users', user.uid, 'following', uid), { uid, createdAt: serverTimestamp() });
+    } else {
+      const md = meSnap.data() || {};
+      await setDoc(doc(db, 'followRequests', uid + '_' + user.uid), {
+        from: user.uid,
+        fromName: md.displayName || user.displayName || 'Member',
+        fromPhoto: md.photoURL || user.photoURL || '',
+        to: uid,
+        createdAt: serverTimestamp()
+      });
+    }
+    searchUsers(); loadProfile();
+  } catch (e) { alert(e.message); }
+};
+
+window.cancelRequest = async uid => {
+  try { await deleteDoc(doc(db, 'followRequests', uid + '_' + user.uid)); searchUsers(); }
+  catch (e) { alert(e.message); }
+};
+
+window.unfollowUser = async uid => {
+  if (!confirm('Unfollow this user?')) return;
+  try {
+    await deleteDoc(doc(db, 'users', user.uid, 'following', uid));
+    await deleteDoc(doc(db, 'users', uid, 'followers', user.uid));
+    searchUsers(); loadProfile();
+  } catch (e) { alert(e.message); }
+};
+
+window.toggleBlockViewedUser = async () => {
+  if (!viewedUserId) return;
+  const isBlocked = blockedSet.has(viewedUserId);
+  if (isBlocked) {
+    await deleteDoc(doc(db, 'users', user.uid, 'blocked', viewedUserId));
+    blockedSet.delete(viewedUserId);
+    alert('User unblocked.');
+  } else {
+    if (!confirm('Block this account?')) return;
+    const uSnap = await getDoc(doc(db, 'users', viewedUserId));
+    await setDoc(doc(db, 'users', user.uid, 'blocked', viewedUserId), { uid: viewedUserId, displayName: uSnap.data()?.displayName || 'Member', createdAt: serverTimestamp() });
+    await deleteDoc(doc(db, 'users', user.uid, 'following', viewedUserId)).catch(() => {});
+    await deleteDoc(doc(db, 'users', viewedUserId, 'followers', user.uid)).catch(() => {});
+    blockedSet.add(viewedUserId);
+    alert('User blocked.');
+  }
+  openUserProfile(viewedUserId);
+};
+
+window.showBlocked = async () => {
+  const snap = await getDocs(collection(db, 'users', user.uid, 'blocked'));
+  $('blockedList').innerHTML = snap.docs.map(d => `<div class="row"><span>${esc(d.data().displayName || 'Member')}</span><button class="btn2" onclick="unblockFromList('${d.id}')">Unblock</button></div>`).join('') || '<p class="muted small">No blocked accounts.</p>';
+  $('blockedModal').classList.add('show');
+};
+
+window.unblockFromList = async uid => {
+  await deleteDoc(doc(db, 'users', user.uid, 'blocked', uid));
+  blockedSet.delete(uid);
+  showBlocked();
+};
+
+async function loadRequests() {
+  if (!user) return;
+  let s = await getDocs(query(collection(db, 'followRequests'), where('to', '==', user.uid)));
+  $('notifBadge')?.classList.toggle('hidden', s.empty);
+
+  const items = await Promise.all(s.docs.map(async x => {
+    const d = x.data();
+    let senderName = d.fromName, senderPhoto = d.fromPhoto || '';
+    if (!senderName) {
+      const uSnap = await getDoc(doc(db, 'users', d.from));
+      senderName = uSnap.data()?.displayName || 'Member';
+      senderPhoto = uSnap.data()?.photoURL || '';
+    }
+    return `<div class="row">
+      <div style="display:flex;align-items:center;gap:10px;cursor:pointer" onclick="openUserProfile('${d.from}')">
+        ${avatarHtml(senderPhoto, senderName)}
+        <div><b>${esc(senderName)}</b><div class="muted small">requested to follow you</div></div>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="btn" style="width:auto;padding:7px 14px" onclick="acceptRequest('${x.id}','${d.from}')">Confirm</button>
+        <button class="btn2" onclick="declineRequest('${x.id}')">Delete</button>
+      </div>
+    </div>`;
+  }));
+  $('requests').innerHTML = items.join('') || '<div class="muted small" style="padding:12px 16px">No pending follow requests.</div>';
+}
+
+async function loadActivity() {
+  if (!user) return;
+  const fSnap = await getDocs(collection(db, 'users', user.uid, 'followers'));
+  const recent = fSnap.docs.slice(0, 15);
+  const html = await Promise.all(recent.map(async d => {
+    const uSnap = await getDoc(doc(db, 'users', d.id));
+    const ud = uSnap.data() || {};
+    return `<div class="row" style="cursor:pointer" onclick="openUserProfile('${d.id}')">
+      <div style="display:flex;align-items:center;gap:10px">${avatarHtml(ud.photoURL, ud.displayName)}<div><b>${esc(ud.displayName || 'Member')}</b> <span class="muted">started following you.</span></div></div>
+    </div>`;
+  }));
+  $('activityFeed').innerHTML = html.join('') || '<div class="muted small" style="padding:12px 16px">No recent activity.</div>';
+}
+
+window.acceptRequest = async (id, from) => {
+  await setDoc(doc(db, 'users', user.uid, 'followers', from), { uid: from, createdAt: serverTimestamp() });
+  await setDoc(doc(db, 'users', from, 'following', user.uid), { uid: user.uid, createdAt: serverTimestamp() });
+  await deleteDoc(doc(db, 'followRequests', id));
+  loadRequests(); loadProfile();
+};
+
+window.declineRequest = async id => {
+  await deleteDoc(doc(db, 'followRequests', id));
+  loadRequests();
+};
+
+window.reportPost = async id => {
+  let reason = prompt('Why are you reporting this post?');
+  if (!reason) return;
+  await addDoc(collection(db, 'reports'), { reporterId: user.uid, postId: id, reason: reason.slice(0, 300), createdAt: serverTimestamp(), status: 'open' });
+  alert('Thanks for letting us know.');
+};
+
+window.reportPrompt = async () => {
+  let reason = prompt('Describe the problem:');
+  if (reason) await addDoc(collection(db, 'reports'), { reporterId: user.uid, reason: reason.slice(0, 300), createdAt: serverTimestamp(), status: 'open' });
+};
+
+window.sharePost = id => {
+  let url = location.href + '#post-' + id;
+  if (navigator.share) navigator.share({ title: 'Quickgram post', url });
+  else alert('Post link: ' + url);
+};
+
+async function loadChats() {
+  if (!user) return;
+  $('inboxBadge')?.classList.add('hidden');
+  $('chatList').innerHTML = '<div class="muted small" style="padding:16px">Loading messages...</div>';
+  try {
+    const [followingSnap, followersSnap] = await Promise.all([
+      getDocs(collection(db, 'users', user.uid, 'following')),
+      getDocs(collection(db, 'users', user.uid, 'followers'))
+    ]);
+    const followerIds = new Set(followersSnap.docs.map(d => d.id));
+    const mutualIds = followingSnap.docs.map(d => d.id).filter(id => followerIds.has(id) && !blockedSet.has(id));
+
+    if (!mutualIds.length) {
+      $('chatList').innerHTML = '<div style="text-align:center;padding:36px 20px"><b>No Messages Yet</b><p class="muted small">Follow people and have them follow you back to chat in real time.</p></div>';
+      return;
+    }
+
+    const cards = await Promise.all(mutualIds.map(async uid => {
+      const uSnap = await getDoc(doc(db, 'users', uid));
+      const ud = uSnap.data() || {};
+      const name = ud.displayName || 'Member';
+      return `<div class="row" style="cursor:pointer" onclick="openChat('${uid}', '${esc(name).replace(/'/g, "\\'")}')">
+        <div style="display:flex;align-items:center;gap:12px">
+          ${avatarHtml(ud.photoURL, name)}
+          <div><b>${esc(name)}</b><div class="muted small">Active now • Tap to chat</div></div>
+        </div>
+        <span class="muted" style="font-size:20px">📷</span>
+      </div>`;
+    }));
+    $('chatList').innerHTML = cards.join('');
+  } catch (e) { $('chatList').innerHTML = `<div class="card muted">Error: ${esc(e.message)}</div>`; }
+}
+
+window.openChat = (otherUid, otherName) => {
+  activeChatId = [user.uid, otherUid].sort().join('_');
+  $('chatTitle').textContent = otherName;
+  $('messages').innerHTML = '<div class="muted small" style="text-align:center">Loading...</div>';
+  go('chat');
+
+  if (chatUnsub) chatUnsub();
+  const q = query(collection(db, 'chats', activeChatId, 'messages'), orderBy('createdAt', 'asc'), limit(100));
+  chatUnsub = onSnapshot(q, snap => {
+    const box = $('messages');
+    box.innerHTML = snap.docs.map(d => {
+      const m = d.data();
+      const isMe = m.senderId === user.uid;
+      const cls = isMe ? 'me' : 'them';
+      const imgTag = m.imageData ? `<img src="${m.imageData}" alt="Chat photo">` : '';
+      const heartTag = m.liked ? `<span>❤️</span>` : '';
+      const actionAttr = isMe
+        ? `onclick="unsendMessage('${d.id}')"`
+        : `ondblclick="toggleChatHeart('${d.id}', ${!!m.liked})"`;
+      const hint = isMe ? '<div class="msg-meta">Tap to unsend ' + heartTag + '</div>' : (m.liked ? '<div class="msg-meta">❤️</div>' : '');
+      return `<div class="msg ${cls}" ${actionAttr}>${imgTag}${esc(m.text || '')}${hint}</div>`;
+    }).join('') || '<div class="muted small" style="text-align:center;margin-top:20px">Say hi 👋 (Double-tap to ❤️, tap yours to unsend)</div>';
+    box.scrollTop = box.scrollHeight;
+  });
+};
+
+window.closeChat = () => {
+  if (chatUnsub) { chatUnsub(); chatUnsub = null; }
+  go('inbox');
+};
+
+window.sendMessage = async () => {
+  if (!activeChatId || !user) return;
+  const input = $('messageText');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  try {
+    await addDoc(collection(db, 'chats', activeChatId, 'messages'), { senderId: user.uid, text, createdAt: serverTimestamp() });
+  } catch (e) { alert(e.message); }
+};
+
+window.sendChatPhoto = event => {
+  const file = event.target.files?.[0];
+  if (!file || !activeChatId || !user) return;
+  compressImage(file, 700, 0.68, async dataUrl => {
+    try {
+      await addDoc(collection(db, 'chats', activeChatId, 'messages'), { senderId: user.uid, text: '', imageData: dataUrl, createdAt: serverTimestamp() });
+    } catch (e) { alert(e.message); }
+  });
+  event.target.value = '';
+};
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+window.triggerHeartBurst = el => {
+  const h = document.createElement('div');
+  h.className = 'heart-burst';
+  h.textContent = '❤️';
+  el.appendChild(h);
+  setTimeout(() => h.remove(), 700);
+};
+
+// Chat Unsend & Heart Reaction
+window.unsendMessage = async msgId => {
+  if (!activeChatId || !confirm('Unsend this message?')) return;
+  try {
+    await deleteDoc(doc(db, 'chats', activeChatId, 'messages', msgId));
+  } catch (e) { alert(e.message); }
+};
+
+window.toggleChatHeart = async (msgId, currentLiked) => {
+  if (!activeChatId) return;
+  try {
+    await updateDoc(doc(db, 'chats', activeChatId, 'messages', msgId), { liked: !currentLiked });
+  } catch (_) {}
+};
+
+// Reels / Short Videos (100% Free Spark Plan - Auto Video Compressor up to 30s / 20MB)
+let selectedReelData = '', selectedReelType = '';
+
+window.reelsGlobalUnmuted = false;
+
+window.toggleReelMute = (vid, btnEl = null) => {
+  if (!vid) return;
+  vid.muted = !vid.muted;
+  vid.volume = 1.0;
+  if (!vid.muted) {
+    vid.play().catch(() => {});
+    window.reelsGlobalUnmuted = true;
+  } else {
+    window.reelsGlobalUnmuted = false;
+  }
+  const card = vid.closest('.reel-card');
+  const toast = card?.querySelector('.mute-toast');
+  if (toast) {
+    toast.textContent = vid.muted ? '🔇 Muted' : '🔊 Sound On';
+    toast.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => toast.classList.remove('show'), 1100);
+  }
+  const spkBtn = btnEl || card?.querySelector('.reel-spk-btn');
+  if (spkBtn) spkBtn.innerHTML = vid.muted ? '🔇<span>Muted</span>' : '🔊<span>Sound</span>';
+};
+
+window.openCreateReel = () => {
+  stopAllReelsAudio();
+  selectedReelData = ''; selectedReelType = '';
+  $('reelMediaInput').value = '';
+  $('reelCaptionInput').value = '';
+  $('reelAudioInput').value = '';
+  $('reelMediaStatus').textContent = 'Max duration: 30 seconds • Max size: 20 MB (100% Free).';
+  $('createReelModal').classList.add('show');
+};
+
+function compressVideoToDataUrl(file, maxDurSec = 30) {
+  return new Promise((resolve, reject) => {
+    if (file.size <= 700 * 1024) {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.onerror = reject;
+      r.readAsDataURL(file);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const vid = document.createElement('video');
+    vid.src = url;
+    vid.playsInline = true;
+    vid.muted = false;
+    vid.onloadedmetadata = () => {
+      const dur = Math.min(vid.duration || 10, maxDurSec);
+      const scale = Math.min(1, 360 / Math.max(vid.videoWidth || 360, 1));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round((vid.videoWidth || 360) * scale);
+      canvas.height = Math.round((vid.videoHeight || 640) * scale);
+      const ctx = canvas.getContext('2d');
+
+      const stream = canvas.captureStream(20);
+      try {
+        const vidStream = vid.captureStream ? vid.captureStream() : (vid.mozCaptureStream ? vid.mozCaptureStream() : null);
+        if (vidStream && vidStream.getAudioTracks().length > 0) {
+          vidStream.getAudioTracks().forEach(t => stream.addTrack(t));
+        } else {
+          const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const srcNode = audioCtx.createMediaElementSource(vid);
+          const dest = audioCtx.createMediaStreamDestination();
+          srcNode.connect(dest);
+          dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+        }
+      } catch (_) {}
+
+      const targetBits = Math.min(260000, Math.floor((640 * 1024 * 8) / Math.max(dur, 1)));
+      const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus') ? 'video/webm;codecs=vp8,opus' : 'video/webm';
+      const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: targetBits });
+      const chunks = [];
+      rec.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+      rec.onstop = () => {
+        URL.revokeObjectURL(url);
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      };
+
+      let raf;
+      const drawFrame = () => {
+        if (vid.paused || vid.ended) return;
+        ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+        $('reelMediaStatus').textContent = `Compressing video: ${Math.min(100, Math.round((vid.currentTime / dur) * 100))}%...`;
+        raf = requestAnimationFrame(drawFrame);
+      };
+
+      vid.onended = () => { cancelAnimationFrame(raf); if (rec.state !== 'inactive') rec.stop(); };
+      rec.start(250);
+      vid.play().then(drawFrame).catch(err => { URL.revokeObjectURL(url); reject(err); });
+      setTimeout(() => {
+        if (!vid.paused) vid.pause();
+        cancelAnimationFrame(raf);
+        if (rec.state !== 'inactive') rec.stop();
+      }, dur * 1000 + 300);
+    };
+    vid.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read video file.')); };
+  });
+}
+
+window.handleReelMediaSelect = async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const maxBytes = 20 * 1024 * 1024;
+  if (file.size > maxBytes) {
+    alert('File size must be 20 MB or less.');
+    event.target.value = '';
+    return;
+  }
+  if (file.type.startsWith('video/')) {
+    $('reelMediaStatus').textContent = 'Checking video duration...';
+    const tempVid = document.createElement('video');
+    tempVid.preload = 'metadata';
+    tempVid.onloadedmetadata = async () => {
+      const dur = tempVid.duration || 0;
+      URL.revokeObjectURL(tempVid.src);
+      if (dur > 30.5) {
+        alert('Video must be 30 seconds or shorter (selected: ' + Math.round(dur) + 's).');
+        event.target.value = '';
+        $('reelMediaStatus').textContent = 'Max duration: 30 seconds • Max size: 20 MB.';
+        return;
+      }
+      try {
+        $('publishReelBtn').disabled = true;
+        selectedReelData = await compressVideoToDataUrl(file, 30);
+        selectedReelType = 'video';
+        $('reelMediaStatus').textContent = `✅ Video compressed & ready (${Math.round(dur)}s)!`;
+      } catch (err) {
+        alert('Video optimization failed: ' + err.message);
+        $('reelMediaStatus').textContent = 'Try another short clip or photo.';
+      } finally {
+        $('publishReelBtn').disabled = false;
+      }
+    };
+    tempVid.src = URL.createObjectURL(file);
+  } else {
+    $('reelMediaStatus').textContent = 'Optimizing photo...';
+    compressImage(file, 900, 0.74, dataUrl => {
+      selectedReelData = dataUrl;
+      selectedReelType = 'image';
+      $('reelMediaStatus').textContent = '✅ Reel photo ready!';
+    });
+  }
+};
+
+window.publishReel = async () => {
+  if (!user) return;
+  const caption = $('reelCaptionInput').value.trim();
+  const audio = $('reelAudioInput').value.trim() || 'Original Audio';
+  if (!selectedReelData) { alert('Please select a video or photo for your Reel.'); return; }
+  const btn = $('publishReelBtn');
+  btn.disabled = true;
+  btn.textContent = 'Sharing...';
+  try {
+    const me = await getDoc(doc(db, 'users', user.uid));
+    const md = me.data() || {};
+    await addDoc(collection(db, 'reels'), {
+      authorId: user.uid,
+      authorName: md.displayName || user.displayName || 'Member',
+      authorPhoto: md.photoURL || user.photoURL || '',
+      mediaData: selectedReelData,
+      mediaType: selectedReelType,
+      caption,
+      audio,
+      likeCount: 0,
+      createdAt: serverTimestamp()
+    });
+    $('createReelModal').classList.remove('show');
+    go('reels');
+  } catch (e) {
+    alert('Upload error: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Share Reel';
+  }
+};
+
+let currentReelFilter = 'all', activeCommentReelId = null;
+
+window.switchReelFilter = mode => {
+  currentReelFilter = mode;
+  $('reelTabAll')?.classList.toggle('active', mode === 'all');
+  $('reelTabFriends')?.classList.toggle('active', mode === 'friends');
+  loadReels();
+};
+
+async function loadReels() {
+  if (!user) return;
+  const list = $('reelsList');
+  list.innerHTML = '<div style="height:75vh;display:grid;place-items:center" class="muted">Loading Reels...</div>';
+  try {
+    const [snap, followingSnap] = await Promise.all([
+      getDocs(query(collection(db, 'reels'), limit(40))),
+      getDocs(collection(db, 'users', user.uid, 'following'))
+    ]);
+    const followingSet = new Set(followingSnap.docs.map(d => d.id));
+
+    let docs = snap.docs
+      .filter(d => !blockedSet.has(d.data().authorId))
+      .sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0));
+
+    if (currentReelFilter === 'friends') {
+      docs = docs.filter(d => followingSet.has(d.data().authorId) || d.data().authorId === user.uid);
+    }
+
+    if (!docs.length) {
+      list.innerHTML = `<div style="height:75vh;display:grid;place-items:center;text-align:center;padding:24px"><div><div style="font-size:42px;margin-bottom:10px">🎬</div><b>${currentReelFilter === 'friends' ? 'No Friends Reels Yet' : 'No Reels Yet'}</b><p class="muted small">Tap ＋ at the top-left to share a Reel!</p></div></div>`;
+      return;
+    }
+
+    const html = await Promise.all(docs.map(async d => {
+      const r = d.data();
+      const [likeSnap, commSnap] = await Promise.all([
+        getDoc(doc(db, 'reels', d.id, 'likes', user.uid)),
+        getDocs(query(collection(db, 'reels', d.id, 'comments'), limit(100)))
+      ]);
+      const isLiked = likeSnap.exists();
+      const isSaved = savedSet.has('reel_' + d.id);
+      const isMine = r.authorId === user.uid;
+      const isFollowing = followingSet.has(r.authorId);
+
+      const mediaTag = r.mediaType === 'video'
+        ? `<video src="${r.mediaData}" autoplay loop muted playsinline onclick="event.stopPropagation();toggleReelMute(this)"></video><div class="mute-toast">🔇 Muted</div>`
+        : `<img src="${r.mediaData}" alt="Reel">`;
+
+      const followPill = isMine ? '' : `<button class="reel-follow-btn ${isFollowing ? 'following' : ''}" onclick="toggleReelFollow('${r.authorId}', this)">${isFollowing ? 'Following' : 'Follow'}</button>`;
+      const discThumb = r.authorPhoto ? `<img src="${r.authorPhoto}" alt="Audio">` : `🎵`;
+
+      return `<div class="reel-card" ondblclick="triggerHeartBurst(this);likeReel('${d.id}', true)">
+        ${mediaTag}
+        <div class="reel-overlay">
+          <div></div>
+          <div class="reel-bottom">
+            <div style="flex:1;min-width:0;padding-right:8px">
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+                <div style="display:flex;align-items:center;gap:8px;cursor:pointer" onclick="openUserProfile('${r.authorId}')">
+                  ${avatarHtml(r.authorPhoto, r.authorName)}
+                  <div>
+                    <b style="font-size:14px">${esc(r.authorName || 'Member')}</b>
+                    <div class="xs" style="opacity:.8">🎵 ${esc(r.audio || 'Original Audio')}</div>
+                  </div>
+                </div>
+                ${followPill}
+              </div>
+              <div style="font-size:13px;line-height:1.35;max-height:38px;overflow:hidden">${esc(r.caption || '')}</div>
+            </div>
+            <div class="reel-side">
+              ${r.mediaType === 'video' ? `<button class="reel-act reel-spk-btn" style="font-size:22px" onclick="event.stopPropagation();toggleReelMute(this.closest('.reel-card').querySelector('video'), this)">🔇<span>Muted</span></button>` : ''}
+              <button class="reel-act ${isLiked ? 'liked' : ''}" id="reellike-${d.id}" onclick="likeReel('${d.id}')">
+                <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                <span id="reelcnt-${d.id}">${r.likeCount || 'Likes'}</span>
+              </button>
+              <button class="reel-act" onclick="openReelComments('${d.id}')">
+                <svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                <span id="reelcommcnt-${d.id}">${commSnap.size}</span>
+              </button>
+              <button class="reel-act" onclick="repostReel('${d.id}', this)">
+                <svg viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+                <span>${r.repostCount || 0}</span>
+              </button>
+              <button class="reel-act" onclick="shareReel('${d.id}')">
+                <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              </button>
+              <button class="reel-act ${isSaved ? 'saved' : ''}" id="reelsave-${d.id}" onclick="toggleSaveReel('${d.id}')">
+                <svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+              </button>
+              <button class="reel-act" onclick="openReelOptions('${d.id}', ${isMine})">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="#fff"/><circle cx="12" cy="12" r="1.5" fill="#fff"/><circle cx="12" cy="19" r="1.5" fill="#fff"/></svg>
+              </button>
+              <div class="reel-disc">${discThumb}</div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    }));
+    list.innerHTML = html.join('');
+    setupReelAutoPause();
+  } catch (e) { list.innerHTML = `<div class="card muted">Reels error: ${esc(e.message)}</div>`; }
+}
+
+window.toggleReelFollow = async (authorId, btn) => {
+  if (btn.classList.contains('following')) {
+    await unfollowUser(authorId);
+    btn.classList.remove('following');
+    btn.textContent = 'Follow';
+  } else {
+    await followUser(authorId);
+    btn.classList.add('following');
+    btn.textContent = 'Following';
+  }
+};
+
+window.openReelComments = async id => {
+  activeCommentReelId = id;
+  const s = await getDocs(query(collection(db, 'reels', id, 'comments'), orderBy('createdAt', 'asc'), limit(50)));
+  $('reelCommentList').innerHTML = s.docs.map(x => `<p style="margin:8px 0"><b>${esc(x.data().authorName)}</b> ${esc(x.data().text)}</p>`).join('') || '<p class="muted small">No comments yet.</p>';
+  const cnt = $('reelcommcnt-' + id);
+  if (cnt) cnt.textContent = s.size;
+  $('reelCommentModal').classList.add('show');
+};
+
+window.sendReelComment = async () => {
+  const text = $('reelCommentText').value.trim();
+  if (!text || !activeCommentReelId) return;
+  const btn = $('sendReelCommentBtn');
+  if (btn) btn.disabled = true;
+  try {
+    const me = await getDoc(doc(db, 'users', user.uid));
+    await addDoc(collection(db, 'reels', activeCommentReelId, 'comments'), {
+      authorId: user.uid,
+      authorName: me.data()?.displayName || 'Member',
+      text,
+      createdAt: serverTimestamp()
+    });
+    $('reelCommentText').value = '';
+    await openReelComments(activeCommentReelId);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+};
+
+window.repostReel = async (id, btn) => {
+  try {
+    const rRef = doc(db, 'reels', id);
+    const snap = await getDoc(rRef);
+    const next = (snap.data()?.repostCount || 0) + 1;
+    await updateDoc(rRef, { repostCount: next });
+    const span = btn.querySelector('span');
+    if (span) span.textContent = next;
+  } catch (_) {}
+};
+
+window.shareReel = id => {
+  const url = location.href + '#reel-' + id;
+  if (navigator.share) navigator.share({ title: 'Quickgram Reel', url });
+  else alert('Reel link: ' + url);
+};
+
+window.toggleSaveReel = async id => {
+  const key = 'reel_' + id;
+  const ref = doc(db, 'users', user.uid, 'saved', key);
+  const btn = $('reelsave-' + id);
+  if (savedSet.has(key)) {
+    await deleteDoc(ref);
+    savedSet.delete(key);
+    btn?.classList.remove('saved');
+  } else {
+    await setDoc(ref, { reelId: id, savedAt: serverTimestamp() });
+    savedSet.add(key);
+    btn?.classList.add('saved');
+  }
+};
+
+window.openReelOptions = (id, isMine) => {
+  $('reelOptionsBody').innerHTML = isMine
+    ? `<div class="row" style="color:#ff6b7a;font-weight:700;cursor:pointer" onclick="$('reelOptionsModal').classList.remove('show');deleteReel('${id}')"><span>🗑 Delete Reel</span></div>`
+    : `<div class="row" style="color:#ff6b7a;font-weight:700;cursor:pointer" onclick="$('reelOptionsModal').classList.remove('show');reportPost('${id}')"><span>⚠️ Report Reel</span></div>`;
+  $('reelOptionsModal').classList.add('show');
+};
+
+function setupReelAutoPause() {
+  const observer = new IntersectionObserver(entries => {
+    const isReelsActive = $('reels')?.classList.contains('active');
+    entries.forEach(entry => {
+      const vid = entry.target.querySelector('video');
+      if (!vid) return;
+      if (isReelsActive && entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+        vid.muted = !window.reelsGlobalUnmuted;
+        vid.volume = 1.0;
+        vid.play().catch(() => { vid.muted = true; vid.play().catch(() => {}); });
+        const spkBtn = entry.target.querySelector('.reel-spk-btn');
+        if (spkBtn) spkBtn.innerHTML = vid.muted ? '🔇<span>Muted</span>' : '🔊<span>Sound</span>';
+      } else {
+        vid.pause();
+        vid.muted = true;
+      }
+    });
+  }, { root: $('reelsList'), threshold: [0.2, 0.6] });
+
+  document.querySelectorAll('#reelsList .reel-card').forEach(card => observer.observe(card));
+}
+
+window.likeReel = async (id, onlyAdd = false) => {
+  try {
+    const l = doc(db, 'reels', id, 'likes', user.uid), s = await getDoc(l);
+    if (s.exists()) { if (onlyAdd) return; await deleteDoc(l); }
+    else { await setDoc(l, { userId: user.uid, createdAt: serverTimestamp() }); }
+    const all = await getDocs(collection(db, 'reels', id, 'likes'));
+    await updateDoc(doc(db, 'reels', id), { likeCount: all.size });
+    const btn = $('reellike-' + id), cnt = $('reelcnt-' + id);
+    if (btn) btn.classList.toggle('liked', !s.exists());
+    if (cnt) cnt.textContent = all.size || 'Likes';
+  } catch (e) { alert(e.message); }
+};
+
+window.deleteReel = async id => {
+  if (!confirm('Delete this Reel?')) return;
+  await deleteDoc(doc(db, 'reels', id));
+  loadReels();
+};
+
+// Instagram Post 3-Dots Bottom Sheet Menu
+let hiddenPostsSet = new Set(JSON.parse(localStorage.getItem('qg_hidden_posts') || '[]'));
+let editingPostId = null;
+
+window.openPostOptions = async id => {
+  const snap = await getDoc(doc(db, 'posts', id));
+  if (!snap.exists()) return;
+  const p = snap.data();
+  const isMine = p.authorId === user.uid;
+  const isSaved = savedSet.has(id);
+
+  const topCards = `
+    <div class="ig-sheet-top">
+      <button class="ig-qcard" onclick="toggleSavePost('${id}');$('postOptionsModal').classList.remove('show')">
+        <span class="ico">🔖</span><span>${isSaved ? 'Saved' : 'Save'}</span>
+      </button>
+      <button class="ig-qcard" onclick="$('postOptionsModal').classList.remove('show');sharePost('${id}')">
+        <span class="ico">↗</span><span>Share</span>
+      </button>
+      <button class="ig-qcard" onclick="$('postOptionsModal').classList.remove('show');showPostQR('${id}', '${esc(p.authorName || 'Member').replace(/'/g, "\'")}')">
+        <span class="ico">📱</span><span>QR code</span>
+      </button>
+    </div>`;
+
+  const ownerItems = isMine ? `
+    <div class="ig-mlist">
+      <div class="ig-mitem" onclick="$('postOptionsModal').classList.remove('show');openEditPost('${id}')"><span>✏️</span><span>Edit</span></div>
+      <div class="ig-mitem danger" onclick="$('postOptionsModal').classList.remove('show');deletePost('${id}')"><span>🗑</span><span>Delete</span></div>
+    </div>` : '';
+
+  const generalItems = `
+    <div class="ig-mlist">
+      <div class="ig-mitem" onclick="$('postOptionsModal').classList.remove('show');showWhySeeingPost('${esc(p.authorName || 'Member').replace(/'/g, "\'")}', ${isMine})"><span>ⓘ</span><span>Why you're seeing this post</span></div>
+      ${!isMine ? `<div class="ig-mitem" onclick="$('postOptionsModal').classList.remove('show');markNotInterested('${id}')"><span>👁‍🗨</span><span>Not interested</span></div>` : ''}
+      <div class="ig-mitem" onclick="$('postOptionsModal').classList.remove('show');showAboutAccount('${p.authorId}')"><span>👤</span><span>About this account</span></div>
+      ${!isMine ? `<div class="ig-mitem danger" onclick="$('postOptionsModal').classList.remove('show');reportPost('${id}')"><span>⚠️</span><span>Report</span></div>` : ''}
+    </div>
+    <div class="ig-mlist">
+      <div class="ig-mitem" onclick="$('postOptionsModal').classList.remove('show');showContentPrefs()"><span>⚙️</span><span>Manage content preferences</span></div>
+    </div>`;
+
+  $('postOptionsBody').innerHTML = topCards + ownerItems + generalItems;
+  $('postOptionsModal').classList.add('show');
+};
+
+window.showPostQR = (id, authorName) => {
+  const url = `${location.origin}/#post-${id}`;
+  $('postInfoBody').innerHTML = `
+    <div style="text-align:center;font-weight:700;margin-bottom:8px">Post QR Code</div>
+    <div class="qr-box">
+      <img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(url)}" alt="QR Code" style="width:180px;height:180px;margin:auto;display:block">
+      <div style="font-weight:800;margin-top:10px;font-size:15px">@${esc(authorName)}</div>
+      <div style="font-size:11px;color:#555;margin-top:4px;word-break:break-all">${esc(url)}</div>
+    </div>
+    <button class="btn" onclick="sharePost('${id}')">Share Link</button>`;
+  $('postInfoModal').classList.add('show');
+};
+
+window.showWhySeeingPost = (authorName, isMine) => {
+  $('postInfoBody').innerHTML = `
+    <div style="text-align:center;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)">Why you're seeing this post</div>
+    <div style="padding:14px 4px;line-height:1.5">
+      ${isMine
+        ? 'You are seeing this post because <b>you shared it</b> on Quickgram.'
+        : `You are seeing this post because you follow <b>${esc(authorName)}</b> on Quickgram.`}
+    </div>`;
+  $('postInfoModal').classList.add('show');
+};
+
+window.markNotInterested = id => {
+  hiddenPostsSet.add(id);
+  localStorage.setItem('qg_hidden_posts', JSON.stringify([...hiddenPostsSet]));
+  const el = $('post-' + id);
+  if (el) el.innerHTML = `<div class="card" style="text-align:center"><div style="font-weight:700;margin-bottom:4px">Post hidden</div><div class="muted small" style="margin-bottom:10px">We'll show fewer posts like this.</div><button class="btn2" onclick="undoNotInterested('${id}')">Undo</button></div>`;
+};
+
+window.undoNotInterested = id => {
+  hiddenPostsSet.delete(id);
+  localStorage.setItem('qg_hidden_posts', JSON.stringify([...hiddenPostsSet]));
+  loadFeed();
+};
+
+window.showAboutAccount = async uid => {
+  const snap = await getDoc(doc(db, 'users', uid));
+  const d = snap.data() || {};
+  const joined = d.createdAt?.seconds ? new Date(d.createdAt.seconds * 1000).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : '2026';
+  $('postInfoBody').innerHTML = `
+    <div style="text-align:center;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)">About this account</div>
+    <div style="text-align:center;padding:16px 0">
+      <div style="display:inline-block">${avatarHtml(d.photoURL, d.displayName)}</div>
+      <div style="font-weight:700;font-size:16px;margin-top:8px">${esc(d.displayName || 'Member')}</div>
+      <div class="muted small">${esc(d.bio || '')}</div>
+    </div>
+    <div class="row"><span>📅 Date joined</span><b>${joined}</b></div>
+    <div class="row"><span>🔒 Account status</span><b>${d.isPrivate !== false ? 'Private' : 'Public'}</b></div>`;
+  $('postInfoModal').classList.add('show');
+};
+
+window.showContentPrefs = () => {
+  $('postInfoBody').innerHTML = `
+    <div style="text-align:center;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)">Content preferences</div>
+    <div class="row"><span>Hidden ("Not interested") posts</span><b>${hiddenPostsSet.size}</b></div>
+    <button class="btn2" style="width:100%;margin-top:10px" onclick="hiddenPostsSet.clear();localStorage.removeItem('qg_hidden_posts');$('postInfoModal').classList.remove('show');loadFeed()">Reset hidden posts</button>`;
+  $('postInfoModal').classList.add('show');
+};
+
+window.openEditPost = async id => {
+  editingPostId = id;
+  const snap = await getDoc(doc(db, 'posts', id));
+  const d = snap.data() || {};
+  $('editPostCaptionInput').value = d.caption || '';
+  $('editPostLocInput').value = d.location || '';
+  $('editPostModal').classList.add('show');
+};
+
+window.saveEditedPost = async () => {
+  if (!editingPostId) return;
+  const btn = $('saveEditPostBtn');
+  btn.disabled = true;
+  try {
+    await updateDoc(doc(db, 'posts', editingPostId), {
+      caption: $('editPostCaptionInput').value.trim(),
+      location: $('editPostLocInput').value.trim()
+    });
+    $('editPostModal').classList.remove('show');
+    loadFeed();
+    loadProfile();
+  } catch (e) { alert(e.message); }
+  finally { btn.disabled = false; }
+};
+
+window.openLiveModal = () => {
+  $('liveModal').classList.add('show');
+};
+
+window.startLiveBroadcast = () => {
+  $('liveModal').classList.remove('show');
+  alert('Live broadcasting simulation started! Your followers will be notified.');
+};
+
+window.openMyList = async type => {
+  $('userListTitle').textContent = type === 'followers' ? 'Followers' : 'Following';
+  $('userListContent').innerHTML = '<div class="muted small" style="text-align:center;padding:16px">Loading...</div>';
+  $('userListModal').classList.add('show');
+  try {
+    const snap = await getDocs(collection(db, 'users', user.uid, type));
+    if (snap.empty) {
+      $('userListContent').innerHTML = `<div class="muted small" style="text-align:center;padding:20px">No ${type} yet.</div>`;
+      return;
+    }
+    const list = await Promise.all(snap.docs.map(async d => {
+      const uSnap = await getDoc(doc(db, 'users', d.id));
+      const ud = uSnap.data() || {};
+      return `<div class="row" style="cursor:pointer" onclick="$('userListModal').classList.remove('show');openUserProfile('${d.id}')">
+        <div style="display:flex;align-items:center;gap:10px">${avatarHtml(ud.photoURL, ud.displayName)}<div><b>${esc(ud.displayName || 'Member')}</b><div class="muted small">@${esc(ud.username || 'user')}</div></div></div>
+      </div>`;
+    }));
+    $('userListContent').innerHTML = list.join('');
+  } catch (e) {
+    $('userListContent').innerHTML = `<div class="muted small" style="text-align:center;padding:16px">Error: ${esc(e.message)}</div>`;
+  }
+};
+
+window.openUserListExternal = async (uid, type, canView) => {
+  if (!canView) {
+    alert('This account is private. Follow this account (and have them follow you back) to see their ' + type + '.');
+    return;
+  }
+  $('userListTitle').textContent = type === 'followers' ? 'Followers' : 'Following';
+  $('userListContent').innerHTML = '<div class="muted small" style="text-align:center;padding:16px">Loading...</div>';
+  $('userListModal').classList.add('show');
+  try {
+    const snap = await getDocs(collection(db, 'users', uid, type));
+    if (snap.empty) {
+      $('userListContent').innerHTML = `<div class="muted small" style="text-align:center;padding:20px">No ${type} yet.</div>`;
+      return;
+    }
+    const list = await Promise.all(snap.docs.map(async d => {
+      const uSnap = await getDoc(doc(db, 'users', d.id));
+      const ud = uSnap.data() || {};
+      return `<div class="row" style="cursor:pointer" onclick="$('userListModal').classList.remove('show');openUserProfile('${d.id}')">
+        <div style="display:flex;align-items:center;gap:10px">${avatarHtml(ud.photoURL, ud.displayName)}<div><b>${esc(ud.displayName || 'Member')}</b><div class="muted small">@${esc(ud.username || 'user')}</div></div></div>
+      </div>`;
+    }));
+    $('userListContent').innerHTML = list.join('');
+  } catch (e) {
+    $('userListContent').innerHTML = `<div class="muted small" style="text-align:center;padding:16px">Error: ${esc(e.message)}</div>`;
+  }
+};
+
+// Photo Cropper Logic
+let activeCropType = null; // 'post' or 'avatar'
+let rawCropImage = null;
+let cropCanvas, cropCtx;
+let cropScale = 1, cropOffsetX = 0, cropOffsetY = 0;
+let isDragging = false, startX = 0, startY = 0;
+
+window.initCropper = (dataUrl, type) => {
+  activeCropType = type;
+  rawCropImage = new Image();
+  rawCropImage.onload = () => {
+    cropCanvas = document.getElementById('cropCanvas');
+    cropCtx = cropCanvas.getContext('2d');
+    cropCanvas.width = 300;
+    cropCanvas.height = 300;
+    cropScale = Math.max(300 / rawCropImage.width, 300 / rawCropImage.height);
+    cropOffsetX = (300 - rawCropImage.width * cropScale) / 2;
+    cropOffsetY = (300 - rawCropImage.height * cropScale) / 2;
+    drawCrop();
+    document.getElementById('cropModal').classList.add('show');
+  };
+  rawCropImage.src = dataUrl;
+};
+
+function drawCrop() {
+  if (!cropCtx || !rawCropImage) return;
+  cropCtx.clearRect(0, 0, 300, 300);
+  cropCtx.save();
+  cropCtx.translate(cropOffsetX, cropOffsetY);
+  cropCtx.scale(cropScale, cropScale);
+  cropCtx.drawImage(rawCropImage, 0, 0);
+  cropCtx.restore();
+
+  // Draw overlay border / guide
+  cropCtx.strokeStyle = '#0095f6';
+  cropCtx.lineWidth = 2;
+  cropCtx.strokeRect(10, 10, 280, 280);
+}
+
+window.cancelCrop = () => {
+  document.getElementById('cropModal').classList.remove('show');
+  rawCropImage = null;
+};
+
+window.applyCrop = () => {
+  const croppedDataUrl = cropCanvas.toDataURL('image/jpeg', 0.85);
+  document.getElementById('cropModal').classList.remove('show');
+  
+  if (activeCropType === 'post') {
+    selectedImageData = croppedDataUrl;
+    document.getElementById('photoPreview').src = selectedImageData;
+    document.getElementById('photoPreviewWrap').classList.remove('hidden');
+    document.getElementById('postMsg').textContent = '';
+  } else if (activeCropType === 'avatar') {
+    selectedAvatarData = croppedDataUrl;
+    alert('Profile photo cropped & ready! Tap "Done" to save.');
+  }
+};
+
+// Add drag listeners for crop canvas panning
+setTimeout(() => {
+  const c = document.getElementById('cropCanvas');
+  if (c) {
+    c.onmousedown = e => { isDragging = true; startX = e.clientX - cropOffsetX; startY = e.clientY - cropOffsetY; };
+    window.onmousemove = e => { if (!isDragging) return; cropOffsetX = e.clientX - startX; cropOffsetY = e.clientY - startY; drawCrop(); };
+    window.onmouseup = () => { isDragging = false; };
+    c.ontouchstart = e => { if(e.touches.length===1){ isDragging = true; startX = e.touches[0].clientX - cropOffsetX; startY = e.touches[0].clientY - cropOffsetY; } };
+    c.ontouchmove = e => { if (!isDragging || e.touches.length!==1) return; cropOffsetX = e.touches[0].clientX - startX; cropOffsetY = e.touches[0].clientY - startY; drawCrop(); };
+    c.ontouchend = () => { isDragging = false; };
+  }
+}, 1000);
