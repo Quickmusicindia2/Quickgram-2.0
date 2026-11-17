@@ -374,6 +374,39 @@ body.light-theme .reel-act.saved svg {
   fill: #ffffff !important;
   stroke: #ffffff !important;
 }
+
+/* FORCE REELS TO BE 100% WHITE & SHADOW-FREE REGARDLESS OF THEME */
+#reels, #reels *, .reel-overlay, .reel-overlay *, .reels-top-bar, .reels-top-bar *, .reel-act, .reel-act *, .reel-follow-btn {
+  color: #ffffff !important;
+  text-shadow: none !important;
+  filter: none !important;
+  box-shadow: none !important;
+}
+.reel-act svg {
+  stroke: #ffffff !important;
+  fill: none !important;
+  filter: none !important;
+}
+.reel-act.liked svg {
+  fill: #ff3040 !important;
+  stroke: #ff3040 !important;
+}
+.reel-act.saved svg {
+  fill: #ffffff !important;
+  stroke: #ffffff !important;
+}
+.reel-follow-btn {
+  background: transparent !important;
+  border: 1.5px solid #ffffff !important;
+  color: #ffffff !important;
+  text-shadow: none !important;
+}
+.reels-feed {
+  background: #000000 !important;
+}
+.reel-card {
+  background: #000000 !important;
+}
 </style></head><body class="light-theme"><div class="app">
 <header id="mainHeader">
   <div class="logo" onclick="go('feed')" style="cursor:pointer">Quickgram</div>
