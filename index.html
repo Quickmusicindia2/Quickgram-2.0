@@ -280,6 +280,7 @@ body.light-theme .tab.active {
     <section id="auth" class="screen">
       <div class="card" style="margin-top:8vh;padding:24px;text-align:center">
         <div class="logo" style="font-size:40px;margin-bottom:6px">Quickgram</div>
+        <h2 id="authHeading" style="margin:0 0 8px;font-size:18px">Create your account</h2>
         <p class="muted small" style="margin-bottom:18px">Sign up to see photos and stories from your friends.</p>
         <div id="nameField" style="text-align:left">
           <input id="displayName" class="field" maxlength="30" placeholder="Full Name">
@@ -422,6 +423,94 @@ body.light-theme .tab.active {
       </div>
     </section>
   </main>
+
+  <!-- Quickgram dialogs and sheets required by app.js -->
+  <div id="createMenuModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')">
+    <div class="sheet">
+      <div class="row"><b>Create</b><button class="btn2" onclick="$('createMenuModal').classList.remove('show')">✕</button></div>
+      <button class="btn2" style="width:100%;margin:6px 0" onclick="$('createMenuModal').classList.remove('show');go('create')">📷 Create post</button>
+      <button class="btn2" style="width:100%;margin:6px 0" onclick="$('createMenuModal').classList.remove('show');openCreateStory()">⭕ Create story</button>
+      <button class="btn2" style="width:100%;margin:6px 0" onclick="$('createMenuModal').classList.remove('show');openCreateReel()">🎬 Create reel</button>
+      <button class="btn2" style="width:100%;margin:6px 0" onclick="$('createMenuModal').classList.remove('show');openLiveModal()">🔴 Go live</button>
+    </div>
+  </div>
+
+  <div id="editProfileModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')">
+    <div class="sheet">
+      <div class="row"><b>Edit profile</b><button class="btn2" onclick="$('editProfileModal').classList.remove('show')">✕</button></div>
+      <label>Profile photo</label>
+      <input id="avatarInput" type="file" accept="image/*" class="field" onchange="handleAvatarSelect(event)">
+      <label>Full name</label><input id="editNameInput" class="field" maxlength="30" placeholder="Full name">
+      <label>Username</label><input id="editUsernameInput" class="field" maxlength="30" placeholder="username">
+      <label>Bio</label><textarea id="editBioInput" class="field" maxlength="160" rows="3" placeholder="About you"></textarea>
+      <label>Website</label><input id="editLinkInput" class="field" maxlength="120" placeholder="https://example.com">
+      <button id="saveProfileBtn" class="btn" onclick="saveProfile()">Save changes</button>
+    </div>
+  </div>
+
+  <div id="createStoryModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')">
+    <div class="sheet">
+      <div class="row"><b>Create story</b><button class="btn2" onclick="$('createStoryModal').classList.remove('show')">✕</button></div>
+      <input id="storyInput" type="file" accept="image/*" class="field" onchange="handleStorySelect(event)">
+      <textarea id="storyTextInput" class="field" maxlength="300" rows="3" placeholder="Write something..."></textarea>
+      <button id="publishStoryBtn" class="btn" onclick="publishStory()">Your story</button>
+    </div>
+  </div>
+
+  <div id="storyViewer" class="modal" style="align-items:center;background:#000">
+    <div style="width:min(480px,100%);height:100dvh;max-height:900px;background:#111;color:#fff;display:flex;flex-direction:column;position:relative">
+      <div id="storyProgRow" style="display:flex;gap:3px;padding:12px 8px"></div>
+      <div class="row"><div style="display:flex;align-items:center;gap:8px"><div id="svAvatar" class="avatar"></div><b id="svName">Story</b><span id="svTime" class="small muted"></span></div><button class="btn2" onclick="closeStoryViewer()">✕</button></div>
+      <div id="svMedia" style="flex:1;display:grid;place-items:center;overflow:hidden"></div>
+      <div id="svCaption" style="padding:10px 14px"></div>
+      <div id="svReplyBar" style="display:flex;gap:8px;padding:10px">
+        <input id="storyReplyInput" class="field" style="margin:0;flex:1" maxlength="300" placeholder="Reply to story...">
+        <button class="btn2" onclick="sendStoryReply()">Send</button>
+      </div>
+      <button id="svDeleteBtn" class="btn2" style="margin:8px" onclick="deleteCurrentStory()">Delete story</button>
+      <button class="btn2" style="margin:8px" onclick="nextStory()">Next</button>
+    </div>
+  </div>
+
+  <div id="postModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')">
+    <div class="sheet"><div class="row"><b>Post</b><button class="btn2" onclick="$('postModal').classList.remove('show')">✕</button></div><div id="singlePostContainer"></div></div>
+  </div>
+  <div id="commentModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')">
+    <div class="sheet"><div class="row"><b>Comments</b><button class="btn2" onclick="$('commentModal').classList.remove('show')">✕</button></div>
+      <div id="commentList"></div><textarea id="commentText" class="field" rows="2" maxlength="500" placeholder="Add a comment..."></textarea>
+      <button id="sendCommentBtn" class="btn" onclick="sendComment()">Post comment</button>
+    </div>
+  </div>
+  <div id="postOptionsModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet"><div class="row"><b>Post options</b><button class="btn2" onclick="$('postOptionsModal').classList.remove('show')">✕</button></div><div id="postOptionsBody"></div></div></div>
+  <div id="postInfoModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet"><div class="row"><b>Information</b><button class="btn2" onclick="$('postInfoModal').classList.remove('show')">✕</button></div><div id="postInfoBody"></div></div></div>
+  <div id="editPostModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')">
+    <div class="sheet"><div class="row"><b>Edit post</b><button class="btn2" onclick="$('editPostModal').classList.remove('show')">✕</button></div>
+      <textarea id="editPostCaptionInput" class="field" rows="3" maxlength="500" placeholder="Caption"></textarea>
+      <input id="editPostLocInput" class="field" maxlength="40" placeholder="Location">
+      <button id="saveEditPostBtn" class="btn" onclick="saveEditedPost()">Save</button>
+    </div>
+  </div>
+  <div id="createReelModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')">
+    <div class="sheet"><div class="row"><b>Create Reel</b><button class="btn2" onclick="$('createReelModal').classList.remove('show')">✕</button></div>
+      <input id="reelMediaInput" type="file" accept="video/*,image/*" class="field" onchange="handleReelMediaSelect(event)">
+      <p id="reelMediaStatus" class="muted small">Max duration: 30 seconds • Max size: 20 MB.</p>
+      <input id="reelCaptionInput" class="field" maxlength="500" placeholder="Write a caption...">
+      <input id="reelAudioInput" class="field" maxlength="80" placeholder="Audio name (optional)">
+      <button id="publishReelBtn" class="btn" onclick="publishReel()">Share Reel</button>
+    </div>
+  </div>
+  <div id="reelCommentModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')">
+    <div class="sheet"><div class="row"><b>Reel comments</b><button class="btn2" onclick="$('reelCommentModal').classList.remove('show')">✕</button></div>
+      <div id="reelCommentList"></div><textarea id="reelCommentText" class="field" rows="2" maxlength="500" placeholder="Add a comment..."></textarea>
+      <button id="sendReelCommentBtn" class="btn" onclick="sendReelComment()">Post comment</button>
+    </div>
+  </div>
+  <div id="reelOptionsModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet"><div class="row"><b>Reel options</b><button class="btn2" onclick="$('reelOptionsModal').classList.remove('show')">✕</button></div><div id="reelOptionsBody"></div></div></div>
+  <div id="blockedModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet"><div class="row"><b>Blocked accounts</b><button class="btn2" onclick="$('blockedModal').classList.remove('show')">✕</button></div><div id="blockedList"></div></div></div>
+  <div id="userListModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet"><div class="row"><b id="userListTitle">People</b><button class="btn2" onclick="$('userListModal').classList.remove('show')">✕</button></div><div id="userListContent"></div></div></div>
+  <div id="liveModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet"><div class="row"><b>Live</b><button class="btn2" onclick="$('liveModal').classList.remove('show')">✕</button></div><p>Live streaming is not connected yet. This is a preview only.</p><button class="btn" onclick="startLiveBroadcast()">Start preview</button></div></div>
+  <div id="cropModal" class="modal" onclick="if(event.target===this)cancelCrop()"><div class="sheet"><div class="row"><b>Crop image</b><button class="btn2" onclick="cancelCrop()">✕</button></div><canvas id="cropCanvas" width="300" height="300" style="width:100%;max-width:300px;aspect-ratio:1;touch-action:none;background:#111;display:block;margin:auto"></canvas><div class="row"><button class="btn2" onclick="cancelCrop()">Cancel</button><button class="btn" onclick="applyCrop()">Use photo</button></div></div></div>
+
   <nav id="nav" class="bottom hidden">
     <button class="tab active" onclick="go('feed')" title="Home">🏠</button>
     <button class="tab" onclick="go('reels')" title="Reels">▶</button>
