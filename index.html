@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#000000"><title>Quickgram</title>
+<style>
+:root{--bg:#000000;--panel:#121212;--panel2:#262626;--line:#262626;--txt:#fafafa;--muted:#a8a8a8;--blue:#0095f6;--red:#ff3040;--grad:linear-gradient(45deg,#f09433 0%,#e6683c 25%,#dc2743 50%,#cc2366 75%,#bc1888 100%)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--txt);font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;transition:transform .1s ease,opacity .15s}button:active{transform:scale(.95)}
+.app{max-width:480px;margin:auto;min-height:100dvh;padding-bottom:64px;border-left:1px solid #181818;border-right:1px solid #181818}
+header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid var(--line)}
+.logo{font-family:'Brush Script MT','Segoe Script',cursive,sans-serif;font-size:30px;font-weight:700;letter-spacing:.5px;color:#fff}
+.h-icons{display:flex;align-items:center;gap:18px}
+.h-btn{background:none;border:0;font-size:23px;padding:4px;position:relative;display:grid;place-items:center}
+.badge{position:absolute;top:2px;right:1px;width:9px;height:9px;border-radius:50%;background:var(--red);border:1.5px solid #000}
+.screen{display:none;animation:fadeIn .15s ease}.screen.active{display:block}@keyframes fadeIn{from{opacity:.4}to{opacity:1}}
+.title-bar{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line);font-size:17px;font-weight:700}
+.muted{color:var(--muted)}.small{font-size:12px}.xs{font-size:11px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin:12px;padding:14px}
+.field{display:block;width:100%;padding:12px;margin:6px 0 12px;border:1px solid #363636;border-radius:8px;background:#121212;color:#fff;outline:none;font-size:14px}.field:focus{border-color:#737373}
+.btn{background:var(--blue);border:0;border-radius:8px;padding:10px 14px;font-weight:700;width:100%;color:#fff;font-size:14px}.btn:disabled{opacity:.5}
+.btn2{background:var(--panel2);border:0;border-radius:8px;padding:8px 14px;font-weight:600;font-size:13px;color:#fff}
+.btn2.active-state{background:#363636;color:#fff}
+.btn-danger{background:#3a1216;color:#ff6b7a}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 16px}
+.bottom{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(480px,100%);height:54px;display:flex;justify-content:space-around;align-items:center;background:#000;border-top:1px solid var(--line);z-index:12;padding-bottom:env(safe-area-inset-bottom)}
+.tab{border:0;background:none;color:#8e8e8e;font-size:24px;width:48px;height:44px;display:grid;place-items:center;position:relative}
+.tab.active{color:#fff;transform:scale(1.06)}
+.hidden{display:none!important}
+/* Stories */
+.stories{display:flex;gap:14px;overflow-x:auto;padding:12px 14px;border-bottom:1px solid var(--line);scrollbar-width:none}.stories::-webkit-scrollbar{display:none}
+.story{min-width:68px;max-width:72px;text-align:center;font-size:11px;color:#e0e0e0;cursor:pointer}
+.story-ring{padding:2.5px;border-radius:50%;background:var(--grad);display:inline-block;margin-bottom:4px}
+.story-ring .bubble{margin:0;border:2.5px solid #000}
+.bubble,.avatar{width:58px;height:58px;border-radius:50%;background:#262626;display:grid;place-items:center;font-weight:700;margin:0 auto 4px;overflow:hidden;flex-shrink:0;color:#fff}
+.bubble img,.avatar img{width:100%;height:100%;object-fit:cover}
+/* Posts */
+.post{padding-bottom:14px;border-bottom:1px solid #1a1a1a}
+.posthead{display:flex;align-items:center;gap:10px;padding:10px 14px}
+.avatar{width:34px;height:34px;margin:0;font-size:14px}
+.grow{flex:1;min-width:0}
+.postimg{width:100%;min-height:280px;max-height:520px;background:#0d0d0d;display:grid;place-items:center;overflow:hidden;position:relative;user-select:none}
+.postimg img{width:100%;max-height:520px;object-fit:cover;display:block}
+.heart-burst{position:absolute;font-size:84px;pointer-events:none;animation:heartPop .65s ease forwards;filter:drop-shadow(0 4px 16px #000a)}
+@keyframes heartPop{0%{transform:scale(.2);opacity:0}40%{transform:scale(1.25);opacity:1}70%{transform:scale(.95);opacity:1}100%{transform:scale(1.1);opacity:0}}
+.textcard{padding:36px 24px;font-size:19px;font-weight:700;text-align:center;line-height:1.45;background:linear-gradient(135deg,#1d1d1d,#2c1628);width:100%;min-height:260px;display:grid;place-items:center}
+.actions{display:flex;align-items:center;gap:16px;padding:10px 14px 4px}
+.actions button{background:none;border:0;font-size:24px;padding:0}
+.caption{padding:2px 14px;line-height:1.4}
+/* Instagram Profile Header */
+.ig-prof-top{display:flex;align-items:center;gap:20px;padding:16px}
+.ig-prof-pic{width:82px;height:82px;border-radius:50%;padding:3px;background:var(--grad);flex-shrink:0}
+.ig-prof-pic-inner{width:100%;height:100%;border-radius:50%;background:#1a1a1a;border:3px solid #000;overflow:hidden;display:grid;place-items:center;font-size:28px;font-weight:800}
+.ig-prof-pic-inner img{width:100%;height:100%;object-fit:cover}
+.stats{display:flex;justify-content:space-around;flex:1;text-align:center}
+.stats b{display:block;font-size:17px;font-weight:700}
+.ig-bio-box{padding:0 16px 12px;line-height:1.4}
+.ig-prof-btns{display:flex;gap:8px;padding:0 16px 14px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+.tile{aspect-ratio:1;background:#161616;display:grid;place-items:center;font-size:12px;padding:6px;text-align:center;overflow:hidden;cursor:pointer;position:relative}
+.tile img{width:100%;height:100%;object-fit:cover;margin:-6px}
+.subtabs{display:flex;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.subtab{flex:1;padding:11px;background:none;border:0;color:var(--muted);font-size:18px}
+.subtab.active{color:#fff;border-bottom:1.5px solid #fff}
+/* Modals & Story Viewer */
+.modal{position:fixed;inset:0;background:#000c;z-index:25;display:none;align-items:flex-end;justify-content:center}.modal.show{display:flex}
+.sheet{background:#1c1c1c;width:min(480px,100%);padding:18px;border-radius:18px 18px 0 0;max-height:85vh;overflow:auto;animation:slideUp .18s ease}
+@keyframes slideUp{from{transform:translateY(30px)}to{transform:none}}
+.previewbox{margin:10px 0;border-radius:10px;overflow:hidden;border:1px solid var(--line);position:relative}
+.previewbox img{width:100%;max-height:320px;object-fit:cover;display:block}
+.removeimg{position:absolute;top:8px;right:8px;background:#000b;border:0;color:#fff;border-radius:50%;width:30px;height:30px}
+.msg-wrap{display:flex;flex-direction:column;gap:8px;padding:12px}
+.msg{max-width:76%;padding:10px 14px;border-radius:18px;line-height:1.4;word-wrap:break-word;font-size:14px}
+.msg.me{align-self:flex-end;background:#3797f0;color:#fff;border-bottom-right-radius:4px}
+.msg.them{align-self:flex-start;background:#262626;color:#fff;border-bottom-left-radius:4px}
+.msg img{max-width:100%;border-radius:12px;display:block;margin-bottom:4px}
+/* Fullscreen Instagram Story Viewer */
+.story-full{position:fixed;inset:0;background:#000;z-index:35;display:none;flex-direction:column;justify-content:space-between;padding:12px}
+.story-full.show{display:flex}
+.story-prog-row{display:flex;gap:4px;margin-bottom:10px}
+.story-prog-seg{flex:1;height:2.5px;background:#ffffff44;border-radius:2px;overflow:hidden}
+.story-prog-fill{height:100%;background:#fff;width:0%}
+.story-media{flex:1;display:grid;place-items:center;overflow:hidden;border-radius:12px;margin:6px 0;background:#111;position:relative}
+.story-media img{max-width:100%;max-height:74vh;object-fit:contain}
+.story-reply-bar{display:flex;gap:8px;align-items:center;padding-top:8px}
+.story-reply-input{flex:1;background:transparent;border:1px solid #ffffff55;border-radius:22px;padding:10px 16px;color:#fff;outline:none}
+
+/* Reels Fullscreen Vertical Feed */
+.reels-feed{height:calc(100dvh - 54px);overflow-y:scroll;scroll-snap-type:y mandatory;background:#000}
+.reel-card{height:calc(100dvh - 54px);scroll-snap-align:start;position:relative;display:grid;place-items:center;background:#080808;overflow:hidden;border-bottom:1px solid #181818}
+.reel-card video,.reel-card img{width:100%;height:100%;object-fit:cover}
+.reel-card video{position:relative;z-index:1;cursor:pointer}
+.reel-overlay{position:absolute;inset:0;z-index:2;background:transparent!important;backdrop-filter:none!important;box-shadow:none!important;display:flex;flex-direction:column;justify-content:space-between;padding:16px;pointer-events:none}
+.mute-toast{z-index:10;background:#000d;border:1px solid #ffffff33}
+.reel-bottom{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;pointer-events:auto}
+.reel-side{display:flex;flex-direction:column;gap:18px;align-items:center;pointer-events:auto}
+.reel-act{background:none;border:0;color:#fff;font-size:26px;display:flex;flex-direction:column;align-items:center;gap:2px;text-shadow:0 2px 8px #000}
+.reel-act span{font-size:11px;font-weight:700}
+.msg-meta{font-size:10px;opacity:.75;margin-top:3px;display:flex;align-items:center;gap:6px}
+
+.mute-toast{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#000b;color:#fff;padding:10px 16px;border-radius:24px;font-size:14px;font-weight:700;pointer-events:none;opacity:0;transition:opacity .2s ease}
+.mute-toast.show{opacity:1}
+
+.reels-top-bar{position:absolute;top:0;left:0;right:0;z-index:15;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
+.reels-tabs{display:flex;align-items:center;gap:18px;font-size:19px;font-weight:700}
+.reels-tab-btn{background:none;border:0;color:#ffffff88;font-size:19px;font-weight:700;padding:0;text-shadow:0 2px 8px #000;display:flex;align-items:center;gap:6px}
+.reels-tab-btn.active{color:#fff}
+.friends-stack{display:inline-flex;align-items:center}
+.friends-stack span{width:18px;height:18px;border-radius:50%;background:#333;border:1.5px solid #000;font-size:9px;display:grid;place-items:center;margin-left:-5px;overflow:hidden}
+.friends-stack span:first-child{margin-left:0}
+.reel-follow-btn{background:transparent;border:1.5px solid #ffffffcc;color:#fff;border-radius:8px;padding:4px 12px;font-size:12px;font-weight:700;margin-left:6px}
+.reel-follow-btn.following{border-color:#ffffff55;color:#ffffffcc}
+.reel-side{display:flex;flex-direction:column;gap:16px;align-items:center;pointer-events:auto}
+.reel-act{background:none;border:0;color:#fff;display:flex;flex-direction:column;align-items:center;gap:3px;filter:drop-shadow(0 2px 6px #000c);padding:0}
+.reel-act svg{width:27px;height:27px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.reel-act.liked svg{fill:#ff3040;stroke:#ff3040}
+.reel-act.saved svg{fill:#fff;stroke:#fff}
+.reel-act span{font-size:11px;font-weight:600;color:#fff}
+.reel-disc{width:28px;height:28px;border-radius:6px;border:2px solid #fff;overflow:hidden;background:#222;display:grid;place-items:center;font-size:12px;margin-top:2px}
+.reel-disc img{width:100%;height:100%;object-fit:cover}
+
+.ig-sheet-top{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.ig-qcard{background:#262626;border:0;border-radius:14px;padding:14px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:600;color:#fff}
+.ig-qcard span.ico{font-size:22px}
+.ig-mlist{background:#262626;border-radius:14px;overflow:hidden;margin-bottom:10px}
+.ig-mitem{display:flex;align-items:center;gap:14px;padding:14px 16px;border-bottom:1px solid #333;cursor:pointer;font-size:14px}
+.ig-mitem:last-child{border-bottom:0}
+.ig-mitem.danger{color:#ff453a}
+.qr-box{background:#fff;color:#000;padding:20px;border-radius:16px;text-align:center;margin:10px 0}
+
+
+body.light-theme{--bg:#ffffff;--panel:#ffffff;--panel2:#f0f2f5;--line:#dbdbdb;--txt:#000000;--muted:#65676b}
+body.light-theme header{background:#fffffff2;border-bottom-color:#dbdbdb}
+body.light-theme .logo{color:#000000}
+body.light-theme .h-btn{color:#000000}
+body.light-theme .bottom{background:#ffffff;border-top-color:#dbdbdb}
+body.light-theme .tab{color:#65676b}
+body.light-theme .tab.active{color:#000000}
+body.light-theme .card{background:#ffffff;border-color:#dbdbdb;color:#000000}
+body.light-theme .field{background:#f0f2f5;color:#000000;border-color:#ccd0d5}
+body.light-theme .btn2{background:#e4e6eb;color:#000000;font-weight:700}
+body.light-theme .btn2.active-state{background:#dadde1;color:#000000}
+body.light-theme .sheet{background:#ffffff;color:#000000}
+body.light-theme .ig-mlist{background:#ffffff;border:1px solid #dbdbdb}
+body.light-theme .ig-mitem{border-bottom-color:#dbdbdb;color:#000000}
+body.light-theme .ig-qcard{background:#f0f2f5;color:#000000}
+body.light-theme .textcard{background:linear-gradient(135deg,#e4e6eb,#dfe1e5);color:#000000}
+body.light-theme .story-full{background:#ffffff;color:#000000}
+body.light-theme .story-reply-input{border-color:#ccd0d5;color:#000000}
+body.light-theme .story-full .h-btn{color:#000000}
+body.light-theme .post{border-bottom-color:#dbdbdb}
+body.light-theme .actions button{color:#000000}
+body.light-theme .caption{color:#000000}
+body.light-theme .subtab{color:#65676b}
+body.light-theme .subtab.active{color:#000000;border-bottom-color:#000000}
+body.light-theme .ig-prof-add-badge{background:#000000;color:#ffffff;border-color:#ffffff}
+--panel:#f8f9fa;--panel2:#e9ecef;--line:#dbdbdb;--txt:#262626;--muted:#737373}
+body.light-theme header{background:#ffffffea}
+body.light-theme .logo{color:#000}
+body.light-theme .bottom{background:#fff;border-top-color:#dbdbdb}
+body.light-theme .tab{color:#8e8e8e}
+body.light-theme .tab.active{color:#000}
+body.light-theme .card{background:#f8f9fa;border-color:#dbdbdb}
+body.light-theme .field{background:#fff;color:#000;border-color:#dbdbdb}
+body.light-theme .sheet{background:#f8f9fa;color:#000}
+body.light-theme .ig-mlist{background:#ffffff;border:1px solid #dbdbdb}
+body.light-theme .ig-mitem{border-bottom-color:#dbdbdb;color:#000}
+body.light-theme .ig-qcard{background:#efefef;color:#000}
+body.light-theme .textcard{background:linear-gradient(135deg,#e0e0e0,#f5f5f5);color:#000}
+body.light-theme .story-full{background:#fff;color:#000}
+body.light-theme .story-reply-input{border-color:#0003;color:#000}
+body.light-theme .story-full .h-btn{color:#000}
+
+.ig-prof-top{display:flex;align-items:center;gap:18px;padding:14px 16px 10px}
+.ig-prof-pic-wrap{position:relative;flex-shrink:0;cursor:pointer}
+.ig-prof-add-badge{position:absolute;bottom:0;right:0;width:24px;height:24px;border-radius:50%;background:#fff;color:#000;border:2.5px solid #000;display:grid;place-items:center;font-weight:900;font-size:16px;line-height:1}
+body.light-theme .ig-prof-add-badge{background:#000;color:#fff;border-color:#fff}
+.ig-prof-right{flex:1;min-width:0}
+.ig-prof-name-top{font-weight:700;font-size:15px;margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stats{display:flex;justify-content:space-between;text-align:left;padding-right:8px}
+.stats b{display:block;font-size:16px;font-weight:700}
+.stats span.small{font-size:12.5px;color:var(--txt)}
+.ig-bio-box{padding:2px 16px 12px;line-height:1.4;font-size:13.5px}
+
+body.light-theme #searchBox{background:#efefef !important;color:#000000 !important}
+body.light-theme #searchBox::placeholder{color:#737373 !important}
+body.light-theme #usersList .row{color:#000000 !important}
+body.light-theme #usersList b{color:#000000 !important}
+body.light-theme #usersList .muted{color:#737373 !important}
+
+body.light-theme .reels-top-bar button, 
+body.light-theme .reels-top-bar span, 
+body.light-theme .reels-top-bar div,
+body.light-theme .reel-overlay,
+body.light-theme .reel-overlay b,
+body.light-theme .reel-overlay span,
+body.light-theme .reel-overlay div {
+  color: #000000 !important;
+  text-shadow: 0 1px 4px #ffffffe6 !important;
+}
+body.light-theme .reel-follow-btn {
+  border-color: #000000cc !important;
+  color: #000000 !important;
+}
+body.light-theme .reel-act {
+  color: #000000 !important;
+  text-shadow: 0 1px 4px #ffffffe6 !important;
+}
+body.light-theme .reel-act svg {
+  stroke: #000000 !important;
+}
+body.light-theme .reel-act.liked svg {
+  fill: #ff3040 !important;
+  stroke: #ff3040 !important;
+}
+body.light-theme .reel-act.saved svg {
+  fill: #000000 !important;
+  stroke: #000000 !important;
+}
+
+.reel-overlay{position:absolute;inset:0;z-index:2;background:transparent!important;backdrop-filter:none!important;box-shadow:none!important;display:flex;flex-direction:column;justify-content:space-between;padding:16px;pointer-events:none}
+.reel-overlay b, .reel-overlay span, .reel-overlay div {
+  color: #ffffff !important;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.9) !important;
+}
+.reels-top-bar{position:absolute;top:0;left:0;right:0;z-index:15;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
+.reels-top-bar button, .reels-top-bar span, .reels-top-bar div {
+  color: #ffffff !important;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.9) !important;
+}
+.reel-act {
+  color: #ffffff !important;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.9) !important;
+}
+.reel-act svg {
+  stroke: #ffffff !important;
+  filter: drop-shadow(0 1px 3px rgba(0,0,0,0.9));
+}
+
+body.light-theme .reel-overlay{position:absolute;inset:0;z-index:2;background:transparent!important;backdrop-filter:none!important;box-shadow:none!important;display:flex;flex-direction:column;justify-content:space-between;padding:16px;pointer-events:none}
+body.light-theme .reel-overlay b, 
+body.light-theme .reel-overlay span, 
+body.light-theme .reel-overlay div {
+  color: #000000 !important;
+  text-shadow: 0 1px 4px rgba(255,255,255,0.9) !important;
+}
+body.light-theme .reels-top-bar{position:absolute;top:0;left:0;right:0;z-index:15;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
+body.light-theme .reels-top-bar button, 
+body.light-theme .reels-top-bar span, 
+body.light-theme .reels-top-bar div {
+  color: #000000 !important;
+  text-shadow: 0 1px 4px rgba(255,255,255,0.9) !important;
+}
+body.light-theme .reel-act {
+  color: #000000 !important;
+  text-shadow: 0 1px 4px rgba(255,255,255,0.9) !important;
+}
+body.light-theme .reel-act svg {
+  stroke: #000000 !important;
+  fill: none !important;
+  filter: drop-shadow(0 1px 3px rgba(255,255,255,0.9));
+}
+body.light-theme .reel-act.liked svg {
+  fill: #ff3040 !important;
+  stroke: #ff3040 !important;
+}
+body.light-theme .reel-act.saved svg {
+  fill: #000000 !important;
+  stroke: #000000 !important;
+}
+
+.reels-feed{background:#000}
+.reel-overlay{position:absolute;inset:0;z-index:2;background:transparent!important;backdrop-filter:none!important;box-shadow:none!important;display:flex;flex-direction:column;justify-content:space-between;padding:16px;pointer-events:none}
+.reels-top-bar{position:absolute;top:0;left:0;right:0;z-index:15;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
+.reels-top-btn, .reels-tab-btn{color:#fff!important;text-shadow:0 1px 4px rgba(0,0,0,0.8)!important}
+.reels-tab-btn.active{color:#fff!important}
+.reel-act{color:#fff!important;text-shadow:0 1px 4px rgba(0,0,0,0.8)!important}
+.reel-act span{color:#fff!important;font-size:12px!important;font-weight:600!important}
+.reel-act svg{stroke:#fff!important;fill:none!important;filter:drop-shadow(0 1px 3px rgba(0,0,0,0.8))}
+.reel-act.liked svg{fill:#ff3040!important;stroke:#ff3040!important}
+.reel-act.saved svg{fill:#fff!important;stroke:#fff!important}
+.reel-follow-btn{border-color:rgba(255,255,255,0.8)!important;color:#fff!important;background:transparent!important}
+.reel-overlay b, .reel-overlay span, .reel-overlay div{color:#fff!important;text-shadow:0 1px 4px rgba(0,0,0,0.9)!important}
+</style></head><body class="light-theme"><div class="app">
+<header id="mainHeader">
+  <div class="logo" onclick="go('feed')" style="cursor:pointer">Quickgram</div>
+  <div class="h-icons">
+    <button class="h-btn" onclick="$('createMenuModal').classList.add('show')" title="Create">＋</button>
+    <button class="h-btn" onclick="go('notifications')" title="Activity">♡<span id="notifBadge" class="badge hidden"></span></button>
+  </div>
+</header>
+<main>
+<!-- Auth Screen -->
+<section id="auth" class="screen"><div class="card" style="margin-top:8vh;padding:24px;text-align:center"><div class="logo" style="font-size:40px;margin-bottom:6px">Quickgram</div><p class="muted small" style="margin-bottom:18px">Sign up to see photos and stories from your friends.</p><div id="nameField" style="text-align:left">
+  <input id="displayName" class="field" maxlength="30" placeholder="Full Name">
+  <input id="usernameInput" class="field" maxlength="30" placeholder="Username (e.g. @vikram)">
+</div>
+<input id="email" class="field" type="text" placeholder="Email address or Username">
+<input id="password" class="field" type="password" autocomplete="current-password" placeholder="Password (min 8 chars)">
+<button class="btn" onclick="authAction()">Sign up</button><div style="margin:14px 0;color:#737373;font-size:12px">OR</div><button class="btn2" style="width:100%;padding:11px;background:#fff;color:#000;font-weight:700" onclick="googleLogin()">Continue with Google</button><p id="authMsg" class="muted small" style="margin-top:10px"></p><div style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px"><button style="background:none;border:0;color:var(--blue);font-weight:600" onclick="toggleAuth()" id="authToggle">Already have an account? Log in.</button></div></div></section>
+
+<!-- Home Feed -->
+<section id="feed" class="screen">
+  <div id="storiesBar" class="stories"><div class="story" onclick="openCreateStory()"><div class="bubble">＋</div>Your story</div></div>
+  <div id="feedList"></div>
+</section>
+
+
+<!-- Reels Vertical Feed -->
+<section id="reels" class="screen">
+  <div class="reels-top-bar">
+    <button class="h-btn" style="font-size:26px;text-shadow:0 2px 8px #000" onclick="$('createMenuModal').classList.add('show')" title="Create">＋</button>
+    <div class="reels-tabs">
+      <button id="reelTabAll" class="reels-tab-btn active" onclick="switchReelFilter('all')">Reels</button>
+      <button id="reelTabFriends" class="reels-tab-btn" onclick="switchReelFilter('friends')">Friends <span class="friends-stack"><span>👤</span><span>👤</span></span></button>
+    </div>
+    <div style="width:28px"></div>
+  </div>
+  <div id="reelsList" class="reels-feed"></div>
+</section>
+
+<!-- Explore & Search -->
+<section id="discover" class="screen">
+  <div style="padding:10px 14px"><input id="searchBox" class="field" style="margin:0;background:#262626;border:0" placeholder="Search by name or @username..." oninput="searchUsers()"></div>
+  <div id="usersList"></div>
+  <div style="padding:10px 14px 6px;font-weight:700;font-size:13px;color:var(--muted)">EXPLORE PUBLIC POSTS</div>
+  <div id="exploreGrid" class="grid"></div>
+</section>
+
+<!-- Create Post -->
+<section id="create" class="screen">
+  <div class="title-bar"><span>New Post</span><button style="background:none;border:0;color:var(--blue);font-weight:700" id="publishBtn" onclick="createPost()">Share</button></div>
+  <div style="padding:14px">
+    <input type="file" id="photoInput" accept="image/*" class="hidden" onchange="handlePhotoSelect(event)">
+    <button type="button" class="btn2" style="width:100%;padding:14px;margin-bottom:12px" onclick="$('photoInput').click()">📷 Select Photo from Gallery</button>
+    <div id="photoPreviewWrap" class="previewbox hidden">
+      <img id="photoPreview" alt="Preview">
+      <button type="button" class="removeimg" onclick="clearPhoto()">✕</button>
+    </div>
+    <textarea id="caption" class="field" rows="3" maxlength="500" placeholder="Write a caption..."></textarea>
+    <input id="postLocation" class="field" maxlength="40" placeholder="📍 Add location (e.g. Jaipur, India)">
+    <p id="postMsg" class="muted small"></p>
+  </div>
+</section>
+
+<!-- Own Profile (Exact New Instagram Layout) -->
+<section id="profile" class="screen">
+  <div class="title-bar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="h-btn" style="font-size:26px" onclick="$('createMenuModal').classList.add('show')" title="Create">＋</button>
+      <span id="profTopUsername">Profile</span>
+    </div>
+    <button class="h-btn" style="font-size:22px" onclick="go('settings')" title="Settings">☰</button>
+  </div>
+  <div class="ig-prof-top">
+    <div class="ig-prof-pic-wrap" onclick="openCreateStory()" title="Add to story">
+      <div class="ig-prof-pic"><div id="myAvatar" class="ig-prof-pic-inner">Q</div></div>
+      <div class="ig-prof-add-badge">+</div>
+    </div>
+    <div class="ig-prof-right">
+      <div id="myName" class="ig-prof-name-top">Member</div>
+      <div class="stats">
+        <div><b id="postCount">0</b><span class="small">posts</span></div>
+        <div onclick="openMyList('followers')" style="cursor:pointer"><b id="followerCount">0</b><span class="small">followers</span></div>
+        <div onclick="openMyList('following')" style="cursor:pointer"><b id="followingCount">0</b><span class="small">following</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="ig-bio-box">
+    <div id="myBio" style="white-space:pre-line"></div>
+    <a id="myLink" class="small" style="color:#4da6ff;text-decoration:none;display:block;margin-top:3px;font-weight:600" target="_blank"></a>
+  </div>
+  <div class="ig-prof-btns">
+    <button class="btn2" style="flex:1" onclick="openEditProfile()">Edit profile</button>
+    <button class="btn2" style="flex:1" onclick="shareOwnProfile()">Share profile</button>
+  </div>
+  <div class="subtabs">
+    <button id="tabMyPosts" class="subtab active" onclick="switchProfileTab('posts')">⊞</button>
+    <button id="tabSavedPosts" class="subtab" onclick="switchProfileTab('saved')">🔖</button>
+  </div>
+  <div id="myPosts" class="grid"></div>
+  <div id="savedPostsGrid" class="grid hidden"></div>
+</section>
+
+<!-- Other User Profile (Exact New Instagram Layout) -->
+<section id="userProfile" class="screen">
+  <div class="title-bar"><div style="display:flex;align-items:center;gap:12px"><button class="h-btn" onclick="go('discover')">←</button><span id="upHeaderName">Profile</span></div><button id="upBlockBtn" class="btn2 btn-danger" onclick="toggleBlockViewedUser()">Block</button></div>
+  <div class="ig-prof-top">
+    <div class="ig-prof-pic"><div id="upAvatar" class="ig-prof-pic-inner">Q</div></div>
+    <div class="ig-prof-right">
+      <div id="upName" class="ig-prof-name-top">Member</div>
+      <div class="stats">
+        <div><b id="upPostCount">0</b><span class="small">posts</span></div>
+        <div id="upFollowerStatClick"><b id="upFollowerCount">0</b><span class="small">followers</span></div>
+        <div id="upFollowingStatClick"><b id="upFollowingCount">0</b><span class="small">following</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="ig-bio-box">
+    <div id="upBio" style="white-space:pre-line"></div>
+    <a id="upLink" class="small" style="color:#4da6ff;text-decoration:none;display:block;margin-top:3px;font-weight:600" target="_blank"></a>
+  </div>
+  <div class="ig-prof-btns">
+    <div id="upFollowWrap" style="flex:1"></div>
+    <button id="upMsgBtn" class="btn2 hidden" style="flex:1" onclick="messageViewedUser()">Message</button>
+  </div>
+  <div id="upPosts" class="grid"></div>
+</section>
+
+<!-- Direct Messages Inbox -->
+<section id="inbox" class="screen">
+  <div class="title-bar"><span>Direct Messages</span></div>
+  <div id="chatList"></div>
+</section>
+
+<!-- Real-time Chat Thread -->
+<section id="chat" class="screen">
+  <div class="title-bar"><div style="display:flex;align-items:center;gap:12px"><button class="h-btn" onclick="closeChat()">←</button><span id="chatTitle">Chat</span></div></div>
+  <div id="messages" class="msg-wrap" style="min-height:66vh;max-height:70vh;overflow-y:auto"></div>
+  <div style="display:flex;gap:8px;align-items:center;padding:10px 14px;background:#000;border-top:1px solid var(--line);position:sticky;bottom:54px">
+    <input type="file" id="chatPhotoInput" accept="image/*" class="hidden" onchange="sendChatPhoto(event)">
+    <button class="btn2" style="border-radius:50%;width:38px;height:38px;padding:0" onclick="$('chatPhotoInput').click()">📷</button>
+    <input id="messageText" class="field" style="margin:0;flex:1;border-radius:22px;padding:10px 16px" maxlength="1000" placeholder="Message..." onkeydown="if(event.key==='Enter')sendMessage()">
+    <button style="background:none;border:0;color:var(--blue);font-weight:700;padding:0 8px" onclick="sendMessage()">Send</button>
+  </div>
+</section>
+
+<!-- Activity & Follow Requests -->
+<section id="notifications" class="screen">
+  <div class="title-bar"><div style="display:flex;align-items:center;gap:12px"><button class="h-btn" onclick="go('feed')">←</button><span>Activity</span></div></div>
+  <div style="padding:10px 16px 4px;font-weight:700;font-size:13px;color:var(--muted)">FOLLOW REQUESTS</div>
+  <div id="requests"></div>
+  <div style="padding:14px 16px 4px;font-weight:700;font-size:13px;color:var(--muted)">RECENT ACTIVITY</div>
+  <div id="activityFeed"></div>
+</section>
+
+<!-- Settings -->
+<section id="settings" class="screen">
+  <div class="title-bar"><div style="display:flex;align-items:center;gap:12px"><button class="h-btn" onclick="go('profile')">←</button><span>Settings and privacy</span></div></div>
+  <div class="card">
+    <div class="row"><span>Account privacy</span><button id="privacyToggleBtn" class="btn2 active-state" onclick="togglePrivacy()">Private 🔒</button></div>
+    <div class="row"><span>Blocked accounts</span><button class="btn2" onclick="showBlocked()">Manage</button></div>
+    <div class="row"><span>Privacy Policy</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/privacy-policy.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
+    <div class="row"><span>Terms of Service</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/terms.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
+    <div class="row"><span>Report a problem</span><button class="btn2" onclick="reportPrompt()">Report</button></div>
+    
+    <div class="row"><span>Version</span><b>3.3.4</b></div>
+    <button class="btn btn-danger" style="margin-top:14px" onclick="logout()">Log out</button>
+  </div>
+</section>
+</main>
+
+<!-- Instagram 5-Tab Bottom Bar -->
+<nav id="nav" class="bottom hidden">
+  <button class="tab active" onclick="go('feed')" title="Home">⌂</button>
+  <button class="tab" onclick="go('reels')" title="Reels">▶</button>
+  <button class="tab" onclick="go('inbox')" title="Messages">✉<span id="inboxBadge" class="badge hidden" style="top:8px;right:10px"></span></button>
+  <button class="tab" onclick="go('discover')" title="Search">⌕</button>
+  <button class="tab" onclick="go('profile')" title="Profile">◎</button>
+</nav>
+</div>
+
+<!-- Modals -->
+
+<div id="cropModal" class="modal" onclick="if(event.target===this)cancelCrop()"><div class="sheet" style="text-align:center">
+  <div style="font-weight:700;margin-bottom:12px">Crop & Adjust Photo</div>
+  <div style="margin:10px auto;max-width:320px;max-height:320px;overflow:hidden;border-radius:12px;background:#000;display:grid;place-items:center">
+    <canvas id="cropCanvas" style="max-width:100%;max-height:300px;display:block;margin:auto"></canvas>
+  </div>
+  <div style="display:flex;gap:10px;margin-top:16px">
+    <button class="btn2" style="flex:1" onclick="cancelCrop()">Cancel</button>
+    <button class="btn" style="flex:1" onclick="applyCrop()">Crop & Use</button>
+  </div>
+</div></div>
+
+
+<div id="userListModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <div style="text-align:center;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)" id="userListTitle">Users</div>
+  <div id="userListContent" style="margin:12px 0;max-height:55vh;overflow:auto"></div>
+</div></div>
+
+
+<div id="liveModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="text-align:center;padding:24px">
+  <div style="font-size:48px;margin-bottom:10px">🔴</div>
+  <b>Go Live on Quickgram</b>
+  <p class="muted small" style="margin:10px 0 20px">Broadcast live video to your followers and friends instantly.</p>
+  <button class="btn btn-danger" onclick="startLiveBroadcast()">Start Live Video</button>
+</div></div>
+
+
+<div id="postOptionsModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="background:#1c1c1c">
+  <div style="width:36px;height:4px;background:#555;border-radius:2px;margin:0 auto 14px"></div>
+  <div id="postOptionsBody"></div>
+</div></div>
+
+<div id="postInfoModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <div id="postInfoBody"></div>
+</div></div>
+
+<div id="editPostModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b>Edit info</b><button id="saveEditPostBtn" style="background:none;border:0;color:var(--blue);font-weight:700" onclick="saveEditedPost()">Done</button></div>
+  <textarea id="editPostCaptionInput" class="field" rows="3" maxlength="500" placeholder="Write a caption..."></textarea>
+  <input id="editPostLocInput" class="field" maxlength="40" placeholder="📍 Location">
+</div></div>
+
+
+<div id="reelCommentModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <div style="text-align:center;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)">Comments</div>
+  <div id="reelCommentList" style="margin:12px 0;max-height:45vh;overflow:auto"></div>
+  <div style="display:flex;gap:8px"><input id="reelCommentText" class="field" style="margin:0;flex:1" maxlength="300" placeholder="Add a comment..." onkeydown="if(event.key==='Enter')sendReelComment()"><button id="sendReelCommentBtn" style="background:none;border:0;color:var(--blue);font-weight:700" onclick="sendReelComment()">Post</button></div>
+</div></div>
+
+<div id="reelOptionsModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <div id="reelOptionsBody"></div>
+</div></div>
+
+
+<div id="createMenuModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="background:#1c1c1c">
+  <div style="width:36px;height:4px;background:#555;border-radius:2px;margin:0 auto 14px"></div>
+  <div style="text-align:center;font-weight:700;font-size:16px;margin-bottom:16px">Create</div>
+  <div class="ig-mlist">
+    <div class="ig-mitem" onclick="$('createMenuModal').classList.remove('show');go('create')">
+      <span style="font-size:22px">⊞</span>
+      <div><b>Post</b><div class="small muted">Share a photo or thought to your feed</div></div>
+    </div>
+    <div class="ig-mitem" onclick="$('createMenuModal').classList.remove('show');openCreateStory()">
+      <span style="font-size:22px">📸</span>
+      <div><b>Story</b><div class="small muted">Share a photo or text that disappears in 24 hours</div></div>
+    </div>
+    <div class="ig-mitem" onclick="$('createMenuModal').classList.remove('show');openCreateReel()">
+      <span style="font-size:22px">▶</span>
+      <div><b>Reel</b><div class="small muted">Share a short video (up to 30s, 20MB)</div></div>
+    </div>
+    <div class="ig-mitem" onclick="$('createMenuModal').classList.remove('show');openLiveModal()">
+      <span style="font-size:22px">🔴</span>
+      <div><b>Live</b><div class="small muted">Go live with your followers in real-time</div></div>
+    </div>
+  </div>
+</div></div>
+
+<div id="createReelModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <b>New Reel</b>
+  <input type="file" id="reelMediaInput" accept="video/*,image/*" class="hidden" onchange="handleReelMediaSelect(event)">
+  <button type="button" class="btn2" style="width:100%;margin:12px 0" onclick="$('reelMediaInput').click()">🎬 Choose Video (up to 30s / 20MB) or Photo</button>
+  <div id="reelMediaStatus" class="small muted" style="margin-bottom:8px">Max duration: 30 seconds • Max size: 20 MB.</div>
+  <input id="reelCaptionInput" class="field" maxlength="200" placeholder="Write a reel caption...">
+  <input id="reelAudioInput" class="field" maxlength="60" placeholder="🎵 Audio / Song name (optional)">
+  <button id="publishReelBtn" class="btn" onclick="publishReel()">Share Reel</button>
+</div></div>
+
+<div id="commentModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet"><div style="text-align:center;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)">Comments</div><div id="commentList" style="margin:12px 0;max-height:45vh;overflow:auto"></div><div style="display:flex;gap:8px"><input id="commentText" class="field" style="margin:0;flex:1" maxlength="300" placeholder="Add a comment..." onkeydown="if(event.key==='Enter')sendComment()"><button id="sendCommentBtn" style="background:none;border:0;color:var(--blue);font-weight:700" onclick="sendComment()">Post</button></div></div></div>
+
+<div id="editProfileModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b>Edit profile</b><button id="saveProfileBtn" style="background:none;border:0;color:var(--blue);font-weight:700" onclick="saveProfile()">Done</button></div>
+  <input type="file" id="avatarInput" accept="image/*" class="hidden" onchange="handleAvatarSelect(event)">
+  <button type="button" class="btn2" style="width:100%;margin-bottom:12px;color:var(--blue)" onclick="$('avatarInput').click()">Change profile photo</button>
+  <span class="small muted">Name</span><input id="editNameInput" class="field" maxlength="30" placeholder="Name">
+  <span class="small muted">Username</span><input id="editUsernameInput" class="field" maxlength="30" placeholder="Username">
+  <span class="small muted">Bio</span><textarea id="editBioInput" class="field" maxlength="150" placeholder="Bio"></textarea>
+  <span class="small muted">Website / Link</span><input id="editLinkInput" class="field" maxlength="80" placeholder="https://...">
+</div></div>
+
+<div id="createStoryModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <b>Add to story (24h)</b>
+  <input type="file" id="storyInput" accept="image/*" class="hidden" onchange="handleStorySelect(event)">
+  <button type="button" class="btn2" style="width:100%;margin:12px 0" onclick="$('storyInput').click()">📷 Choose Story Photo</button>
+  <input id="storyTextInput" class="field" maxlength="140" placeholder="Add text to your story...">
+  <button id="publishStoryBtn" class="btn" onclick="publishStory()">Your story</button>
+</div></div>
+
+<div id="postModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="padding:8px 0"><div id="singlePostContainer"></div></div></div>
+<div id="blockedModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet"><b>Blocked accounts</b><div id="blockedList" style="margin-top:10px"></div></div></div>
+
+<!-- Fullscreen Story Viewer with Progress & Reply -->
+<div id="storyViewer" class="story-full">
+  <div>
+    <div id="storyProgRow" class="story-prog-row"></div>
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <div style="display:flex;align-items:center;gap:10px"><div id="svAvatar" class="avatar">Q</div><div><b id="svName">User</b> <span id="svTime" class="muted small"></span></div></div>
+      <div style="display:flex;gap:12px"><button id="svDeleteBtn" class="h-btn hidden" onclick="deleteCurrentStory()">🗑</button><button class="h-btn" onclick="closeStoryViewer()">✕</button></div>
+    </div>
+  </div>
+  <div id="svMedia" class="story-media" onclick="nextStory()"></div>
+  <div>
+    <div id="svCaption" style="text-align:center;font-weight:600;padding:6px"></div>
+    <div id="svReplyBar" class="story-reply-bar">
+      <input id="storyReplyInput" class="story-reply-input" maxlength="200" placeholder="Send message...">
+      <button style="background:none;border:0;color:#fff;font-weight:700;padding:8px" onclick="sendStoryReply()">Send</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="app.js"></script></body></html>
