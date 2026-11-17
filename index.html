@@ -200,21 +200,10 @@ body.light-theme .reel-follow-btn {
   border-color: #000000cc !important;
   color: #000000 !important;
 }
-body.light-theme .reel-act {
-  color: #000000 !important;
-  text-shadow: 0 1px 4px #ffffffe6 !important;
-}
-body.light-theme .reel-act svg {
-  stroke: #000000 !important;
-}
-body.light-theme .reel-act.liked svg {
-  fill: #ff3040 !important;
-  stroke: #ff3040 !important;
-}
-body.light-theme .reel-act.saved svg {
-  fill: #000000 !important;
-  stroke: #000000 !important;
-}
+
+
+
+
 
 .reel-overlay{position:absolute;inset:0;z-index:2;background:transparent!important;backdrop-filter:none!important;box-shadow:none!important;display:flex;flex-direction:column;justify-content:space-between;padding:16px;pointer-events:none}
 .reel-overlay b, .reel-overlay span, .reel-overlay div {
@@ -249,23 +238,10 @@ body.light-theme .reels-top-bar div {
   color: #000000 !important;
   text-shadow: 0 1px 4px rgba(255,255,255,0.9) !important;
 }
-body.light-theme .reel-act {
-  color: #000000 !important;
-  text-shadow: 0 1px 4px rgba(255,255,255,0.9) !important;
-}
-body.light-theme .reel-act svg {
-  stroke: #000000 !important;
-  fill: none !important;
-  filter: drop-shadow(0 1px 3px rgba(255,255,255,0.9));
-}
-body.light-theme .reel-act.liked svg {
-  fill: #ff3040 !important;
-  stroke: #ff3040 !important;
-}
-body.light-theme .reel-act.saved svg {
-  fill: #000000 !important;
-  stroke: #000000 !important;
-}
+
+
+
+
 
 .reels-feed{background:#000}
 .reel-overlay{position:absolute;inset:0;z-index:2;background:transparent!important;backdrop-filter:none!important;box-shadow:none!important;display:flex;flex-direction:column;justify-content:space-between;padding:16px;pointer-events:none}
@@ -406,6 +382,23 @@ body.light-theme .reel-act.saved svg {
 }
 .reel-card {
   background: #000000 !important;
+}
+
+/* FORCE ABSOLUTE WHITE FOR ALL REELS ICONS AND TEXT */
+.reel-side, .reel-side *, .reel-act, .reel-act *, .reel-act svg, .reel-spk-btn, .reel-spk-btn * {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+  fill: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+}
+.reel-act.liked svg {
+  fill: #ff3040 !important;
+  stroke: #ff3040 !important;
+}
+.reel-act.saved svg {
+  fill: #ffffff !important;
+  stroke: #ffffff !important;
 }
 </style></head><body class="light-theme"><div class="app">
 <header id="mainHeader">
