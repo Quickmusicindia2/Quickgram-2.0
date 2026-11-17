@@ -1,6 +1,5 @@
-import { SocialLogin } from "@capgo/capacitor-social-login";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, GoogleAuthProvider, signInWithCredential, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, query, where, orderBy, limit, serverTimestamp, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -23,11 +22,17 @@ let activeStories = [], currentStoryIdx = 0, storyTimer = null;
 let viewedUserId = null, viewedUserName = '', blockedSet = new Set(), savedSet = new Set();
 
 if (configured) {
-  app = initializeApp(firebaseConfig);
-  auth = getAuth(app);
-  db = getFirestore(app);
+  try {
+    app = initializeApp(firebaseConfig);
+    auth = getAuth(app);
+    db = getFirestore(app);
+  } catch (e) {
+    console.error('Firebase initialization failed:', e);
+    const msg = document.getElementById('authMsg');
+    if (msg) msg.textContent = 'Firebase setup error: ' + e.message;
+  }
 
-  onAuthStateChanged(auth, async u => {
+  if (auth) onAuthStateChanged(auth, async u => {
     user = u;
     if (u) {
       document.getElementById('nav').classList.remove('hidden');
@@ -76,6 +81,7 @@ window.authAction = async () => {
       await setDoc(doc(db, 'users', cred.user.uid), {
         displayName: name,
         username: uname,
+        email: loginEmail,
         bio: '',
         website: '',
         isPrivate: true,
@@ -133,22 +139,26 @@ async function loadSavedSet() {
   } catch (_) { savedSet = new Set(); }
 }
 
-let socialLoginInitialized = false;
 window.googleLogin = async () => {
+  if (!configured || !auth) {
+    $('authMsg').textContent = 'Firebase is not configured yet.';
+    return;
+  }
   $('authMsg').textContent = 'Opening Google Sign-In...';
   try {
-    if (!socialLoginInitialized) {
-      await SocialLogin.initialize({ google: { webClientId: WEB_CLIENT_ID } });
-      socialLoginInitialized = true;
-    }
-    const res = await SocialLogin.login({ provider: 'google', options: {} });
-    const idToken = res?.result?.idToken;
-    if (!idToken) throw new Error('No ID token received');
-    const cred = GoogleAuthProvider.credential(idToken);
-    await signInWithCredential(auth, cred);
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    await signInWithPopup(auth, provider);
     $('authMsg').textContent = '';
   } catch (e) {
-    $('authMsg').textContent = 'Google Sign-In error: ' + (e.message || JSON.stringify(e));
+    const code = e?.code || '';
+    const friendly = code === 'auth/popup-closed-by-user'
+      ? 'Google Sign-In was cancelled.'
+      : code === 'auth/unauthorized-domain'
+        ? 'This website domain is not authorized in Firebase Authentication settings.'
+        : (e.message || 'Google Sign-In failed.');
+    $('authMsg').textContent = friendly;
+    console.error('Google Sign-In error:', e);
   }
 };
 
@@ -178,8 +188,8 @@ window.go = id => {
 };
 
 window.logout = async () => {
-  try { await SocialLogin.logout({ provider: 'google' }); } catch (_) {}
-  await signOut(auth);
+  try { await signOut(auth); }
+  catch (e) { alert('Could not log out: ' + e.message); }
 };
 
 function compressImage(file, maxDim, quality, cb) {
