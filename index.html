@@ -30,7 +30,7 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 .story{min-width:68px;max-width:72px;text-align:center;font-size:11px;color:#e0e0e0;cursor:pointer}
 .story-ring{padding:2.5px;border-radius:50%;background:var(--grad);display:inline-block;margin-bottom:4px}
 .story-ring .bubble{margin:0;border:2.5px solid #000}
-.bubble,.avatar{width:58px;height:58px;border-radius:50%;background:#262626;display:grid;place-items:center;font-weight:700;margin:0 auto 4px;overflow:hidden;flex-shrink:0;color:#fff}
+.bubble,.avatar{width:66px;height:66px;border-radius:50%;background:#262626;display:grid;place-items:center;font-weight:700;margin:0 auto 4px;overflow:hidden;flex-shrink:0;color:#fff}
 .bubble img,.avatar img{width:100%;height:100%;object-fit:cover}
 /* Posts */
 .post{padding-bottom:14px;border-bottom:1px solid #1a1a1a}
@@ -400,6 +400,7 @@ body.light-theme .reels-top-bar div {
   fill: #ffffff !important;
   stroke: #ffffff !important;
 }
+body.light-theme .story{color:#000000!important;font-weight:600}
 </style></head><body class="light-theme"><div class="app">
 <header id="mainHeader">
   <div class="logo" onclick="go('feed')" style="cursor:pointer">Quickgram</div>
@@ -563,7 +564,7 @@ body.light-theme .reels-top-bar div {
     <div class="row"><span>Terms of Service</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/terms.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
     <div class="row"><span>Report a problem</span><button class="btn2" onclick="reportPrompt()">Report</button></div>
     
-    <div class="row"><span>Version</span><b>3.3.4</b></div>
+    <div class="row"><span>Version</span><b>3.3.5</b></div>
     <button class="btn btn-danger" style="margin-top:14px" onclick="logout()">Log out</button>
   </div>
 </section>

@@ -321,11 +321,6 @@ let groupedStoryUsers = [], currentUserGroupIdx = 0;
 async function loadStories() {
   if (!user) return;
   try {
-    const meSnap = await getDoc(doc(db, 'users', user.uid));
-    const meData = meSnap.exists() ? meSnap.data() : {};
-    const myPhoto = meData.photoURL || user.photoURL || '';
-    const myName = meData.displayName || user.displayName || 'Your story';
-
     const following = await getDocs(collection(db, 'users', user.uid, 'following'));
     const ids = [user.uid, ...following.docs.map(x => x.id)].filter(id => !blockedSet.has(id));
     const now = Date.now();
@@ -360,13 +355,12 @@ async function loadStories() {
     let myGrp;
     if (myGrpIdx !== -1) {
       myGrp = groups.splice(myGrpIdx, 1)[0];
-      if (!myGrp.authorPhoto) myGrp.authorPhoto = myPhoto;
       groups.unshift(myGrp);
     } else {
       myGrp = {
         authorId: user.uid,
-        authorName: myName,
-        authorPhoto: myPhoto,
+        authorName: 'Your story',
+        authorPhoto: '',
         stories: []
       };
       groups.unshift(myGrp);
@@ -377,7 +371,7 @@ async function loadStories() {
     const items = groups.map((grp, gIdx) => {
       const isMe = grp.authorId === user.uid;
       const hasStories = grp.stories && grp.stories.length > 0;
-      const ringStyle = (isMe && !hasStories) ? 'padding:2.5px;border-radius:50%;background:#555;display:inline-block;margin-bottom:4px' : 'padding:2.5px;border-radius:50%;background:var(--grad);display:inline-block;margin-bottom:4px';
+      const ringStyle = (isMe && !hasStories) ? 'padding:0px;border-radius:50%;background:transparent;display:inline-block;margin-bottom:4px' : 'padding:2.5px;border-radius:50%;background:var(--grad);display:inline-block;margin-bottom:4px';
       
       let clickAction = hasStories ? `viewUserStories(${gIdx})` : (isMe ? 'openCreateStory()' : `viewUserStories(${gIdx})`);
       let plusBadge = '';
