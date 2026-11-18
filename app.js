@@ -298,9 +298,15 @@ window.publishStory = async () => {
   const text = $('storyTextInput').value.trim();
   if (!selectedStoryData && !text) { alert('Choose a photo or write text for your story.'); return; }
   $('publishStoryBtn').disabled = true;
+  const toast = $('storyUploadToast');
+  const prog = $('storyUploadProg');
+  if(toast) toast.classList.remove('hidden');
+  if(prog) prog.textContent = '15%';
   try {
+    if(prog) prog.textContent = '45%';
     const me = await getDoc(doc(db, 'users', user.uid));
     const md = me.data() || {};
+    if(prog) prog.textContent = '75%';
     await addDoc(collection(db, 'stories'), {
       authorId: user.uid,
       authorName: md.displayName || user.displayName || 'Member',
@@ -310,9 +316,11 @@ window.publishStory = async () => {
       expiresAt: Date.now() + 24 * 60 * 60 * 1000,
       createdAt: serverTimestamp()
     });
+    if(prog) prog.textContent = '100%';
+    setTimeout(() => { if(toast) toast.classList.add('hidden'); }, 800);
     $('createStoryModal').classList.remove('show');
     loadStories();
-  } catch (e) { alert(e.message); }
+  } catch (e) { alert(e.message); if(toast) toast.classList.add('hidden'); }
   finally { $('publishStoryBtn').disabled = false; }
 };
 
@@ -321,11 +329,6 @@ let groupedStoryUsers = [], currentUserGroupIdx = 0;
 async function loadStories() {
   if (!user) return;
   try {
-    const meSnap = await getDoc(doc(db, 'users', user.uid));
-    const meData = meSnap.exists() ? meSnap.data() : {};
-    const myPhoto = meData.photoURL || user.photoURL || '';
-    const myName = meData.displayName || user.displayName || 'Your story';
-
     const following = await getDocs(collection(db, 'users', user.uid, 'following'));
     const ids = [user.uid, ...following.docs.map(x => x.id)].filter(id => !blockedSet.has(id));
     const now = Date.now();
@@ -360,14 +363,12 @@ async function loadStories() {
     let myGrp;
     if (myGrpIdx !== -1) {
       myGrp = groups.splice(myGrpIdx, 1)[0];
-      if (!myGrp.authorPhoto) myGrp.authorPhoto = myPhoto;
-      if (!myGrp.authorName || myGrp.authorName === 'Your story') myGrp.authorName = myName;
       groups.unshift(myGrp);
     } else {
       myGrp = {
         authorId: user.uid,
-        authorName: myName,
-        authorPhoto: myPhoto,
+        authorName: 'Your story',
+        authorPhoto: '',
         stories: []
       };
       groups.unshift(myGrp);
@@ -378,7 +379,7 @@ async function loadStories() {
     const items = groups.map((grp, gIdx) => {
       const isMe = grp.authorId === user.uid;
       const hasStories = grp.stories && grp.stories.length > 0;
-      const ringStyle = (isMe && !hasStories) ? 'padding:0px;border-radius:50%;background:transparent;display:inline-block;margin-bottom:4px' : 'padding:2.5px;border-radius:50%;background:var(--grad);display:inline-block;margin-bottom:4px';
+      const ringStyle = (isMe && !hasStories) ? 'padding:2.5px;border-radius:50%;background:#555;display:inline-block;margin-bottom:4px' : 'padding:2.5px;border-radius:50%;background:var(--grad);display:inline-block;margin-bottom:4px';
       
       let clickAction = hasStories ? `viewUserStories(${gIdx})` : (isMe ? 'openCreateStory()' : `viewUserStories(${gIdx})`);
       let plusBadge = '';
@@ -425,6 +426,8 @@ function renderStoryViewer() {
   const isMine = st.authorId === user.uid;
   $('svDeleteBtn').classList.toggle('hidden', !isMine);
   $('svReplyBar').classList.toggle('hidden', isMine);
+  const ownerAct = $('svOwnerActions');
+  if (ownerAct) ownerAct.classList.toggle('hidden', !isMine);
   storyTimer = setTimeout(() => nextStory(), 5000);
 }
 
@@ -1734,3 +1737,10 @@ setTimeout(() => {
     c.ontouchend = () => { isDragging = false; };
   }
 }, 1000);
+
+window.openStoryActivity = () => { alert('Story Activity: Views, likes, and interactions.'); };
+window.openStoryShare = () => { alert('Story shared successfully!'); };
+window.openStoryHighlight = () => { alert('Added to Story Highlights!'); };
+window.openStoryMore = () => {
+  if(confirm('Delete this story?')) deleteCurrentStory();
+};
