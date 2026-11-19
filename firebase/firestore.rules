@@ -26,6 +26,11 @@ service cloud.firestore {
       match /saved/{postId} {
         allow read, write: if signedIn() && request.auth.uid == userId;
       }
+
+      match /highlights/{highlightId} {
+        allow read: if signedIn();
+        allow write: if signedIn() && request.auth.uid == userId;
+      }
     }
 
     match /posts/{postId} {
@@ -68,6 +73,11 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.authorId == request.auth.uid;
       allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
+
+      match /views/{viewerId} {
+        allow read: if signedIn();
+        allow create, update: if signedIn() && request.auth.uid == viewerId;
+      }
     }
 
     match /followRequests/{reqId} {
