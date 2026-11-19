@@ -30,7 +30,6 @@ if (configured) {
   onAuthStateChanged(auth, async u => {
     user = u;
     if (u) {
-      document.getElementById('nav').classList.remove('hidden');
       await ensureUser();
       await Promise.all([loadBlockedSet(), loadSavedSet()]);
       await loadProfile();
@@ -40,6 +39,7 @@ if (configured) {
     } else {
       if (chatUnsub) { chatUnsub(); chatUnsub = null; }
       if (window._callListenerUnsub) { window._callListenerUnsub(); window._callListenerUnsub = null; }
+      document.body.classList.remove('in-chat');
       document.getElementById('nav').classList.add('hidden');
       go('auth');
     }
@@ -51,9 +51,41 @@ if (configured) {
 const $ = id => document.getElementById(id);
 window.$ = $;
 
+function syncBottomNavVisibility(screenId) {
+  const nav = $('nav');
+  const isChat = screenId === 'chat';
+  document.body.classList.toggle('in-chat', isChat);
+  if (!nav) return;
+  if (!user || isChat || screenId === 'auth') {
+    nav.classList.add('hidden');
+  } else {
+    nav.classList.remove('hidden');
+  }
+}
+
+if (window.visualViewport) {
+  const onViewportChange = () => {
+    if (!document.body.classList.contains('in-chat')) {
+      const appEl = $('appRoot');
+      if (appEl) { appEl.style.height = ''; appEl.style.transform = ''; }
+      return;
+    }
+    const vv = window.visualViewport;
+    const appEl = $('appRoot');
+    if (appEl) {
+      appEl.style.height = `${vv.height}px`;
+      appEl.style.transform = `translateY(${Math.max(0, vv.offsetTop)}px)`;
+    }
+    const box = $('messages');
+    if (box) box.scrollTop = box.scrollHeight;
+  };
+  window.visualViewport.addEventListener('resize', onViewportChange);
+  window.visualViewport.addEventListener('scroll', onViewportChange);
+}
+
 window.toggleAuth = () => {
   signup = !signup;
-  $('authHeading').textContent = signup ? 'Create your account' : 'Welcome back';
+  if ($('authHeading')) $('authHeading').textContent = signup ? 'Create your account' : 'Welcome back';
   $('nameField').classList.toggle('hidden', !signup);
   document.querySelector('#auth .btn').textContent = signup ? 'Sign up' : 'Log in';
   $('authToggle').textContent = signup ? 'Already have an account? Log in.' : "Don't have an account? Sign up.";
@@ -70,7 +102,6 @@ window.authAction = async () => {
       if (name.length < 2) throw Error('Enter a valid full name.');
       if (uname.length < 3) throw Error('Username must be at least 3 characters (letters, numbers, underscores).');
 
-      // Check if username is already taken
       const unameSnap = await getDocs(query(collection(db, 'users'), where('username', '==', uname), limit(1)));
       if (!unameSnap.empty) throw Error('Username @' + uname + ' is already taken. Choose another.');
 
@@ -81,6 +112,7 @@ window.authAction = async () => {
       await setDoc(doc(db, 'users', cred.user.uid), {
         displayName: name,
         username: uname,
+        email: loginEmail,
         bio: '',
         website: '',
         isPrivate: true,
@@ -88,12 +120,9 @@ window.authAction = async () => {
       });
     } else {
       let loginEmail = identifier;
-      // If user typed a username instead of email, lookup their email from Firestore
       if (!loginEmail.includes('@')) {
         const qSnap = await getDocs(query(collection(db, 'users'), where('username', '==', loginEmail.toLowerCase()), limit(1)));
         if (qSnap.empty) throw Error('Username not found.');
-        // We need email to sign in with Firebase Auth. We can store email in user doc or prompt email.
-        // For security, let's look up doc data. If email is stored:
         loginEmail = qSnap.docs[0].data().email;
         if (!loginEmail) throw Error('Please login using your registered email address.');
       }
@@ -118,11 +147,8 @@ async function ensureUser() {
       isPrivate: true,
       createdAt: serverTimestamp()
     });
-  } else {
-    // Ensure existing user doc has email field updated
-    if (user.email && !s.data().email) {
-      await updateDoc(r, { email: user.email });
-    }
+  } else if (user.email && !s.data().email) {
+    await updateDoc(r, { email: user.email });
   }
 }
 
@@ -180,6 +206,11 @@ window.go = id => {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
   const navOrder = ['feed', 'reels', 'inbox', 'discover', 'profile'];
   document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', navOrder[i] === id));
+  syncBottomNavVisibility(id);
+  if ($('appRoot') && id !== 'chat') {
+    $('appRoot').style.height = '';
+    $('appRoot').style.transform = '';
+  }
   $('mainHeader').classList.toggle('hidden', id !== 'feed');
   if (id === 'feed') { loadStories(); loadFeed(); }
   if (id === 'discover') { searchUsers(); loadExplore(); }
@@ -284,8 +315,7 @@ function avatarHtml(photoURL, name, cls = 'avatar') {
     : `<div class="${cls}">${esc((name || 'Q')[0].toUpperCase())}</div>`;
 }
 
-// Instagram-Style Story Gallery, Video Support & Fullscreen Story Editor
-let selectedStoryMediaType = 'image'; // 'image' | 'video' | 'text'
+let selectedStoryMediaType = 'image';
 let selectedStoryVideoData = '';
 let selectedStoryFilterCss = 'none';
 let selectedStoryFilterName = 'Normal';
@@ -529,16 +559,9 @@ window.openCreateStory = () => {
   if ($('storyMediaInput')) $('storyMediaInput').value = '';
   if ($('storyTextInput')) $('storyTextInput').value = '';
   $('createStoryModal').classList.add('show');
-  // Directly open native device photo/video gallery picker immediately
   setTimeout(() => {
     try { $('storyMediaInput')?.click(); } catch (_) {}
   }, 60);
-};
-
-window.selectGalleryPreset = idx => {
-  const item = (window._storyGalleryPresets || [])[idx];
-  if (!item) return;
-  openStoryEditor(item.type, item.src);
 };
 
 window.handleStoryMediaSelect = async event => {
@@ -589,7 +612,6 @@ window.publishStory = async () => {
     return;
   }
 
-  // Immediately stop editor video/audio so there is zero background audio/echo during or after posting
   stopAllStoryMedia();
   const btn = $('publishStoryBtn');
   if (btn) btn.disabled = true;
@@ -698,13 +720,11 @@ async function loadStories() {
       const isMe = grp.authorId === user.uid;
       const hasStories = grp.stories && grp.stories.length > 0;
       const ringStyle = (isMe && !hasStories) ? 'padding:0px;border-radius:50%;background:transparent;display:inline-block;margin-bottom:4px' : 'padding:2.5px;border-radius:50%;background:var(--grad);display:inline-block;margin-bottom:4px';
-      
       let clickAction = hasStories ? `viewUserStories(${gIdx})` : (isMe ? 'openCreateStory()' : `viewUserStories(${gIdx})`);
       let plusBadge = '';
       if (isMe) {
         plusBadge = `<div onclick="event.stopPropagation();openCreateStory()" style="position:absolute;bottom:2px;right:2px;width:20px;height:20px;border-radius:50%;background:#0095f6;color:#fff;border:2px solid var(--bg);display:grid;place-items:center;font-weight:900;font-size:12px;line-height:1">+</div>`;
       }
-
       return `
       <div class="story" onclick="${clickAction}">
         <div style="position:relative;display:inline-block">
@@ -717,7 +737,7 @@ async function loadStories() {
 
     $('storiesBar').innerHTML = items;
   } catch (_) {}
-};
+}
 
 window.viewUserStories = gIdx => {
   currentUserGroupIdx = gIdx;
@@ -762,7 +782,7 @@ function startStoryProgressAnimation(durationMs) {
   if (!fill) return;
   fill.style.transition = 'none';
   fill.style.width = '0%';
-  void fill.offsetWidth; // force reflow so 0% -> 100% animates smoothly from start
+  void fill.offsetWidth;
   requestAnimationFrame(() => {
     fill.style.transition = `width ${Math.max(1000, durationMs)}ms linear`;
     fill.style.width = '100%';
@@ -771,7 +791,6 @@ function startStoryProgressAnimation(durationMs) {
 
 function renderStoryViewer() {
   if (storyTimer) { clearTimeout(storyTimer); storyTimer = null; }
-  // Pause/clear any previous story video before rendering current one
   document.querySelectorAll('#svMedia video').forEach(v => {
     try { v.pause(); v.muted = true; } catch (_) {}
   });
@@ -779,7 +798,6 @@ function renderStoryViewer() {
   const st = activeStories[currentStoryIdx];
   if (!st) { closeStoryViewer(); return; }
 
-  // Render segments: completed = 100%, current = 0% (animated smoothly), upcoming = 0%
   $('storyProgRow').innerHTML = activeStories.map((_, i) => {
     const initWidth = i < currentStoryIdx ? '100%' : '0%';
     const fillId = i === currentStoryIdx ? 'id="activeStoryProgFill"' : '';
@@ -875,6 +893,8 @@ window.sendStoryReply = async () => {
   await addDoc(collection(db, 'chats', chatId, 'messages'), {
     senderId: user.uid,
     text: `Replied to story: "${txt}"`,
+    seen: false,
+    hiddenFor: [],
     createdAt: serverTimestamp()
   });
   alert('Reply sent to ' + st.authorName + '!');
@@ -1084,7 +1104,6 @@ window.toggleSavePost = async id => {
 };
 
 function postHtml(id, p, isLiked) {
-  const isMine = p.authorId === user.uid;
   const isSaved = savedSet.has(id);
   const mediaHtml = p.imageData
     ? `<img src="${p.imageData}" alt="Post photo">`
@@ -1402,7 +1421,6 @@ async function getMutualFriendsList() {
   return friends;
 }
 
-// Circle-wise Friends Notes Bar (24h Notes for Friends Only)
 async function loadFriendsNotesBar(friends) {
   const bar = $('friendsNotesBar');
   if (!bar || !user) return;
@@ -1496,6 +1514,8 @@ window.replyToFriendNote = async (uid, name, noteText) => {
   await addDoc(collection(db, 'chats', cid, 'messages'), {
     senderId: user.uid,
     text: `Replied to note "${noteText}": ${rep}`,
+    seen: false,
+    hiddenFor: [],
     createdAt: serverTimestamp()
   });
   $('noteModal').classList.remove('show');
@@ -1519,7 +1539,7 @@ window.toggleInboxSelectMode = () => {
   renderInboxThreads();
 };
 
-window.toggleSelectChatRow = (chatId, el) => {
+window.toggleSelectChatRow = chatId => {
   if (selectedChatIds.has(chatId)) selectedChatIds.delete(chatId);
   else selectedChatIds.add(chatId);
   if ($('inboxSelectedCount')) $('inboxSelectedCount').textContent = `${selectedChatIds.size} selected`;
@@ -1618,7 +1638,6 @@ async function loadChats() {
   } catch (e) { $('chatList').innerHTML = `<div class="card muted">Error: ${esc(e.message)}</div>`; }
 }
 
-// Compose New 1-on-1 Chat or Group Chat
 window.openNewChatComposer = async () => {
   const friends = mutualFriendsCache.length ? mutualFriendsCache : await getMutualFriendsList();
   window._composerPickedUids = new Set();
@@ -1668,24 +1687,130 @@ window.confirmNewChatOrGroup = async () => {
   openGroupChat(ref.id, gName, members);
 };
 
+// =========================================================================
+// SINGLE-MESSAGE LONG-PRESS MENU (Unsend if Unseen, Delete for everyone, Delete for me)
+// =========================================================================
+let messagesCacheMap = new Map();
+let activeHoldMsgId = null;
+
+window.closeMsgActionModal = () => {
+  activeHoldMsgId = null;
+  $('msgActionModal')?.classList.remove('show');
+};
+
+window.openMessageActionMenu = msgId => {
+  const m = messagesCacheMap.get(msgId);
+  if (!m || !user) return;
+  activeHoldMsgId = msgId;
+  const isMe = m.senderId === user.uid;
+  const isSeen = !!m.seen;
+
+  let itemsHtml = '';
+  if (isMe) {
+    if (!isSeen) {
+      itemsHtml += `<div class="ig-mitem danger" onclick="executeMessageAction('unsend','${msgId}')"><span>↩️</span><span><b>Unsend</b></span></div>`;
+    }
+    itemsHtml += `<div class="ig-mitem danger" onclick="executeMessageAction('delete_everyone','${msgId}')"><span>🗑</span><span><b>Delete for everyone</b></span></div>`;
+    itemsHtml += `<div class="ig-mitem" onclick="executeMessageAction('delete_me','${msgId}')"><span>🙈</span><span>Delete for me</span></div>`;
+  } else {
+    itemsHtml += `<div class="ig-mitem" onclick="toggleChatHeart('${msgId}', ${!!m.liked});closeMsgActionModal()"><span>${m.liked ? '💔' : '❤️'}</span><span>${m.liked ? 'Remove heart' : 'Heart message'}</span></div>`;
+    itemsHtml += `<div class="ig-mitem danger" onclick="executeMessageAction('delete_me','${msgId}')"><span>🗑</span><span>Delete for me</span></div>`;
+  }
+
+  $('msgActionTitle').textContent = isMe ? (isSeen ? 'Seen message options' : 'Unseen message options') : 'Message options';
+  $('msgActionBody').innerHTML = itemsHtml;
+  $('msgActionModal').classList.add('show');
+};
+
+window.executeMessageAction = async (action, msgId) => {
+  closeMsgActionModal();
+  if (!activeChatId || !msgId) return;
+  const msgRef = doc(db, 'chats', activeChatId, 'messages', msgId);
+  try {
+    if (action === 'unsend' || action === 'delete_everyone') {
+      await deleteDoc(msgRef);
+    } else if (action === 'delete_me') {
+      const m = messagesCacheMap.get(msgId) || {};
+      const nextHidden = Array.from(new Set([...(m.hiddenFor || []), user.uid]));
+      await updateDoc(msgRef, { hiddenFor: nextHidden });
+    }
+  } catch (e) {
+    alert(e.message);
+  }
+};
+
+function attachHoldToMessageEl(el, msgId, isMe, currentLiked) {
+  let pressTimer = null;
+  let moved = false;
+
+  const startPress = () => {
+    moved = false;
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => {
+      if (!moved) openMessageActionMenu(msgId);
+    }, 450);
+  };
+
+  const cancelPress = () => {
+    clearTimeout(pressTimer);
+  };
+
+  el.addEventListener('pointerdown', startPress);
+  el.addEventListener('pointermove', () => { moved = true; cancelPress(); });
+  el.addEventListener('pointerup', cancelPress);
+  el.addEventListener('pointercancel', cancelPress);
+  el.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    cancelPress();
+    openMessageActionMenu(msgId);
+  });
+
+  if (!isMe) {
+    el.addEventListener('dblclick', () => toggleChatHeart(msgId, currentLiked));
+  }
+}
+
 function bindMessagesStream(chatId) {
   if (chatUnsub) chatUnsub();
+  messagesCacheMap.clear();
   const q = query(collection(db, 'chats', chatId, 'messages'), orderBy('createdAt', 'asc'), limit(120));
   chatUnsub = onSnapshot(q, snap => {
     const box = $('messages');
-    box.innerHTML = snap.docs.map(d => {
+    if (!box) return;
+    const visibleDocs = [];
+
+    snap.docs.forEach(d => {
       const m = d.data();
+      messagesCacheMap.set(d.id, m);
+
+      if (m.senderId !== user.uid && !m.seen) {
+        updateDoc(doc(db, 'chats', chatId, 'messages', d.id), { seen: true }).catch(() => {});
+      }
+
+      if (Array.isArray(m.hiddenFor) && m.hiddenFor.includes(user.uid)) return;
+      visibleDocs.push({ id: d.id, ...m });
+    });
+
+    if (!visibleDocs.length) {
+      box.innerHTML = '<div class="muted small" style="text-align:center;margin-top:20px">Say hi 👋 • Tap 📹 above for Video Call</div>';
+      return;
+    }
+
+    box.innerHTML = visibleDocs.map(m => {
       const isMe = m.senderId === user.uid;
       const cls = isMe ? 'me' : 'them';
       const senderTag = (!isMe && activeChatMeta.isGroup && m.senderName) ? `<div class="xs" style="font-weight:700;opacity:0.75;margin-bottom:2px">${esc(m.senderName)}</div>` : '';
       const imgTag = m.imageData ? `<img src="${m.imageData}" alt="Chat photo">` : '';
-      const heartTag = m.liked ? `<span>❤️</span>` : '';
-      const actionAttr = isMe
-        ? `onclick="unsendMessage('${d.id}')"`
-        : `ondblclick="toggleChatHeart('${d.id}', ${!!m.liked})"`;
-      const hint = isMe ? '<div class="msg-meta">Tap to unsend ' + heartTag + '</div>' : (m.liked ? '<div class="msg-meta">❤️</div>' : '');
-      return `<div class="msg ${cls}" ${actionAttr}>${senderTag}${imgTag}${esc(m.text || '')}${hint}</div>`;
-    }).join('') || '<div class="muted small" style="text-align:center;margin-top:20px">Say hi 👋 • Tap 📹 above for Video Call</div>';
+      const heartTag = m.liked ? `<div class="msg-meta">❤️</div>` : '';
+      return `<div class="msg ${cls}" data-msgid="${m.id}">${senderTag}${imgTag}${esc(m.text || '')}${heartTag}</div>`;
+    }).join('');
+
+    box.querySelectorAll('.msg[data-msgid]').forEach(el => {
+      const mid = el.getAttribute('data-msgid');
+      const m = messagesCacheMap.get(mid);
+      if (m) attachHoldToMessageEl(el, mid, m.senderId === user.uid, !!m.liked);
+    });
+
     box.scrollTop = box.scrollHeight;
   });
 }
@@ -1720,6 +1845,8 @@ window.closeChat = () => {
 
 window.toggleChatExtrasDrawer = () => {
   $('chatExtrasDrawer')?.classList.toggle('hidden');
+  const box = $('messages');
+  if (box) box.scrollTop = box.scrollHeight;
 };
 
 window.sendQuickHeart = async () => {
@@ -1728,6 +1855,8 @@ window.sendQuickHeart = async () => {
     senderId: user.uid,
     senderName: user.displayName || 'Member',
     text: '❤️',
+    seen: false,
+    hiddenFor: [],
     createdAt: serverTimestamp()
   });
 };
@@ -1739,6 +1868,8 @@ window.sendQuickChatLocation = async () => {
     senderId: user.uid,
     senderName: user.displayName || 'Member',
     text: '📍 Shared live location',
+    seen: false,
+    hiddenFor: [],
     createdAt: serverTimestamp()
   });
 };
@@ -1750,6 +1881,8 @@ window.sendQuickSavedReply = async () => {
     senderId: user.uid,
     senderName: user.displayName || 'Member',
     text: 'Hey! Join on Video Call? 📹',
+    seen: false,
+    hiddenFor: [],
     createdAt: serverTimestamp()
   });
 };
@@ -1794,6 +1927,8 @@ window.sendMessage = async () => {
       senderId: user.uid,
       senderName: user.displayName || 'Member',
       text,
+      seen: false,
+      hiddenFor: [],
       createdAt: serverTimestamp()
     });
   } catch (e) { alert(e.message); }
@@ -1809,6 +1944,8 @@ window.sendChatPhoto = event => {
         senderName: user.displayName || 'Member',
         text: '',
         imageData: dataUrl,
+        seen: false,
+        hiddenFor: [],
         createdAt: serverTimestamp()
       });
     } catch (e) { alert(e.message); }
@@ -1817,7 +1954,7 @@ window.sendChatPhoto = event => {
 };
 
 // =========================================================================
-// 1-ON-1 (USER-TO-USER) & GROUP AUDIO / VIDEO CALLING ENGINE
+// 1-ON-1 & GROUP AUDIO / VIDEO CALLING ENGINE
 // =========================================================================
 function startIncomingCallListener() {
   if (!user) return;
@@ -1918,11 +2055,12 @@ window.startCall = async (callType = 'video') => {
   const cRef = await addDoc(collection(db, 'calls'), callPayload);
   activeCallDocId = cRef.id;
 
-  // Post call notification message inside the chat / group thread
   await addDoc(collection(db, 'chats', activeChatId, 'messages'), {
     senderId: user.uid,
     senderName: myName,
     text: `${isVideo ? '📹 Started a video call' : '📞 Started an audio call'}${activeChatMeta.isGroup ? ' with the group' : ''}`,
+    seen: false,
+    hiddenFor: [],
     createdAt: serverTimestamp()
   });
 
@@ -2028,14 +2166,6 @@ window.triggerHeartBurst = el => {
   setTimeout(() => h.remove(), 700);
 };
 
-// Chat Unsend & Heart Reaction
-window.unsendMessage = async msgId => {
-  if (!activeChatId || !confirm('Unsend this message?')) return;
-  try {
-    await deleteDoc(doc(db, 'chats', activeChatId, 'messages', msgId));
-  } catch (e) { alert(e.message); }
-};
-
 window.toggleChatHeart = async (msgId, currentLiked) => {
   if (!activeChatId) return;
   try {
@@ -2043,9 +2173,8 @@ window.toggleChatHeart = async (msgId, currentLiked) => {
   } catch (_) {}
 };
 
-// Reels / Short Videos (100% Free Spark Plan - Auto Video Compressor up to 30s / 20MB)
+// Reels / Short Videos
 let selectedReelData = '', selectedReelType = '';
-
 window.reelsGlobalUnmuted = true;
 
 window.handleReelTap = (event, vid) => {
@@ -2307,7 +2436,6 @@ async function loadReels() {
               <div style="font-size:13px;line-height:1.35;max-height:38px;overflow:hidden">${esc(r.caption || '')}</div>
             </div>
             <div class="reel-side">
-              
               <button class="reel-act ${isLiked ? 'liked' : ''}" id="reellike-${d.id}" onclick="likeReel('${d.id}')">
                 <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
                 <span id="reelcnt-${d.id}">${r.likeCount || 'Likes'}</span>
@@ -2462,7 +2590,6 @@ window.deleteReel = async id => {
   loadReels();
 };
 
-// Instagram Post 3-Dots Bottom Sheet Menu
 let hiddenPostsSet = new Set(JSON.parse(localStorage.getItem('qg_hidden_posts') || '[]'));
 let editingPostId = null;
 
@@ -2625,35 +2752,8 @@ window.openMyList = async type => {
   }
 };
 
-window.openUserListExternal = async (uid, type, canView) => {
-  if (!canView) {
-    alert('This account is private. Follow this account (and have them follow you back) to see their ' + type + '.');
-    return;
-  }
-  $('userListTitle').textContent = type === 'followers' ? 'Followers' : 'Following';
-  $('userListContent').innerHTML = '<div class="muted small" style="text-align:center;padding:16px">Loading...</div>';
-  $('userListModal').classList.add('show');
-  try {
-    const snap = await getDocs(collection(db, 'users', uid, type));
-    if (snap.empty) {
-      $('userListContent').innerHTML = `<div class="muted small" style="text-align:center;padding:20px">No ${type} yet.</div>`;
-      return;
-    }
-    const list = await Promise.all(snap.docs.map(async d => {
-      const uSnap = await getDoc(doc(db, 'users', d.id));
-      const ud = uSnap.data() || {};
-      return `<div class="row" style="cursor:pointer" onclick="$('userListModal').classList.remove('show');openUserProfile('${d.id}')">
-        <div style="display:flex;align-items:center;gap:10px">${avatarHtml(ud.photoURL, ud.displayName)}<div><b>${esc(ud.displayName || 'Member')}</b><div class="muted small">@${esc(ud.username || 'user')}</div></div></div>
-      </div>`;
-    }));
-    $('userListContent').innerHTML = list.join('');
-  } catch (e) {
-    $('userListContent').innerHTML = `<div class="muted small" style="text-align:center;padding:16px">Error: ${esc(e.message)}</div>`;
-  }
-};
-
 // Photo Cropper Logic
-let activeCropType = null; // 'post' or 'avatar'
+let activeCropType = null;
 let rawCropImage = null;
 let cropCanvas, cropCtx;
 let cropScale = 1, cropOffsetX = 0, cropOffsetY = 0;
@@ -2684,8 +2784,6 @@ function drawCrop() {
   cropCtx.scale(cropScale, cropScale);
   cropCtx.drawImage(rawCropImage, 0, 0);
   cropCtx.restore();
-
-  // Draw overlay border / guide
   cropCtx.strokeStyle = '#0095f6';
   cropCtx.lineWidth = 2;
   cropCtx.strokeRect(10, 10, 280, 280);
@@ -2699,7 +2797,6 @@ window.cancelCrop = () => {
 window.applyCrop = () => {
   const croppedDataUrl = cropCanvas.toDataURL('image/jpeg', 0.85);
   document.getElementById('cropModal').classList.remove('show');
-  
   if (activeCropType === 'post') {
     selectedImageData = croppedDataUrl;
     document.getElementById('photoPreview').src = selectedImageData;
@@ -2711,7 +2808,6 @@ window.applyCrop = () => {
   }
 };
 
-// Add drag listeners for crop canvas panning
 setTimeout(() => {
   const c = document.getElementById('cropCanvas');
   if (c) {
@@ -2867,7 +2963,6 @@ window.openHighlightCreator = async (preselectedStory = null) => {
     });
   } catch (_) {}
 
-  // Also include stories already saved inside existing highlights so user can re-highlight anytime even after 24h
   userHighlightsCache.forEach(hl => {
     (hl.items || []).forEach(it => {
       const sid = it.id || ('hl_item_' + Math.random().toString(36).slice(2, 8));

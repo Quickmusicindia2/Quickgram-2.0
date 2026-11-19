@@ -67,8 +67,8 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 .previewbox{margin:10px 0;border-radius:10px;overflow:hidden;border:1px solid var(--line);position:relative}
 .previewbox img{width:100%;max-height:320px;object-fit:cover;display:block}
 .removeimg{position:absolute;top:8px;right:8px;background:#000b;border:0;color:#fff;border-radius:50%;width:30px;height:30px}
-.msg-wrap{display:flex;flex-direction:column;gap:8px;padding:12px}
-.msg{max-width:76%;padding:10px 14px;border-radius:18px;line-height:1.4;word-wrap:break-word;font-size:14px}
+.msg-wrap{display:flex;flex-direction:column;gap:8px;padding:12px;flex:1;min-height:0;overflow-y:auto}
+.msg{max-width:76%;padding:10px 14px;border-radius:18px;line-height:1.4;word-wrap:break-word;font-size:14px;user-select:none;-webkit-user-select:none}
 .msg.me{align-self:flex-end;background:#3797f0;color:#fff;border-bottom-right-radius:4px}
 .msg.them{align-self:flex-start;background:#262626;color:#fff;border-bottom-left-radius:4px}
 .msg img{max-width:100%;border-radius:12px;display:block;margin-bottom:4px}
@@ -135,7 +135,6 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 .ig-mitem.danger{color:#ff453a}
 .qr-box{background:#fff;color:#000;padding:20px;border-radius:16px;text-align:center;margin:10px 0}
 
-
 body.light-theme{--bg:#ffffff;--panel:#ffffff;--panel2:#f0f2f5;--line:#dbdbdb;--txt:#000000;--muted:#65676b}
 body.light-theme header{background:#fffffff2;border-bottom-color:#dbdbdb}
 body.light-theme .logo{color:#000000}
@@ -161,22 +160,6 @@ body.light-theme .caption{color:#000000}
 body.light-theme .subtab{color:#65676b}
 body.light-theme .subtab.active{color:#000000;border-bottom-color:#000000}
 body.light-theme .ig-prof-add-badge{background:#000000;color:#ffffff;border-color:#ffffff}
---panel:#f8f9fa;--panel2:#e9ecef;--line:#dbdbdb;--txt:#262626;--muted:#737373}
-body.light-theme header{background:#ffffffea}
-body.light-theme .logo{color:#000}
-body.light-theme .bottom{background:#fff;border-top-color:#dbdbdb}
-body.light-theme .tab{color:#8e8e8e}
-body.light-theme .tab.active{color:#000}
-body.light-theme .card{background:#f8f9fa;border-color:#dbdbdb}
-body.light-theme .field{background:#fff;color:#000;border-color:#dbdbdb}
-body.light-theme .sheet{background:#f8f9fa;color:#000}
-body.light-theme .ig-mlist{background:#ffffff;border:1px solid #dbdbdb}
-body.light-theme .ig-mitem{border-bottom-color:#dbdbdb;color:#000}
-body.light-theme .ig-qcard{background:#efefef;color:#000}
-body.light-theme .textcard{background:linear-gradient(135deg,#e0e0e0,#f5f5f5);color:#000}
-body.light-theme .story-full{background:#fff;color:#000}
-body.light-theme .story-reply-input{border-color:#0003;color:#000}
-body.light-theme .story-full .h-btn{color:#000}
 
 .ig-prof-top{display:flex;align-items:center;gap:18px;padding:14px 16px 10px}
 .ig-prof-pic-wrap{position:relative;flex-shrink:0;cursor:pointer}
@@ -194,181 +177,6 @@ body.light-theme #searchBox::placeholder{color:#737373 !important}
 body.light-theme #usersList .row{color:#000000 !important}
 body.light-theme #usersList b{color:#000000 !important}
 body.light-theme #usersList .muted{color:#737373 !important}
-
-body.light-theme .reels-top-bar button, 
-body.light-theme .reels-top-bar span, 
-body.light-theme .reels-top-bar div,
-body.light-theme .reel-overlay,
-body.light-theme .reel-overlay b,
-body.light-theme .reel-overlay span,
-body.light-theme .reel-overlay div {
-  color: #000000 !important;
-  text-shadow: 0 1px 4px #ffffffe6 !important;
-}
-body.light-theme .reel-follow-btn {
-  border-color: #000000cc !important;
-  color: #000000 !important;
-}
-
-
-
-
-
-.reel-overlay{position:absolute;inset:0;z-index:2;background:transparent!important;backdrop-filter:none!important;box-shadow:none!important;display:flex;flex-direction:column;justify-content:space-between;padding:16px;pointer-events:none}
-.reel-overlay b, .reel-overlay span, .reel-overlay div {
-  color: #ffffff !important;
-  text-shadow: 0 1px 4px rgba(0,0,0,0.9) !important;
-}
-.reels-top-bar{position:absolute;top:0;left:0;right:0;z-index:15;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
-.reels-top-bar button, .reels-top-bar span, .reels-top-bar div {
-  color: #ffffff !important;
-  text-shadow: 0 1px 4px rgba(0,0,0,0.9) !important;
-}
-.reel-act {
-  color: #ffffff !important;
-  text-shadow: 0 1px 4px rgba(0,0,0,0.9) !important;
-}
-.reel-act svg {
-  stroke: #ffffff !important;
-  filter: drop-shadow(0 1px 3px rgba(0,0,0,0.9));
-}
-
-body.light-theme .reel-overlay{position:absolute;inset:0;z-index:2;background:transparent!important;backdrop-filter:none!important;box-shadow:none!important;display:flex;flex-direction:column;justify-content:space-between;padding:16px;pointer-events:none}
-body.light-theme .reel-overlay b, 
-body.light-theme .reel-overlay span, 
-body.light-theme .reel-overlay div {
-  color: #000000 !important;
-  text-shadow: 0 1px 4px rgba(255,255,255,0.9) !important;
-}
-body.light-theme .reels-top-bar{position:absolute;top:0;left:0;right:0;z-index:15;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
-body.light-theme .reels-top-bar button, 
-body.light-theme .reels-top-bar span, 
-body.light-theme .reels-top-bar div {
-  color: #000000 !important;
-  text-shadow: 0 1px 4px rgba(255,255,255,0.9) !important;
-}
-
-
-
-
-
-.reels-feed{background:#000}
-.reel-overlay{position:absolute;inset:0;z-index:2;background:transparent!important;backdrop-filter:none!important;box-shadow:none!important;display:flex;flex-direction:column;justify-content:space-between;padding:16px;pointer-events:none}
-.reels-top-bar{position:absolute;top:0;left:0;right:0;z-index:15;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
-.reels-top-btn, .reels-tab-btn{color:#fff!important;text-shadow:0 1px 4px rgba(0,0,0,0.8)!important}
-.reels-tab-btn.active{color:#fff!important}
-.reel-act{color:#fff!important;text-shadow:0 1px 4px rgba(0,0,0,0.8)!important}
-.reel-act span{color:#fff!important;font-size:12px!important;font-weight:600!important}
-.reel-act svg{stroke:#fff!important;fill:none!important;filter:drop-shadow(0 1px 3px rgba(0,0,0,0.8))}
-.reel-act.liked svg{fill:#ff3040!important;stroke:#ff3040!important}
-.reel-act.saved svg{fill:#fff!important;stroke:#fff!important}
-.reel-follow-btn{border-color:rgba(255,255,255,0.8)!important;color:#fff!important;background:transparent!important}
-.reel-overlay b, .reel-overlay span, .reel-overlay div{color:#fff!important;text-shadow:none!important}
-
-.reel-overlay {
-  position: absolute !important;
-  inset: 0 !important;
-  z-index: 2 !important;
-  background: transparent !important;
-  backdrop-filter: none !important;
-  box-shadow: none !important;
-  display: flex !important;
-  flex-direction: column !important;
-  justify-content: space-between !important;
-  padding: 16px !important;
-  pointer-events: none !important;
-  color: #ffffff !important;
-}
-.reel-overlay b, .reel-overlay span, .reel-overlay div, .reel-overlay p {
-  color: #ffffff !important;
-  text-shadow: 0 1px 4px rgba(0,0,0,0.9) !important;
-}
-.reels-top-bar {
-  position: absolute !important;
-  top: 0 !important;
-  left: 0 !important;
-  right: 0 !important;
-  z-index: 15 !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  padding: 12px 16px !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-  color: #ffffff !important;
-}
-.reels-top-bar button, .reels-top-bar span, .reels-top-bar div {
-  color: #ffffff !important;
-  text-shadow: 0 1px 4px rgba(0,0,0,0.9) !important;
-}
-.reels-tab-btn {
-  color: #ffffffaa !important;
-  background: none !important;
-  border: 0 !important;
-  font-size: 19px !important;
-  font-weight: 700 !important;
-  padding: 0 !important;
-  text-shadow: 0 1px 4px rgba(0,0,0,0.9) !important;
-}
-.reels-tab-btn.active {
-  color: #ffffff !important;
-}
-.reel-follow-btn {
-  background: transparent !important;
-  border: 1.5px solid #ffffffcc !important;
-  color: #ffffff !important;
-  border-radius: 8px !important;
-  padding: 4px 12px !important;
-  font-size: 12px !important;
-  font-weight: 700 !important;
-  margin-left: 6px !important;
-  text-shadow: 0 1px 3px rgba(0,0,0,0.9) !important;
-}
-.reel-act {
-  background: none !important;
-  border: 0 !important;
-  color: #ffffff !important;
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  gap: 3px !important;
-  filter: drop-shadow(0 1px 3px rgba(0,0,0,0.9)) !important;
-  padding: 0 !important;
-  text-shadow: 0 1px 4px rgba(0,0,0,0.9) !important;
-}
-.reel-act span {
-  font-size: 11px !important;
-  font-weight: 600 !important;
-  color: #ffffff !important;
-  text-shadow: 0 1px 3px rgba(0,0,0,0.9) !important;
-}
-.reel-act svg {
-  width: 27px !important;
-  height: 27px !important;
-  stroke: #ffffff !important;
-  fill: none !important;
-  stroke-width: 2 !important;
-  filter: drop-shadow(0 1px 3px rgba(0,0,0,0.9)) !important;
-}
-.reel-side .reel-act.liked svg,
-.reel-side .reel-act.liked svg path,
-.reel-act.liked svg,
-.reel-act.liked svg path {
-  fill: #ff3040 !important;
-  stroke: #ff3040 !important;
-}
-.reel-side .reel-act.saved svg,
-.reel-side .reel-act.saved svg path,
-.reel-act.saved svg,
-.reel-act.saved svg path {
-  fill: #ffffff !important;
-  stroke: #ffffff !important;
-}
-.reel-act.saved svg {
-  fill: #ffffff !important;
-  stroke: #ffffff !important;
-}
 
 /* FORCE REELS TO BE 100% WHITE & SHADOW-FREE REGARDLESS OF THEME */
 #reels, #reels *, .reel-overlay, .reel-overlay *, .reels-top-bar, .reels-top-bar *, .reel-act, .reel-act *, .reel-follow-btn {
@@ -396,28 +204,8 @@ body.light-theme .reels-top-bar div {
   color: #ffffff !important;
   text-shadow: none !important;
 }
-.reels-feed {
+.reels-feed, .reel-card {
   background: #000000 !important;
-}
-.reel-card {
-  background: #000000 !important;
-}
-
-/* FORCE ABSOLUTE WHITE FOR ALL REELS ICONS AND TEXT */
-.reel-side, .reel-side *, .reel-act, .reel-act *, .reel-act svg, .reel-spk-btn, .reel-spk-btn * {
-  color: #ffffff !important;
-  stroke: #ffffff !important;
-  fill: none !important;
-  text-shadow: none !important;
-  filter: none !important;
-}
-.reel-act.liked svg {
-  fill: #ff3040 !important;
-  stroke: #ff3040 !important;
-}
-.reel-act.saved svg {
-  fill: #ffffff !important;
-  stroke: #ffffff !important;
 }
 body.light-theme .story{color:#000000!important;font-weight:600}
 
@@ -439,16 +227,10 @@ body.light-theme .hl-ring.new-btn{border-color:#b8b8b8;color:#000}
 .hl-pick-check{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,0.55);border:1.5px solid #fff;color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700}
 .hl-pick-card.selected .hl-pick-check{background:#0095f6;border-color:#0095f6}
 
-
 /* Instagram Story Gallery & Fullscreen Story Editor */
 .story-gallery-modal{position:fixed;inset:0;background:#0b0b0b;z-index:42;display:none;flex-direction:column;color:#fff}
 .story-gallery-modal.show{display:flex}
 .sg-top{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #222}
-.sg-grid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:2px;align-content:start}
-.sg-tile{position:relative;aspect-ratio:9/15;background:#1a1a1a;overflow:hidden;cursor:pointer}
-.sg-tile img,.sg-tile video{width:100%;height:100%;object-fit:cover;display:block}
-.sg-vid-badge{position:absolute;bottom:6px;right:6px;background:rgba(0,0,0,0.72);color:#fff;font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px}
-
 .story-editor-screen{position:fixed;inset:0;background:#000;z-index:45;display:none;flex-direction:column;justify-content:space-between;color:#fff;overflow:hidden}
 .story-editor-screen.show{display:flex}
 .se-canvas-wrap{position:relative;flex:1;width:100%;height:100%;display:grid;place-items:center;overflow:hidden;background:#000}
@@ -458,24 +240,20 @@ body.light-theme .hl-ring.new-btn{border-color:#b8b8b8;color:#000}
 .se-music-pill{top:14%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;white-space:nowrap}
 .se-mention-pill{top:38%;left:50%;transform:translateX(-50%);color:#4da6ff}
 .se-ai-label{bottom:18%;left:50%;transform:translateX(-50%);font-size:11px;padding:4px 10px;border-radius:8px;opacity:0.9}
-
 .se-top-bar{position:absolute;top:0;left:0;right:0;z-index:12;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:linear-gradient(to bottom,rgba(0,0,0,0.72),transparent)}
 .se-tool-btn{background:rgba(0,0,0,0.45);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,0.18);color:#fff;border-radius:999px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
 .se-tool-btn.active{background:#0095f6;border-color:#0095f6}
-
 .se-filter-strip{position:absolute;bottom:76px;left:0;right:0;z-index:12;display:flex;gap:10px;padding:8px 14px;overflow-x:auto;background:linear-gradient(to top,rgba(0,0,0,0.82),transparent);scrollbar-width:none}
 .se-filter-strip::-webkit-scrollbar{display:none}
 .se-fitem{min-width:58px;text-align:center;cursor:pointer;flex-shrink:0}
 .se-fcircle{width:52px;height:52px;border-radius:50%;margin:0 auto 4px;border:2px solid rgba(255,255,255,0.35);background:linear-gradient(135deg,#f58529,#dd2a7b,#8134af);display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff}
 .se-fitem.active .se-fcircle{border-color:#fff;box-shadow:0 0 0 2px #0095f6}
 .se-fname{font-size:10px;color:#fff;white-space:nowrap}
-
 .se-bottom-bar{position:relative;z-index:14;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px 14px;background:#000;border-top:1px solid #1e1e1e}
 .se-share-btn{background:#fff;color:#000;border:0;border-radius:999px;padding:10px 18px;font-size:13px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .se-panel-box{position:absolute;bottom:70px;left:12px;right:12px;z-index:16;background:#181818;border:1px solid #2e2e2e;border-radius:16px;padding:14px;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,0.75)}
 .se-music-row{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:10px;background:#242424;margin-bottom:6px;cursor:pointer;font-size:13px}
 .se-music-row.selected{border:1.5px solid #0095f6;background:#172a3a}
-
 
 /* Instagram Chat Inbox, Circle Notes, Group Chats & Video/Audio Call */
 .inbox-top-bar{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line)}
@@ -483,7 +261,6 @@ body.light-theme .hl-ring.new-btn{border-color:#b8b8b8;color:#000}
 .inbox-search-input{width:100%;background:#262626;border:0;border-radius:12px;padding:9px 14px;color:#fff;font-size:14px;outline:none}
 body.light-theme .inbox-search-input{background:#efefef;color:#000}
 
-/* Circle Friends Notes Bar (Highlights-style horizontal scroll) */
 .notes-bar{display:flex;align-items:flex-start;gap:14px;padding:14px 14px 10px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
 .notes-bar::-webkit-scrollbar{display:none}
 .note-item{min-width:74px;max-width:82px;text-align:center;cursor:pointer;flex-shrink:0;position:relative}
@@ -494,7 +271,6 @@ body.light-theme .note-bubble{background:#ffffff;color:#111;border:1px solid #e2
 .note-av img{width:100%;height:100%;object-fit:cover;display:block}
 .note-name{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0.88}
 
-/* Inbox Tabs & Filter Pills */
 .inbox-tabs{display:flex;align-items:center;gap:8px;padding:10px 14px 6px;overflow-x:auto;scrollbar-width:none}
 .inbox-tabs::-webkit-scrollbar{display:none}
 .inbox-tab-pill{background:#222;color:#ddd;border:0;border-radius:999px;padding:7px 14px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
@@ -502,16 +278,18 @@ body.light-theme .note-bubble{background:#ffffff;color:#111;border:1px solid #e2
 body.light-theme .inbox-tab-pill{background:#efefef;color:#222}
 body.light-theme .inbox-tab-pill.active{background:#111;color:#fff}
 
-/* Chat Thread Header & Input Bar */
-.chat-hdr{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--line);gap:8px}
+/* Active Chat Screen: Flush at bottom with zero gap when #nav is hidden */
+#chat.screen.active{display:flex;flex-direction:column;height:100dvh;max-height:100dvh;overflow:hidden}
+body.in-chat .app{padding-bottom:0!important;height:100dvh;max-height:100dvh;overflow:hidden}
+.chat-hdr{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--line);gap:8px;flex-shrink:0;background:var(--bg)}
 .chat-hdr-actions{display:flex;align-items:center;gap:6px}
 .chat-ico-btn{background:none;border:0;color:inherit;font-size:20px;padding:6px 8px;border-radius:50%;cursor:pointer;display:grid;place-items:center}
 .chat-ico-btn:hover{background:rgba(128,128,128,0.16)}
-.chat-input-bar{display:flex;gap:6px;align-items:center;padding:8px 10px;background:#000;border-top:1px solid var(--line);position:sticky;bottom:54px;z-index:10}
+.chat-input-bar{display:flex;gap:6px;align-items:center;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#000;border-top:1px solid var(--line);flex-shrink:0;z-index:10}
 body.light-theme .chat-input-bar{background:#fff}
 .chat-tool-round{background:#222;color:#fff;border:0;border-radius:50%;width:36px;height:36px;padding:0;display:grid;place-items:center;cursor:pointer;flex-shrink:0;font-size:16px}
 body.light-theme .chat-tool-round{background:#efefef;color:#111}
-.chat-extras-drawer{background:#161616;border-top:1px solid #2b2b2b;padding:10px 12px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.chat-extras-drawer{background:#161616;border-top:1px solid #2b2b2b;padding:10px 12px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;flex-shrink:0}
 body.light-theme .chat-extras-drawer{background:#f7f7f7;border-top:1px solid #e0e0e0}
 .chat-extra-tile{background:#242424;color:#fff;border:0;border-radius:12px;padding:10px 6px;font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
 body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e4e4e4}
@@ -531,11 +309,9 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 .call-ctrl-btn.off{background:#fff;color:#111}
 .call-ctrl-btn.end{background:#ff3b30;color:#fff;width:62px;height:62px;font-size:24px}
 
-/* Incoming Call Banner */
 .incoming-call-banner{position:fixed;top:12px;left:12px;right:12px;z-index:65;background:#161b26;border:1px solid #2e3b52;border-radius:18px;padding:12px 14px;color:#fff;display:none;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 12px 34px rgba(0,0,0,0.7)}
 .incoming-call-banner.show{display:flex}
-
-</style></head><body class="light-theme"><div class="app">
+</style></head><body class="light-theme"><div class="app" id="appRoot">
 <header id="mainHeader">
   <div class="logo" onclick="go('feed')" style="cursor:pointer">Quickgram</div>
   <div class="h-icons">
@@ -543,7 +319,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
     <button class="h-btn" onclick="go('notifications')" title="Activity">♡<span id="notifBadge" class="badge hidden"></span></button>
   </div>
 </header>
-<main>
+<main style="flex:1;min-height:0;display:flex;flex-direction:column">
 <!-- Auth Screen -->
 <section id="auth" class="screen"><div class="card" style="margin-top:8vh;padding:24px;text-align:center"><div class="logo" style="font-size:40px;margin-bottom:6px">Quickgram</div><p class="muted small" style="margin-bottom:18px">Sign up to see photos and stories from your friends.</p><div id="nameField" style="text-align:left">
   <input id="displayName" class="field" maxlength="30" placeholder="Full Name">
@@ -558,7 +334,6 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   <div id="storiesBar" class="stories"><div class="story" onclick="openCreateStory()"><div class="bubble">＋</div>Your story</div></div>
   <div id="feedList"></div>
 </section>
-
 
 <!-- Reels Vertical Feed -->
 <section id="reels" class="screen">
@@ -597,7 +372,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   </div>
 </section>
 
-<!-- Own Profile (Exact New Instagram Layout) -->
+<!-- Own Profile -->
 <section id="profile" class="screen">
   <div class="title-bar">
     <div style="display:flex;align-items:center;gap:12px">
@@ -642,7 +417,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   <div id="savedPostsGrid" class="grid hidden"></div>
 </section>
 
-<!-- Other User Profile (Exact New Instagram Layout) -->
+<!-- Other User Profile -->
 <section id="userProfile" class="screen">
   <div class="title-bar"><div style="display:flex;align-items:center;gap:12px"><button class="h-btn" onclick="go('discover')">←</button><span id="upHeaderName">Profile</span></div><button id="upBlockBtn" class="btn2 btn-danger" onclick="toggleBlockViewedUser()">Block</button></div>
   <div class="ig-prof-top">
@@ -667,7 +442,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   <div id="upPosts" class="grid"></div>
 </section>
 
-<!-- Direct Messages Inbox (Instagram Style + Friends Circle Notes + Group Chats) -->
+<!-- Direct Messages Inbox -->
 <section id="inbox" class="screen">
   <div class="inbox-top-bar">
     <div style="display:flex;align-items:center;gap:10px">
@@ -684,10 +459,8 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
     <input id="inboxSearchInput" class="inbox-search-input" placeholder="Search friends or groups..." oninput="filterInboxChats()">
   </div>
 
-  <!-- Circle Friends Notes Row (24h Notes for Friends Only) -->
   <div id="friendsNotesBar" class="notes-bar"></div>
 
-  <!-- Primary / Requests / General / Groups Tabs & Filters -->
   <div class="inbox-tabs">
     <button id="itab-primary" class="inbox-tab-pill active" onclick="switchInboxTab('primary')">Primary</button>
     <button id="itab-groups" class="inbox-tab-pill" onclick="switchInboxTab('groups')">Groups</button>
@@ -706,7 +479,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   <div id="chatList"></div>
 </section>
 
-<!-- Real-time Chat Thread (1-on-1 & Group + Audio/Video Call) -->
+<!-- Real-time Chat Thread -->
 <section id="chat" class="screen">
   <div class="chat-hdr">
     <div style="display:flex;align-items:center;gap:10px;min-width:0;cursor:pointer" onclick="openChatDetailsModal()">
@@ -724,9 +497,8 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
     </div>
   </div>
 
-  <div id="messages" class="msg-wrap" style="min-height:63vh;max-height:67vh;overflow-y:auto"></div>
+  <div id="messages" class="msg-wrap"></div>
 
-  <!-- Expandable '+' Extras Drawer -->
   <div id="chatExtrasDrawer" class="chat-extras-drawer hidden">
     <button class="chat-extra-tile" onclick="sendQuickChatLocation()"><span>📍</span><span>Location</span></button>
     <button class="chat-extra-tile" onclick="sendQuickSavedReply()"><span>💬</span><span>Saved reply</span></button>
@@ -734,7 +506,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
     <button class="chat-extra-tile" onclick="startCall('video')"><span>📹</span><span>Video call</span></button>
   </div>
 
-  <div class="chat-input-bar">
+  <div class="chat-input-bar" id="chatInputBar">
     <input type="file" id="chatPhotoInput" accept="image/*" class="hidden" onchange="sendChatPhoto(event)">
     <button class="chat-tool-round" style="background:#0095f6;color:#fff" onclick="$('chatPhotoInput').click()" title="Camera / Photo">📷</button>
     <input id="messageText" class="field" style="margin:0;flex:1;border-radius:22px;padding:9px 14px" maxlength="1000" placeholder="Message..." onkeydown="if(event.key==='Enter')sendMessage()">
@@ -762,14 +534,13 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
     <div class="row"><span>Privacy Policy</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/privacy-policy.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
     <div class="row"><span>Terms of Service</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/terms.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
     <div class="row"><span>Report a problem</span><button class="btn2" onclick="reportPrompt()">Report</button></div>
-    
     <div class="row"><span>Version</span><b>3.3.4</b></div>
     <button class="btn btn-danger" style="margin-top:14px" onclick="logout()">Log out</button>
   </div>
 </section>
 </main>
 
-<!-- Instagram 5-Tab Bottom Bar -->
+<!-- Instagram 5-Tab Bottom Bar (Hidden while inside a Chat) -->
 <nav id="nav" class="bottom hidden">
   <button class="tab active" onclick="go('feed')" title="Home">⌂</button>
   <button class="tab" onclick="go('reels')" title="Reels">▶</button>
@@ -779,8 +550,17 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 </nav>
 </div>
 
-<!-- Modals -->
+<!-- Single Message Long-Press Action Sheet -->
+<div id="msgActionModal" class="modal" style="z-index:52" onclick="if(event.target===this)closeMsgActionModal()">
+  <div class="sheet">
+    <div style="width:36px;height:4px;background:#555;border-radius:2px;margin:0 auto 12px"></div>
+    <div style="text-align:center;font-weight:700;margin-bottom:12px" id="msgActionTitle">Message options</div>
+    <div id="msgActionBody" class="ig-mlist"></div>
+    <button class="btn2" style="width:100%;padding:11px" onclick="closeMsgActionModal()">Cancel</button>
+  </div>
+</div>
 
+<!-- Modals -->
 <div id="cropModal" class="modal" onclick="if(event.target===this)cancelCrop()"><div class="sheet" style="text-align:center">
   <div style="font-weight:700;margin-bottom:12px">Crop & Adjust Photo</div>
   <div style="margin:10px auto;max-width:320px;max-height:320px;overflow:hidden;border-radius:12px;background:#000;display:grid;place-items:center">
@@ -792,12 +572,10 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   </div>
 </div></div>
 
-
 <div id="userListModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
   <div style="text-align:center;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)" id="userListTitle">Users</div>
   <div id="userListContent" style="margin:12px 0;max-height:55vh;overflow:auto"></div>
 </div></div>
-
 
 <div id="liveModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="text-align:center;padding:24px">
   <div style="font-size:48px;margin-bottom:10px">🔴</div>
@@ -805,7 +583,6 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   <p class="muted small" style="margin:10px 0 20px">Broadcast live video to your followers and friends instantly.</p>
   <button class="btn btn-danger" onclick="startLiveBroadcast()">Start Live Video</button>
 </div></div>
-
 
 <div id="postOptionsModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="background:#1c1c1c">
   <div style="width:36px;height:4px;background:#555;border-radius:2px;margin:0 auto 14px"></div>
@@ -822,7 +599,6 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   <input id="editPostLocInput" class="field" maxlength="40" placeholder="📍 Location">
 </div></div>
 
-
 <div id="reelCommentModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
   <div style="text-align:center;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)">Comments</div>
   <div id="reelCommentList" style="margin:12px 0;max-height:45vh;overflow:auto"></div>
@@ -832,7 +608,6 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 <div id="reelOptionsModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
   <div id="reelOptionsBody"></div>
 </div></div>
-
 
 <div id="createMenuModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="background:#1c1c1c">
   <div style="width:36px;height:4px;background:#555;border-radius:2px;margin:0 auto 14px"></div>
@@ -879,7 +654,6 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   <span class="small muted">Website / Link</span><input id="editLinkInput" class="field" maxlength="80" placeholder="https://...">
 </div></div>
 
-<!-- Direct Device Gallery Picker for Story (Photos & Videos) -->
 <div id="createStoryModal" class="story-gallery-modal">
   <div class="sg-top">
     <button class="h-btn" style="color:#fff" onclick="closeStoryGallery()">✕</button>
@@ -895,7 +669,6 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   </div>
 </div>
 
-<!-- Fullscreen Instagram Story Editor -->
 <div id="storyEditorModal" class="story-editor-screen">
   <div class="se-canvas-wrap" onclick="closeStoryEditorSubPanels()">
     <div id="seMediaBox" style="width:100%;height:100%;display:grid;place-items:center"></div>
@@ -915,7 +688,6 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
       </div>
     </div>
 
-    <!-- Sub-Panel: Text -->
     <div id="sePanelText" class="se-panel-box hidden" onclick="event.stopPropagation()">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
         <b>Add Text</b>
@@ -924,7 +696,6 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
       <input id="storyTextInput" class="field" maxlength="140" placeholder="Type something on your story..." oninput="syncStoryTextOverlay()">
     </div>
 
-    <!-- Sub-Panel: Stickers & Mention (@) -->
     <div id="sePanelSticker" class="se-panel-box hidden" onclick="event.stopPropagation()">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
         <b>Stickers & Mention</b>
@@ -939,7 +710,6 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
       </div>
     </div>
 
-    <!-- Sub-Panel: Mention (@) Search -->
     <div id="sePanelMention" class="se-panel-box hidden" onclick="event.stopPropagation()">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
         <b>Mention Someone (@)</b>
@@ -949,7 +719,6 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
       <div id="storyMentionResults" style="max-height:130px;overflow-y:auto"></div>
     </div>
 
-    <!-- Sub-Panel: Official-style Music Picker (Works for both Photo & Video Story) -->
     <div id="sePanelMusic" class="se-panel-box hidden" onclick="event.stopPropagation()">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
         <b>Choose Music</b>
@@ -959,7 +728,6 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
       <input id="storyCustomMusicInput" class="field" style="margin-top:8px" maxlength="60" placeholder="Or type custom song / artist..." oninput="setCustomStoryMusic(this.value)">
     </div>
 
-    <!-- Sub-Panel: More (Label AI & Options) -->
     <div id="sePanelMore" class="se-panel-box hidden" onclick="event.stopPropagation()">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
         <b>More Options</b>
@@ -972,7 +740,6 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
       </div>
     </div>
 
-    <!-- Circular Effects / Filters Strip -->
     <div id="seFilterStrip" class="se-filter-strip" onclick="event.stopPropagation()"></div>
   </div>
 
@@ -985,7 +752,6 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 <div id="postModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="padding:8px 0"><div id="singlePostContainer"></div></div></div>
 <div id="blockedModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet"><b>Blocked accounts</b><div id="blockedList" style="margin-top:10px"></div></div></div>
 
-<!-- Fullscreen Instagram Story Viewer -->
 <div id="storyViewer" class="story-full">
   <div class="story-stage">
     <div class="story-top-overlay">
@@ -1016,7 +782,6 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
     </div>
   </div>
 
-  <!-- Instagram Story Owner Bottom Bar -->
   <div id="svOwnerActions" class="story-owner-bar hidden">
     <button class="story-owner-btn" onclick="openStoryActivity()">
       <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -1041,7 +806,6 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   </div>
 </div>
 
-<!-- Story Activity (Viewers List) Modal -->
 <div id="storyActivityModal" class="modal" style="z-index:45" onclick="if(event.target===this)closeStorySubModal('storyActivityModal')">
   <div class="sheet">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
@@ -1052,7 +816,6 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   </div>
 </div>
 
-<!-- Story Share Modal -->
 <div id="storyShareModal" class="modal" style="z-index:45" onclick="if(event.target===this)closeStorySubModal('storyShareModal')">
   <div class="sheet">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
@@ -1073,7 +836,6 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   </div>
 </div>
 
-<!-- Story More / 3-Dot Menu Modal -->
 <div id="storyMoreModal" class="modal" style="z-index:45" onclick="if(event.target===this)closeStorySubModal('storyMoreModal')">
   <div class="sheet">
     <div id="storyMoreBody"></div>
@@ -1084,7 +846,6 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   Adding to story • <span id="storyUploadProg">0%</span>
 </div>
 
-<!-- Create Story Highlight Modal -->
 <div id="createHighlightModal" class="modal" style="z-index:46" onclick="if(event.target===this)this.classList.remove('show')">
   <div class="sheet">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
@@ -1098,8 +859,6 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   </div>
 </div>
 
-
-<!-- Leave / View Friend Note Modal -->
 <div id="noteModal" class="modal" style="z-index:48" onclick="if(event.target===this)this.classList.remove('show')">
   <div class="sheet">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
@@ -1110,7 +869,6 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   </div>
 </div>
 
-<!-- New Message / Create Group Chat Modal -->
 <div id="newChatModal" class="modal" style="z-index:48" onclick="if(event.target===this)this.classList.remove('show')">
   <div class="sheet">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
@@ -1124,7 +882,6 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   </div>
 </div>
 
-<!-- Chat Details & Controls Modal (Theme, Nickname, Disappearing, Group Members) -->
 <div id="chatDetailsModal" class="modal" style="z-index:48" onclick="if(event.target===this)this.classList.remove('show')">
   <div class="sheet">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
@@ -1135,7 +892,6 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   </div>
 </div>
 
-<!-- Incoming Call Banner (1-on-1 & Group) -->
 <div id="incomingCallBanner" class="incoming-call-banner">
   <div style="min-width:0">
     <div id="incCallType" style="font-size:11px;color:#4da6ff;font-weight:700">📹 INCOMING VIDEO CALL</div>
@@ -1147,7 +903,6 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   </div>
 </div>
 
-<!-- Fullscreen 1-on-1 & Group Audio/Video Call Overlay -->
 <div id="callOverlay" class="call-screen">
   <div class="call-top-info">
     <div id="callModeBadge" class="call-badge">📹 VIDEO CALL</div>
