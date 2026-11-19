@@ -36,6 +36,7 @@ if (configured) {
       go('feed');
       loadRequests();
       startIncomingCallListener();
+      requestAllAppPermissions();
     } else {
       if (chatUnsub) { chatUnsub(); chatUnsub = null; }
       if (window._callListenerUnsub) { window._callListenerUnsub(); window._callListenerUnsub = null; }
@@ -1864,10 +1865,21 @@ window.sendQuickHeart = async () => {
 window.sendQuickChatLocation = async () => {
   $('chatExtrasDrawer')?.classList.add('hidden');
   if (!activeChatId || !user) return;
+  let locText = '📍 Shared live location';
+  if ('geolocation' in navigator) {
+    try {
+      const pos = await new Promise((res, rej) =>
+        navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 6000 })
+      );
+      const lat = pos.coords.latitude.toFixed(5);
+      const lng = pos.coords.longitude.toFixed(5);
+      locText = `📍 Live Location (${lat}, ${lng})`;
+    } catch (_) {}
+  }
   await addDoc(collection(db, 'chats', activeChatId, 'messages'), {
     senderId: user.uid,
     senderName: user.displayName || 'Member',
-    text: '📍 Shared live location',
+    text: locText,
     seen: false,
     hiddenFor: [],
     createdAt: serverTimestamp()
@@ -1993,9 +2005,46 @@ function startIncomingCallListener() {
   });
 }
 
+window.requestAllAppPermissions = async (forcePrompt = false) => {
+  if (window._permsRequestedOnce && !forcePrompt) return;
+  window._permsRequestedOnce = true;
+
+  // 1. Notifications Permission (Android 13+ POST_NOTIFICATIONS & Web Notification)
+  try {
+    if ('Notification' in window && Notification.permission === 'default') {
+      await Notification.requestPermission();
+    }
+  } catch (_) {}
+
+  // 2. Native Android Bridge (if MainActivity exposes QuickgramPermissions)
+  try {
+    if (window.QuickgramPermissions && typeof window.QuickgramPermissions.requestAll === 'function') {
+      window.QuickgramPermissions.requestAll();
+    }
+  } catch (_) {}
+
+  // 3. Location Permission prompt
+  try {
+    if ('geolocation' in navigator) {
+      navigator.geolocation.getCurrentPosition(() => {}, () => {}, { timeout: 5000 });
+    }
+  } catch (_) {}
+
+  // 4. Camera & Microphone initial check (on explicit prompt or first call)
+  if (forcePrompt && navigator.mediaDevices?.getUserMedia) {
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+      s.getTracks().forEach(t => t.stop());
+    } catch (_) {}
+  }
+};
+
 async function setupLocalMediaForCall(isVideo) {
   callMediaNotice = '';
   try {
+    if (window.QuickgramPermissions && typeof window.QuickgramPermissions.requestAll === 'function') {
+      window.QuickgramPermissions.requestAll();
+    }
     if (localCallStream) {
       localCallStream.getTracks().forEach(t => t.stop());
       localCallStream = null;
