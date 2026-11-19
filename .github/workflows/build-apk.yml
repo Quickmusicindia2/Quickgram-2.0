@@ -19,7 +19,13 @@ jobs:
           java-version: '17'
       - run: npm install
       - run: npm run build
-      - run: npx cap add android
+      - name: Add Android platform if not already present
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          else
+            echo "android/ directory already exists, skipping npx cap add android"
+          fi
       - run: cp google-services.json android/app/google-services.json
       - name: Generate Custom Quickgram App Icon & Splash Screen
         run: |
@@ -66,9 +72,8 @@ jobs:
       - name: Apply Custom AndroidManifest & MainActivity
         run: |
           python3 - << 'EOF'
-          import os, re, shutil
+          import os, re
 
-          # 1. Apply custom AndroidManifest.xml if present
           manifest_src = "android/app/src/main/AndroidManifest.xml"
           if os.path.isfile(manifest_src):
               os.makedirs("android/app/src/main", exist_ok=True)
@@ -78,7 +83,6 @@ jobs:
                   f.write(manifest_xml)
               print("Verified AndroidManifest.xml at:", manifest_src)
 
-          # 2. Find generated MainActivity.java package & apply custom MainActivity.java
           java_root = "android/app/src/main/java"
           target_main = None
           detected_pkg = None
@@ -95,6 +99,7 @@ jobs:
                           break
 
           custom_candidates = [
+              "android/app/src/main/java/com/quickmusicindia/quickgram/MainActivity.java",
               "android/app/src/main/java/com/quickgram/app/MainActivity.java",
               "MainActivity.java"
           ]
