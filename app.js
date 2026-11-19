@@ -1954,8 +1954,23 @@ window.sendChatPhoto = event => {
 };
 
 // =========================================================================
-// 1-ON-1 & GROUP AUDIO / VIDEO CALLING ENGINE
+// 1-ON-1 & GROUP AUDIO / VIDEO CALLING ENGINE (WebRTC + Firestore Signaling)
 // =========================================================================
+let callFacingMode = 'user';
+let peerConnections = new Map();
+let remoteStreams = new Map();
+let iceCandidateSubs = [];
+let sentCandidateKeys = new Set();
+let answerAppliedForCall = null;
+let callMediaNotice = '';
+
+const RTC_CONFIG = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' }
+  ]
+};
+
 function startIncomingCallListener() {
   if (!user) return;
   if (window._callListenerUnsub) window._callListenerUnsub();
@@ -1964,7 +1979,7 @@ function startIncomingCallListener() {
     const now = Date.now();
     const ringing = snap.docs
       .map(d => ({ id: d.id, ...d.data() }))
-      .find(c => c.status === 'ringing' && c.callerId !== user.uid && (now - (c.startedAtMs || now)) < 60000 && activeCallDocId !== d.id);
+      .find(c => c.status === 'ringing' && c.callerId !== user.uid && (now - (c.startedAtMs || now)) < 90000 && activeCallDocId !== d.id);
 
     const banner = $('incomingCallBanner');
     if (ringing && banner) {
@@ -1979,14 +1994,136 @@ function startIncomingCallListener() {
 }
 
 async function setupLocalMediaForCall(isVideo) {
+  callMediaNotice = '';
   try {
     if (localCallStream) {
       localCallStream.getTracks().forEach(t => t.stop());
       localCallStream = null;
     }
-    localCallStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: isVideo });
-  } catch (_) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      callMediaNotice = 'Media devices unavailable in this browser context';
+      return null;
+    }
+    const constraints = {
+      audio: true,
+      video: isVideo ? { facingMode: callFacingMode } : false
+    };
+    localCallStream = await navigator.mediaDevices.getUserMedia(constraints);
+    localCallStream.getAudioTracks().forEach(t => { t.enabled = callMicEnabled; });
+    if (isVideo) {
+      localCallStream.getVideoTracks().forEach(t => { t.enabled = callCamEnabled; });
+    }
+    return localCallStream;
+  } catch (err) {
+    if (isVideo) {
+      try {
+        localCallStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        callCamEnabled = false;
+        $('btnCallCam')?.classList.add('off');
+        callMediaNotice = 'Camera unavailable • Audio connected';
+        return localCallStream;
+      } catch (_) {}
+    }
+    callMediaNotice = (err && err.name === 'NotAllowedError')
+      ? 'Mic/Camera permission denied • Allow in browser/app settings'
+      : 'Mic/Camera not accessible on this device';
     localCallStream = null;
+    return null;
+  }
+}
+
+async function createPeerConnectionFor(callId, remoteUid, isVideo) {
+  if (peerConnections.has(remoteUid)) return peerConnections.get(remoteUid);
+  const pc = new RTCPeerConnection(RTC_CONFIG);
+  peerConnections.set(remoteUid, pc);
+
+  if (localCallStream) {
+    localCallStream.getTracks().forEach(track => {
+      pc.addTrack(track, localCallStream);
+    });
+  }
+
+  pc.ontrack = event => {
+    const stream = event.streams?.[0] || new MediaStream([event.track]);
+    remoteStreams.set(remoteUid, stream);
+    attachRemoteStreamToDom(remoteUid, stream, isVideo);
+  };
+
+  pc.onicecandidate = async event => {
+    if (!event.candidate || !user) return;
+    const candObj = event.candidate.toJSON ? event.candidate.toJSON() : {
+      candidate: event.candidate.candidate,
+      sdpMid: event.candidate.sdpMid,
+      sdpMLineIndex: event.candidate.sdpMLineIndex
+    };
+    const key = `${callId}_${remoteUid}_${candObj.candidate}`;
+    if (sentCandidateKeys.has(key)) return;
+    sentCandidateKeys.add(key);
+    try {
+      await addDoc(collection(db, 'calls', callId, 'candidates'), {
+        fromUid: user.uid,
+        toUid: remoteUid,
+        candidate: candObj,
+        createdAt: serverTimestamp()
+      });
+    } catch (_) {}
+  };
+
+  const candSub = onSnapshot(collection(db, 'calls', callId, 'candidates'), snap => {
+    snap.docChanges().forEach(async change => {
+      if (change.type !== 'added') return;
+      const cd = change.doc.data();
+      if (cd.fromUid === remoteUid && cd.toUid === user.uid && cd.candidate) {
+        try {
+          if (pc.remoteDescription) {
+            await pc.addIceCandidate(new RTCIceCandidate(cd.candidate));
+          } else {
+            pc._pendingCandidates = pc._pendingCandidates || [];
+            pc._pendingCandidates.push(cd.candidate);
+          }
+        } catch (_) {}
+      }
+    });
+  });
+  iceCandidateSubs.push(candSub);
+
+  return pc;
+}
+
+async function flushPendingCandidates(pc) {
+  if (!pc || !pc.remoteDescription || !pc._pendingCandidates?.length) return;
+  const list = [...pc._pendingCandidates];
+  pc._pendingCandidates = [];
+  for (const c of list) {
+    try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
+  }
+}
+
+function attachRemoteStreamToDom(remoteUid, stream, isVideo) {
+  const tile = $('call-tile-' + remoteUid);
+  if (!tile) return;
+  let mediaEl = tile.querySelector('video, audio');
+  if (isVideo) {
+    if (!mediaEl || mediaEl.tagName !== 'VIDEO') {
+      if (mediaEl) mediaEl.remove();
+      mediaEl = document.createElement('video');
+      mediaEl.autoplay = true;
+      mediaEl.playsInline = true;
+      mediaEl.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1';
+      tile.insertBefore(mediaEl, tile.firstChild);
+    }
+    mediaEl.srcObject = stream;
+    mediaEl.play().catch(() => {});
+  } else {
+    if (!mediaEl || mediaEl.tagName !== 'AUDIO') {
+      if (mediaEl) mediaEl.remove();
+      mediaEl = document.createElement('audio');
+      mediaEl.autoplay = true;
+      mediaEl.playsInline = true;
+      tile.appendChild(mediaEl);
+    }
+    mediaEl.srcObject = stream;
+    mediaEl.play().catch(() => {});
   }
 }
 
@@ -2001,17 +2138,26 @@ function renderCallParticipantsGrid(callData) {
     const isSelf = uid === user.uid;
     const isJoined = joinedSet.has(uid);
     const label = isSelf ? 'You' : (callData.participantNames?.[uid] || (callData.isGroup ? 'Group Member' : callData.chatName || 'Friend'));
-    const statusSub = isJoined ? 'Connected' : 'Ringing...';
+    const statusSub = isSelf
+      ? (callMediaNotice || (isVideo && callCamEnabled ? 'Camera On' : 'Mic On'))
+      : (isJoined ? 'Connected' : 'Ringing...');
     return `<div class="call-tile" id="call-tile-${uid}">
       ${isSelf && isVideo && callCamEnabled ? `<video id="selfCallVideo" autoplay muted playsinline></video>` : `<div style="width:64px;height:64px;border-radius:50%;background:#263248;display:grid;place-items:center;font-size:26px;font-weight:800">${esc(label[0]?.toUpperCase() || 'U')}</div>`}
-      <div class="call-tile-label">${esc(label)} • ${statusSub}</div>
+      <div class="call-tile-label">${esc(label)} • ${esc(statusSub)}</div>
     </div>`;
   }).join('');
 
   if (isVideo && callCamEnabled && localCallStream) {
     const vEl = $('selfCallVideo');
-    if (vEl) vEl.srcObject = localCallStream;
+    if (vEl) {
+      vEl.srcObject = localCallStream;
+      vEl.play().catch(() => {});
+    }
   }
+
+  remoteStreams.forEach((stream, rUid) => {
+    attachRemoteStreamToDom(rUid, stream, isVideo);
+  });
 }
 
 window.startCall = async (callType = 'video') => {
@@ -2026,7 +2172,7 @@ window.startCall = async (callType = 'video') => {
   const myName = meSnap.data()?.displayName || user.displayName || 'Member';
   const participants = activeChatMeta.isGroup
     ? Array.from(new Set([user.uid, ...(activeChatMeta.members || [])]))
-    : [user.uid, activeChatMeta.otherUid];
+    : [user.uid, activeChatMeta.otherUid].filter(Boolean);
 
   const participantNames = { [user.uid]: myName };
   if (!activeChatMeta.isGroup && activeChatMeta.otherUid) {
@@ -2047,6 +2193,8 @@ window.startCall = async (callType = 'video') => {
     participants,
     participantNames,
     joinedUids: [user.uid],
+    offers: {},
+    answers: {},
     status: 'ringing',
     startedAtMs: Date.now(),
     createdAt: serverTimestamp()
@@ -2055,22 +2203,36 @@ window.startCall = async (callType = 'video') => {
   const cRef = await addDoc(collection(db, 'calls'), callPayload);
   activeCallDocId = cRef.id;
 
-  await addDoc(collection(db, 'chats', activeChatId, 'messages'), {
-    senderId: user.uid,
-    senderName: myName,
-    text: `${isVideo ? '📹 Started a video call' : '📞 Started an audio call'}${activeChatMeta.isGroup ? ' with the group' : ''}`,
-    seen: false,
-    hiddenFor: [],
-    createdAt: serverTimestamp()
-  });
+  const offers = {};
+  for (const rUid of participants) {
+    if (rUid === user.uid) continue;
+    const pc = await createPeerConnectionFor(cRef.id, rUid, isVideo);
+    const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: isVideo });
+    await pc.setLocalDescription(offer);
+    offers[rUid] = { type: offer.type, sdp: offer.sdp };
+  }
+  if (Object.keys(offers).length > 0) {
+    await updateDoc(doc(db, 'calls', cRef.id), { offers });
+  }
 
-  openCallOverlay(cRef.id, callPayload);
+  try {
+    await addDoc(collection(db, 'chats', activeChatId, 'messages'), {
+      senderId: user.uid,
+      senderName: myName,
+      text: `${isVideo ? '📹 Started a video call' : '📞 Started an audio call'}${activeChatMeta.isGroup ? ' with the group' : ''}`,
+      seen: false,
+      hiddenFor: [],
+      createdAt: serverTimestamp()
+    });
+  } catch (_) {}
+
+  openCallOverlay(cRef.id, { ...callPayload, offers });
 };
 
 function openCallOverlay(callId, initialData) {
   $('callModeBadge').textContent = `${initialData.callType === 'video' ? '📹 VIDEO CALL' : '📞 AUDIO CALL'}${initialData.isGroup ? ' • GROUP' : ''}`;
   $('callTitleName').textContent = initialData.isGroup ? initialData.chatName : (initialData.callerId === user.uid ? initialData.chatName : initialData.callerName);
-  $('callStatusText').textContent = initialData.isGroup ? `Ringing ${initialData.participants.length} group members...` : 'Ringing...';
+  $('callStatusText').textContent = callMediaNotice || (initialData.isGroup ? `Ringing ${initialData.participants.length} group members...` : 'Ringing...');
   $('callOverlay').classList.add('show');
   renderCallParticipantsGrid(initialData);
 
@@ -2078,7 +2240,7 @@ function openCallOverlay(callId, initialData) {
   callSeconds = 0;
 
   if (activeCallUnsub) activeCallUnsub();
-  activeCallUnsub = onSnapshot(doc(db, 'calls', callId), snap => {
+  activeCallUnsub = onSnapshot(doc(db, 'calls', callId), async snap => {
     if (!snap.exists()) { cleanupCallUI(); return; }
     const data = snap.data();
     if (data.status === 'ended') {
@@ -2087,6 +2249,21 @@ function openCallOverlay(callId, initialData) {
       return;
     }
     renderCallParticipantsGrid(data);
+
+    if (data.callerId === user.uid && data.answers) {
+      for (const [peerUid, ans] of Object.entries(data.answers)) {
+        const pc = peerConnections.get(peerUid);
+        const ansKey = `${callId}_${peerUid}_${ans.sdp?.slice(0, 40)}`;
+        if (pc && ans && !pc.currentRemoteDescription && answerAppliedForCall !== ansKey) {
+          answerAppliedForCall = ansKey;
+          try {
+            await pc.setRemoteDescription(new RTCSessionDescription(ans));
+            await flushPendingCandidates(pc);
+          } catch (_) {}
+        }
+      }
+    }
+
     const joinedCount = (data.joinedUids || []).length;
     if (joinedCount >= 2 && !callTimerInterval) {
       callTimerInterval = setInterval(() => {
@@ -2106,7 +2283,23 @@ window.acceptIncomingCall = async () => {
   activeCallDocId = c.id;
   callMicEnabled = true;
   callCamEnabled = c.callType === 'video';
+  $('btnCallMic')?.classList.remove('off');
+  $('btnCallCam')?.classList.toggle('off', !callCamEnabled);
+
   await setupLocalMediaForCall(callCamEnabled);
+
+  const pc = await createPeerConnectionFor(c.id, c.callerId, c.callType === 'video');
+  const myOffer = c.offers?.[user.uid];
+  if (myOffer) {
+    await pc.setRemoteDescription(new RTCSessionDescription(myOffer));
+    await flushPendingCandidates(pc);
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    await updateDoc(doc(db, 'calls', c.id), {
+      [`answers.${user.uid}`]: { type: answer.type, sdp: answer.sdp }
+    });
+  }
+
   const nextJoined = Array.from(new Set([...(c.joinedUids || []), user.uid]));
   await updateDoc(doc(db, 'calls', c.id), { status: 'active', joinedUids: nextJoined });
   openCallOverlay(c.id, { ...c, status: 'active', joinedUids: nextJoined });
@@ -2117,7 +2310,7 @@ window.declineIncomingCall = async () => {
   $('incomingCallBanner')?.classList.remove('show');
   if (!c) return;
   if (!c.isGroup) {
-    await updateDoc(doc(db, 'calls', c.id), { status: 'ended' });
+    try { await updateDoc(doc(db, 'calls', c.id), { status: 'ended' }); } catch (_) {}
   }
   window._pendingIncomingCall = null;
 };
@@ -2134,12 +2327,53 @@ window.toggleCallCam = () => {
   if (localCallStream) localCallStream.getVideoTracks().forEach(t => { t.enabled = callCamEnabled; });
 };
 
+window.flipCallCamera = async () => {
+  callFacingMode = (callFacingMode === 'user') ? 'environment' : 'user';
+  if (!localCallStream) return;
+  try {
+    const newStream = await navigator.mediaDevices.getUserMedia({
+      audio: true,
+      video: { facingMode: callFacingMode }
+    });
+    const newVideoTrack = newStream.getVideoTracks()[0];
+    if (newVideoTrack) {
+      newVideoTrack.enabled = callCamEnabled;
+      const oldTracks = localCallStream.getVideoTracks();
+      oldTracks.forEach(t => { t.stop(); localCallStream.removeTrack(t); });
+      localCallStream.addTrack(newVideoTrack);
+      peerConnections.forEach(pc => {
+        const sender = pc.getSenders().find(s => s.track && s.track.kind === 'video');
+        if (sender) sender.replaceTrack(newVideoTrack).catch(() => {});
+      });
+      const vEl = $('selfCallVideo');
+      if (vEl) {
+        vEl.srcObject = localCallStream;
+        vEl.play().catch(() => {});
+      }
+    }
+    newStream.getAudioTracks().forEach(t => t.stop());
+  } catch (_) {}
+};
+
 window.toggleCallSpeaker = () => {
   $('btnCallSpeaker')?.classList.toggle('off');
+  document.querySelectorAll('#callParticipantsGrid audio, #callParticipantsGrid video').forEach(el => {
+    if (el.id !== 'selfCallVideo') {
+      el.muted = $('btnCallSpeaker')?.classList.contains('off') || false;
+    }
+  });
 };
 
 function cleanupCallUI() {
   if (activeCallUnsub) { activeCallUnsub(); activeCallUnsub = null; }
+  iceCandidateSubs.forEach(u => { try { u(); } catch (_) {} });
+  iceCandidateSubs = [];
+  peerConnections.forEach(pc => { try { pc.close(); } catch (_) {} });
+  peerConnections.clear();
+  remoteStreams.clear();
+  sentCandidateKeys.clear();
+  answerAppliedForCall = null;
+  callMediaNotice = '';
   if (callTimerInterval) { clearInterval(callTimerInterval); callTimerInterval = null; }
   if (localCallStream) { localCallStream.getTracks().forEach(t => t.stop()); localCallStream = null; }
   activeCallDocId = null;

@@ -907,7 +907,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   <div class="call-top-info">
     <div id="callModeBadge" class="call-badge">📹 VIDEO CALL</div>
     <h2 id="callTitleName" style="margin:0 0 4px;font-size:22px">Calling...</h2>
-    <div id="callStatusText" style="font-size:13px;color:#b8c4d8">Ringing...</div>
+    <div id="callStatusText" style="font-size:13px;color:#b8c4d8">Connecting...</div>
   </div>
 
   <div class="call-stage">
@@ -917,6 +917,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   <div class="call-controls">
     <button id="btnCallMic" class="call-ctrl-btn" onclick="toggleCallMic()" title="Mute/Unmute">🎙️</button>
     <button id="btnCallCam" class="call-ctrl-btn" onclick="toggleCallCam()" title="Camera On/Off">📷</button>
+    <button id="btnCallFlip" class="call-ctrl-btn" onclick="flipCallCamera()" title="Switch Camera">🔄</button>
     <button id="btnCallSpeaker" class="call-ctrl-btn" onclick="toggleCallSpeaker()" title="Speaker">🔊</button>
     <button class="call-ctrl-btn end" onclick="endActiveCall()" title="End Call">📵</button>
   </div>
