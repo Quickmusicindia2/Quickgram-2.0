@@ -168,6 +168,8 @@ window.stopAllReelsAudio = () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) stopAllReelsAudio();
 });
+window.addEventListener('pagehide', stopAllReelsAudio);
+window.addEventListener('blur', stopAllReelsAudio);
 
 window.go = id => {
   if (id !== 'reels') stopAllReelsAudio();
@@ -1082,29 +1084,38 @@ window.toggleChatHeart = async (msgId, currentLiked) => {
 // Reels / Short Videos (100% Free Spark Plan - Auto Video Compressor up to 30s / 20MB)
 let selectedReelData = '', selectedReelType = '';
 
-window.reelsGlobalUnmuted = false;
+window.reelsGlobalUnmuted = true;
 
-window.toggleReelMute = (vid, btnEl = null) => {
+window.handleReelTap = (event, vid) => {
+  if (event) event.stopPropagation();
   if (!vid) return;
-  vid.muted = !vid.muted;
-  vid.volume = 1.0;
-  if (!vid.muted) {
-    vid.play().catch(() => {});
-    window.reelsGlobalUnmuted = true;
-  } else {
-    window.reelsGlobalUnmuted = false;
-  }
-  const card = vid.closest('.reel-card');
-  const toast = card?.querySelector('.mute-toast');
-  if (toast) {
-    toast.textContent = vid.muted ? '🔇 Muted' : '🔊 Sound On';
-    toast.classList.add('show');
-    clearTimeout(toast._t);
-    toast._t = setTimeout(() => toast.classList.remove('show'), 1100);
-  }
-  const spkBtn = btnEl || card?.querySelector('.reel-spk-btn');
-  if (spkBtn) spkBtn.innerHTML = vid.muted ? '🔇<span>Muted</span>' : '🔊<span>Sound</span>';
+  clearTimeout(vid._tapTimer);
+  vid._tapTimer = setTimeout(() => {
+    const card = vid.closest('.reel-card');
+    const toast = card?.querySelector('.mute-toast');
+    if (!vid.paused) {
+      vid.pause();
+      vid.muted = true;
+      if (toast) {
+        toast.textContent = '🔇 Muted • Paused';
+        toast.classList.add('show');
+        clearTimeout(toast._t);
+      }
+    } else {
+      vid.muted = false;
+      vid.volume = 1.0;
+      window.reelsGlobalUnmuted = true;
+      vid.play().catch(() => { vid.muted = true; vid.play().catch(() => {}); });
+      if (toast) {
+        toast.textContent = '🔊 Sound On';
+        toast.classList.add('show');
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => toast.classList.remove('show'), 950);
+      }
+    }
+  }, 220);
 };
+window.toggleReelMute = vid => window.handleReelTap(null, vid);
 
 window.openCreateReel = () => {
   stopAllReelsAudio();
@@ -1309,13 +1320,13 @@ async function loadReels() {
       const isFollowing = followingSet.has(r.authorId);
 
       const mediaTag = r.mediaType === 'video'
-        ? `<video src="${r.mediaData}" autoplay loop muted playsinline onclick="event.stopPropagation();toggleReelMute(this)"></video><div class="mute-toast">🔇 Muted</div>`
+        ? `<video src="${r.mediaData}" autoplay loop playsinline onclick="handleReelTap(event, this)"></video><div class="mute-toast">🔇 Muted & Paused</div>`
         : `<img src="${r.mediaData}" alt="Reel">`;
 
       const followPill = isMine ? '' : `<button class="reel-follow-btn ${isFollowing ? 'following' : ''}" onclick="toggleReelFollow('${r.authorId}', this)">${isFollowing ? 'Following' : 'Follow'}</button>`;
       const discThumb = r.authorPhoto ? `<img src="${r.authorPhoto}" alt="Audio">` : `🎵`;
 
-      return `<div class="reel-card" ondblclick="triggerHeartBurst(this);likeReel('${d.id}', true)">
+      return `<div class="reel-card" ondblclick="clearTimeout(this.querySelector('video')?._tapTimer);triggerHeartBurst(this);likeReel('${d.id}', true)">
         ${mediaTag}
         <div class="reel-overlay">
           <div></div>
@@ -1334,7 +1345,7 @@ async function loadReels() {
               <div style="font-size:13px;line-height:1.35;max-height:38px;overflow:hidden">${esc(r.caption || '')}</div>
             </div>
             <div class="reel-side">
-              ${r.mediaType === 'video' ? `<button class="reel-act reel-spk-btn" style="font-size:22px" onclick="event.stopPropagation();toggleReelMute(this.closest('.reel-card').querySelector('video'), this)">🔇<span>Muted</span></button>` : ''}
+              
               <button class="reel-act ${isLiked ? 'liked' : ''}" id="reellike-${d.id}" onclick="likeReel('${d.id}')">
                 <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
                 <span id="reelcnt-${d.id}">${r.likeCount || 'Likes'}</span>
@@ -1454,11 +1465,12 @@ function setupReelAutoPause() {
       const vid = entry.target.querySelector('video');
       if (!vid) return;
       if (isReelsActive && entry.isIntersecting && entry.intersectionRatio >= 0.6) {
-        vid.muted = !window.reelsGlobalUnmuted;
+        vid.muted = false;
         vid.volume = 1.0;
+        window.reelsGlobalUnmuted = true;
+        const toast = entry.target.querySelector('.mute-toast');
+        if (toast) toast.classList.remove('show');
         vid.play().catch(() => { vid.muted = true; vid.play().catch(() => {}); });
-        const spkBtn = entry.target.querySelector('.reel-spk-btn');
-        if (spkBtn) spkBtn.innerHTML = vid.muted ? '🔇<span>Muted</span>' : '🔊<span>Sound</span>';
       } else {
         vid.pause();
         vid.muted = true;

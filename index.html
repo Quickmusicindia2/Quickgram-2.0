@@ -89,7 +89,7 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 .reel-card video,.reel-card img{width:100%;height:100%;object-fit:cover}
 .reel-card video{position:relative;z-index:1;cursor:pointer}
 .reel-overlay{position:absolute;inset:0;z-index:2;background:transparent!important;backdrop-filter:none!important;box-shadow:none!important;display:flex;flex-direction:column;justify-content:space-between;padding:16px;pointer-events:none}
-.mute-toast{z-index:10;background:#000d;border:1px solid #ffffff33}
+.mute-toast{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.9);z-index:15;background:rgba(0,0,0,0.72);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,0.22);color:#fff!important;padding:12px 20px;border-radius:30px;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px;opacity:0;pointer-events:none;transition:opacity 0.2s ease,transform 0.2s ease;box-shadow:0 6px 24px rgba(0,0,0,0.5)}.mute-toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
 .reel-bottom{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;pointer-events:auto}
 .reel-side{display:flex;flex-direction:column;gap:18px;align-items:center;pointer-events:auto}
 .reel-act{background:none;border:0;color:#fff;font-size:26px;display:flex;flex-direction:column;align-items:center;gap:2px;text-shadow:none}
@@ -342,9 +342,19 @@ body.light-theme .reels-top-bar div {
   stroke-width: 2 !important;
   filter: drop-shadow(0 1px 3px rgba(0,0,0,0.9)) !important;
 }
-.reel-act.liked svg {
+.reel-side .reel-act.liked svg,
+.reel-side .reel-act.liked svg path,
+.reel-act.liked svg,
+.reel-act.liked svg path {
   fill: #ff3040 !important;
   stroke: #ff3040 !important;
+}
+.reel-side .reel-act.saved svg,
+.reel-side .reel-act.saved svg path,
+.reel-act.saved svg,
+.reel-act.saved svg path {
+  fill: #ffffff !important;
+  stroke: #ffffff !important;
 }
 .reel-act.saved svg {
   fill: #ffffff !important;
