@@ -63,6 +63,59 @@ jobs:
           print("Custom Quickgram icons & splash screens generated!")
           EOF
       - run: npx cap sync android
+      - name: Apply Custom AndroidManifest & MainActivity
+        run: |
+          python3 - << 'EOF'
+          import os, re, shutil
+
+          # 1. Apply custom AndroidManifest.xml if present
+          manifest_src = "android/app/src/main/AndroidManifest.xml"
+          if os.path.isfile(manifest_src):
+              os.makedirs("android/app/src/main", exist_ok=True)
+              with open(manifest_src, "r", encoding="utf-8") as f:
+                  manifest_xml = f.read()
+              with open(manifest_src, "w", encoding="utf-8") as f:
+                  f.write(manifest_xml)
+              print("Verified AndroidManifest.xml at:", manifest_src)
+
+          # 2. Find generated MainActivity.java package & apply custom MainActivity.java
+          java_root = "android/app/src/main/java"
+          target_main = None
+          detected_pkg = None
+          if os.path.isdir(java_root):
+              for root, _, files in os.walk(java_root):
+                  if "MainActivity.java" in files:
+                      candidate = os.path.join(root, "MainActivity.java")
+                      with open(candidate, "r", encoding="utf-8") as cf:
+                          c_text = cf.read()
+                      m = re.search(r"^\s*package\s+([a-zA-Z0-9_.]+)\s*;", c_text, re.MULTILINE)
+                      if m:
+                          detected_pkg = m.group(1)
+                          target_main = candidate
+                          break
+
+          custom_candidates = [
+              "android/app/src/main/java/com/quickgram/app/MainActivity.java",
+              "MainActivity.java"
+          ]
+          custom_src = next((p for p in custom_candidates if os.path.isfile(p)), None)
+
+          if custom_src and target_main and detected_pkg:
+              with open(custom_src, "r", encoding="utf-8") as sf:
+                  custom_code = sf.read()
+              synced_code = re.sub(
+                  r"^\s*package\s+[a-zA-Z0-9_.]+\s*;",
+                  f"package {detected_pkg};",
+                  custom_code,
+                  count=1,
+                  flags=re.MULTILINE
+              )
+              with open(target_main, "w", encoding="utf-8") as tf:
+                  tf.write(synced_code)
+              print(f"Applied custom MainActivity.java to {target_main} with package {detected_pkg}")
+          elif custom_src:
+              print("Custom MainActivity found at:", custom_src)
+          EOF
       - name: Restore Permanent Keystore
         run: |
           if [ -z "${{ secrets.KEYSTORE_BASE64 }}" ]; then
@@ -79,3 +132,4 @@ jobs:
           name: Quickgram-2.7.0-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
+          
