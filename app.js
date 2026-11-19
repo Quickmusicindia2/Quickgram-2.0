@@ -575,6 +575,7 @@ async function loadProfile() {
   let g = await getDocs(collection(db, 'users', user.uid, 'following'));
   $('followerCount').textContent = f.size;
   $('followingCount').textContent = g.size;
+  await loadUserHighlights(user.uid, 'myHighlightsBar', true);
 }
 
 window.openUserProfile = async uid => {
@@ -1866,10 +1867,202 @@ window.nativeShareStory = () => {
   }
 };
 
-window.openStoryHighlight = () => {
+let userHighlightsCache = [];
+let selectedHighlightStoryIds = new Set();
+let candidateHighlightStories = [];
+
+function renderHighlightsBar(containerId, highlights, includeNewBtn) {
+  const bar = $(containerId);
+  if (!bar) return;
+  const newBtnHtml = includeNewBtn ? `
+    <div class="hl-item" onclick="openHighlightCreator()">
+      <div class="hl-ring new-btn">+</div>
+      <div class="hl-label">New</div>
+    </div>` : '';
+
+  const hlHtml = (highlights || []).map((hl, idx) => {
+    const firstItem = (hl.items && hl.items[0]) || {};
+    const thumb = firstItem.imageData
+      ? `<img src="${firstItem.imageData}" alt="${esc(hl.title || 'Highlight')}">`
+      : `<div class="hl-thumb-text">${esc((firstItem.text || hl.title || '★').slice(0, 14))}</div>`;
+    return `
+      <div class="hl-item" onclick="openHighlightViewer('${containerId}', ${idx})">
+        <div class="hl-ring">${thumb}</div>
+        <div class="hl-label">${esc(hl.title || 'Highlight')}</div>
+      </div>`;
+  }).join('');
+
+  bar.innerHTML = newBtnHtml + hlHtml;
+  if (!includeNewBtn) {
+    bar.classList.toggle('hidden', !highlights || highlights.length === 0);
+  }
+}
+
+async function loadUserHighlights(uid, containerId, includeNewBtn) {
+  if (!uid) return;
+  try {
+    const snap = await getDocs(collection(db, 'users', uid, 'highlights'));
+    const list = snap.docs
+      .map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
+    if (includeNewBtn) userHighlightsCache = list;
+    else window._visitedHighlightsCache = list;
+    renderHighlightsBar(containerId, list, includeNewBtn);
+  } catch (_) {
+    if (includeNewBtn) renderHighlightsBar(containerId, [], true);
+  }
+}
+
+window.openHighlightCreator = async (preselectedStory = null) => {
   if (storyTimer) clearTimeout(storyTimer);
-  alert('⭐ Added to your profile Highlights!');
-  storyTimer = setTimeout(() => nextStory(), 4000);
+  if (!user) return;
+  selectedHighlightStoryIds = new Set();
+  candidateHighlightStories = [];
+  $('highlightTitleInput').value = preselectedStory?.text ? preselectedStory.text.slice(0, 20) : '';
+
+  const seenIds = new Set();
+  if (preselectedStory) {
+    const pid = preselectedStory.id || ('current_' + Date.now());
+    candidateHighlightStories.push({ ...preselectedStory, id: pid });
+    selectedHighlightStoryIds.add(pid);
+    seenIds.add(pid);
+  }
+
+  try {
+    const stSnap = await getDocs(query(collection(db, 'stories'), where('authorId', '==', user.uid), limit(40)));
+    stSnap.docs.forEach(d => {
+      if (!seenIds.has(d.id)) {
+        seenIds.add(d.id);
+        candidateHighlightStories.push({ id: d.id, ...d.data() });
+      }
+    });
+  } catch (_) {}
+
+  // Also include stories already saved inside existing highlights so user can re-highlight anytime even after 24h
+  userHighlightsCache.forEach(hl => {
+    (hl.items || []).forEach(it => {
+      const sid = it.id || ('hl_item_' + Math.random().toString(36).slice(2, 8));
+      if (!seenIds.has(sid)) {
+        seenIds.add(sid);
+        candidateHighlightStories.push({ ...it, id: sid });
+      }
+    });
+  });
+
+  const grid = $('highlightStoryPicker');
+  if (!candidateHighlightStories.length) {
+    grid.innerHTML = '<div class="muted small" style="grid-column:1/-1;padding:16px;text-align:center">No stories found yet. Share a story first or enter a highlight name.</div>';
+  } else {
+    grid.innerHTML = candidateHighlightStories.map(st => {
+      const sel = selectedHighlightStoryIds.has(st.id);
+      const inner = st.imageData
+        ? `<img src="${st.imageData}" alt="Story">`
+        : `<div style="width:100%;height:100%;display:grid;place-items:center;padding:8px;font-size:11px;color:#fff;text-align:center">${esc(st.text || 'Story')}</div>`;
+      return `
+        <div class="hl-pick-card ${sel ? 'selected' : ''}" id="hlpick-${st.id}" onclick="toggleHighlightStoryPick('${st.id}')">
+          ${inner}
+          <div class="hl-pick-check">${sel ? '✓' : ''}</div>
+        </div>`;
+    }).join('');
+  }
+
+  $('createHighlightModal').classList.add('show');
+};
+
+window.toggleHighlightStoryPick = id => {
+  const card = $('hlpick-' + id);
+  if (!card) return;
+  const check = card.querySelector('.hl-pick-check');
+  if (selectedHighlightStoryIds.has(id)) {
+    selectedHighlightStoryIds.delete(id);
+    card.classList.remove('selected');
+    if (check) check.textContent = '';
+  } else {
+    selectedHighlightStoryIds.add(id);
+    card.classList.add('selected');
+    if (check) check.textContent = '✓';
+  }
+};
+
+window.saveStoryHighlight = async () => {
+  if (!user) return;
+  const title = $('highlightTitleInput').value.trim() || 'Highlight';
+  const chosenItems = candidateHighlightStories
+    .filter(st => selectedHighlightStoryIds.has(st.id))
+    .map(st => ({
+      id: st.id,
+      imageData: st.imageData || '',
+      text: st.text || '',
+      authorId: user.uid,
+      authorName: st.authorName || user.displayName || 'Member',
+      authorPhoto: st.authorPhoto || user.photoURL || '',
+      savedAt: Date.now()
+    }));
+
+  if (!chosenItems.length && !title) {
+    alert('Please select at least one story or enter a highlight name.');
+    return;
+  }
+
+  const btn = $('saveHighlightBtn');
+  if (btn) btn.disabled = true;
+  try {
+    await addDoc(collection(db, 'users', user.uid, 'highlights'), {
+      title,
+      items: chosenItems,
+      createdAt: serverTimestamp()
+    });
+    $('createHighlightModal').classList.remove('show');
+    await loadUserHighlights(user.uid, 'myHighlightsBar', true);
+    alert(`⭐ "${title}" added to Highlights! It stays permanently even after 24 hours.`);
+  } catch (e) {
+    alert(e.message);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+};
+
+window.openStoryHighlight = () => {
+  const st = activeStories[currentStoryIdx];
+  if (!st) return;
+  openHighlightCreator(st);
+};
+
+window.openHighlightViewer = (containerId, idx) => {
+  const list = containerId === 'myHighlightsBar' ? userHighlightsCache : (window._visitedHighlightsCache || []);
+  const hl = list[idx];
+  if (!hl) return;
+  const items = (hl.items && hl.items.length > 0)
+    ? hl.items.map(it => ({
+        id: it.id,
+        authorId: it.authorId || user.uid,
+        authorName: hl.title || 'Highlight',
+        authorPhoto: it.imageData || it.authorPhoto || '',
+        imageData: it.imageData || '',
+        text: it.text || hl.title || '',
+        createdAt: hl.createdAt
+      }))
+    : [{
+        id: hl.id,
+        authorId: user.uid,
+        authorName: hl.title || 'Highlight',
+        authorPhoto: '',
+        imageData: '',
+        text: hl.title || 'Highlight',
+        createdAt: hl.createdAt
+      }];
+
+  groupedStoryUsers = [{
+    authorId: user.uid,
+    authorName: hl.title || 'Highlight',
+    authorPhoto: items[0]?.authorPhoto || '',
+    stories: items
+  }];
+  currentUserGroupIdx = 0;
+  activeStories = items;
+  currentStoryIdx = 0;
+  renderStoryViewer();
+  $('storyViewer').classList.add('show');
 };
 
 window.saveCurrentStoryMedia = () => {
