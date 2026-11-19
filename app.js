@@ -36,8 +36,10 @@ if (configured) {
       await loadProfile();
       go('feed');
       loadRequests();
+      startIncomingCallListener();
     } else {
       if (chatUnsub) { chatUnsub(); chatUnsub = null; }
+      if (window._callListenerUnsub) { window._callListenerUnsub(); window._callListenerUnsub = null; }
       document.getElementById('nav').classList.add('hidden');
       go('auth');
     }
@@ -173,6 +175,7 @@ window.addEventListener('blur', stopAllReelsAudio);
 
 window.go = id => {
   if (id !== 'reels') stopAllReelsAudio();
+  if ($('storyViewer')?.classList.contains('show')) closeStoryViewer();
   if (id !== 'chat' && chatUnsub) { chatUnsub(); chatUnsub = null; }
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
   const navOrder = ['feed', 'reels', 'inbox', 'discover', 'profile'];
@@ -380,6 +383,7 @@ function syncStoryBadges() {
 }
 
 window.closeStoryGallery = () => {
+  stopAllStoryMedia();
   $('createStoryModal')?.classList.remove('show');
 };
 
@@ -494,8 +498,10 @@ window.openStoryEditor = (mode, payloadData = '') => {
 };
 
 window.backToStoryGallery = () => {
+  stopAllStoryMedia();
   $('storyEditorModal')?.classList.remove('show');
   $('createStoryModal')?.classList.add('show');
+  setTimeout(() => { try { $('storyMediaInput')?.click(); } catch (_) {} }, 60);
 };
 
 window.openTextOnlyStoryEditor = () => {
@@ -504,44 +510,29 @@ window.openTextOnlyStoryEditor = () => {
   toggleStoryEditorPanel('text');
 };
 
-window.openCreateStory = async () => {
+function stopAllStoryMedia() {
+  document.querySelectorAll('#seMediaBox video, #svMedia video').forEach(v => {
+    try { v.pause(); v.muted = true; v.currentTime = 0; v.removeAttribute('src'); v.load(); } catch (_) {}
+  });
+  const seBox = $('seMediaBox');
+  if (seBox) seBox.innerHTML = '';
+  const svBox = $('svMedia');
+  if (svBox) svBox.innerHTML = '';
+}
+
+window.openCreateStory = () => {
+  stopAllStoryMedia();
+  if (typeof stopAllReelsAudio === 'function') stopAllReelsAudio();
   selectedStoryData = '';
   selectedStoryVideoData = '';
   selectedStoryMediaType = 'image';
   if ($('storyMediaInput')) $('storyMediaInput').value = '';
   if ($('storyTextInput')) $('storyTextInput').value = '';
-
-  const grid = $('storyGalleryGrid');
-  if (grid) {
-    const presets = [];
-    try {
-      const pSnap = await getDocs(query(collection(db, 'posts'), limit(12)));
-      pSnap.docs.forEach(d => {
-        const pd = d.data();
-        if (pd.imageData) presets.push({ type: 'image', src: pd.imageData, label: 'Photo' });
-      });
-    } catch (_) {}
-    try {
-      const rSnap = await getDocs(query(collection(db, 'reels'), limit(8)));
-      rSnap.docs.forEach(d => {
-        const rd = d.data();
-        if (rd.mediaType === 'video' && rd.mediaData) presets.push({ type: 'video', src: rd.mediaData, label: 'Video' });
-      });
-    } catch (_) {}
-
-    if (!presets.length) {
-      grid.innerHTML = '<div class="muted small" style="grid-column:1/-1;padding:24px;text-align:center">Tap <b>Gallery</b> at top-right to select a Photo or Video from your phone.</div>';
-    } else {
-      grid.innerHTML = presets.map((item, idx) => {
-        const mediaEl = item.type === 'video'
-          ? `<video src="${item.src}" muted playsinline></video><div class="sg-vid-badge">▶ VIDEO</div>`
-          : `<img src="${item.src}" alt="Gallery item">`;
-        return `<div class="sg-tile" onclick="selectGalleryPreset(${idx})">${mediaEl}</div>`;
-      }).join('');
-      window._storyGalleryPresets = presets;
-    }
-  }
   $('createStoryModal').classList.add('show');
+  // Directly open native device photo/video gallery picker immediately
+  setTimeout(() => {
+    try { $('storyMediaInput')?.click(); } catch (_) {}
+  }, 60);
 };
 
 window.selectGalleryPreset = idx => {
@@ -598,6 +589,8 @@ window.publishStory = async () => {
     return;
   }
 
+  // Immediately stop editor video/audio so there is zero background audio/echo during or after posting
+  stopAllStoryMedia();
   const btn = $('publishStoryBtn');
   if (btn) btn.disabled = true;
   const toast = $('storyUploadToast');
@@ -764,26 +757,81 @@ async function recordAndCountStoryView(st, isMine) {
   } catch (_) {}
 }
 
+function startStoryProgressAnimation(durationMs) {
+  const fill = document.getElementById('activeStoryProgFill');
+  if (!fill) return;
+  fill.style.transition = 'none';
+  fill.style.width = '0%';
+  void fill.offsetWidth; // force reflow so 0% -> 100% animates smoothly from start
+  requestAnimationFrame(() => {
+    fill.style.transition = `width ${Math.max(1000, durationMs)}ms linear`;
+    fill.style.width = '100%';
+  });
+}
+
 function renderStoryViewer() {
-  if (storyTimer) clearTimeout(storyTimer);
+  if (storyTimer) { clearTimeout(storyTimer); storyTimer = null; }
+  // Pause/clear any previous story video before rendering current one
+  document.querySelectorAll('#svMedia video').forEach(v => {
+    try { v.pause(); v.muted = true; } catch (_) {}
+  });
+
   const st = activeStories[currentStoryIdx];
   if (!st) { closeStoryViewer(); return; }
-  $('storyProgRow').innerHTML = activeStories.map((_, i) => `
-    <div class="story-prog-seg"><div class="story-prog-fill" style="width:${i <= currentStoryIdx ? '100%' : '0%'};transition:${i === currentStoryIdx ? 'width 5s linear' : 'none'}"></div></div>
-  `).join('');
+
+  // Render segments: completed = 100%, current = 0% (animated smoothly), upcoming = 0%
+  $('storyProgRow').innerHTML = activeStories.map((_, i) => {
+    const initWidth = i < currentStoryIdx ? '100%' : '0%';
+    const fillId = i === currentStoryIdx ? 'id="activeStoryProgFill"' : '';
+    return `<div class="story-prog-seg"><div ${fillId} class="story-prog-fill" style="width:${initWidth};transition:none"></div></div>`;
+  }).join('');
+
   $('svName').textContent = st.authorName || 'Member';
   $('svTime').textContent = formatStoryAge(st.createdAt);
   $('svAvatar').innerHTML = st.authorPhoto ? `<img src="${st.authorPhoto}" alt="Avatar">` : esc((st.authorName || 'Q')[0].toUpperCase());
+
   const flt = st.filterCss || 'none';
-  if (st.videoData || st.mediaType === 'video') {
+  const isVideoStory = !!(st.videoData || st.mediaType === 'video');
+
+  if (isVideoStory) {
     const vSrc = st.videoData || st.imageData || '';
-    $('svMedia').innerHTML = `<video src="${vSrc}" autoplay loop playsinline style="width:100%;height:100%;object-fit:cover;filter:${flt}"></video>`;
+    $('svMedia').innerHTML = `<video id="activeStoryVideo" src="${vSrc}" autoplay playsinline style="width:100%;height:100%;object-fit:cover;filter:${flt}"></video>`;
+    const vidEl = $('activeStoryVideo');
+    if (vidEl) {
+      let started = false;
+      const beginVideoSync = () => {
+        if (started) return;
+        started = true;
+        const durMs = (vidEl.duration && isFinite(vidEl.duration) && vidEl.duration > 0.5)
+          ? Math.min(vidEl.duration * 1000, 30000)
+          : 15000;
+        startStoryProgressAnimation(durMs);
+        if (storyTimer) clearTimeout(storyTimer);
+        storyTimer = setTimeout(() => nextStory(), durMs + 150);
+      };
+      vidEl.onloadedmetadata = beginVideoSync;
+      vidEl.onplaying = beginVideoSync;
+      vidEl.onended = () => {
+        if (storyTimer) clearTimeout(storyTimer);
+        nextStory();
+      };
+      vidEl.play().catch(() => {
+        vidEl.muted = true;
+        vidEl.play().catch(() => {});
+        beginVideoSync();
+      });
+    }
   } else if (st.imageData) {
     $('svMedia').innerHTML = `<img src="${st.imageData}" alt="Story" style="filter:${flt}">`;
+    startStoryProgressAnimation(5000);
+    storyTimer = setTimeout(() => nextStory(), 5000);
   } else {
     $('svMedia').innerHTML = `<div class="textcard" style="font-size:24px;width:100%;height:100%;display:grid;place-items:center;padding:24px;filter:${flt}">${esc(st.text || '')}</div>`;
+    startStoryProgressAnimation(5000);
+    storyTimer = setTimeout(() => nextStory(), 5000);
   }
-  $('svCaption').textContent = st.imageData ? (st.text || '') : '';
+
+  $('svCaption').textContent = (st.imageData || isVideoStory) ? (st.text || '') : '';
   const isMine = st.authorId === user.uid;
   $('svReplyBar').classList.toggle('hidden', isMine);
   const ownerAct = $('svOwnerActions');
@@ -791,7 +839,6 @@ function renderStoryViewer() {
   const lbl = $('svActivityLabel');
   if (lbl) lbl.textContent = 'Activity';
   recordAndCountStoryView(st, isMine);
-  storyTimer = setTimeout(() => nextStory(), 5000);
 }
 
 window.nextStory = () => {
@@ -834,8 +881,9 @@ window.sendStoryReply = async () => {
 };
 
 window.closeStoryViewer = () => {
-  if (storyTimer) clearTimeout(storyTimer);
-  $('storyViewer').classList.remove('show');
+  if (storyTimer) { clearTimeout(storyTimer); storyTimer = null; }
+  stopAllStoryMedia();
+  $('storyViewer')?.classList.remove('show');
 };
 
 window.switchProfileTab = tab => {
@@ -1318,68 +1366,421 @@ window.sharePost = id => {
   else alert('Post link: ' + url);
 };
 
+let currentInboxTab = 'primary';
+let inboxSelectMode = false;
+let selectedChatIds = new Set();
+let allInboxThreads = [];
+let mutualFriendsCache = [];
+let activeChatMeta = { isGroup: false, otherUid: '', name: '', members: [], theme: 'default', nickname: '' };
+let activeCallDocId = null;
+let activeCallUnsub = null;
+let localCallStream = null;
+let callMicEnabled = true;
+let callCamEnabled = true;
+let callTimerInterval = null;
+let callSeconds = 0;
+
+async function getMutualFriendsList() {
+  if (!user) return [];
+  const [followingSnap, followersSnap] = await Promise.all([
+    getDocs(collection(db, 'users', user.uid, 'following')),
+    getDocs(collection(db, 'users', user.uid, 'followers'))
+  ]);
+  const followerIds = new Set(followersSnap.docs.map(d => d.id));
+  const mutualIds = followingSnap.docs.map(d => d.id).filter(id => followerIds.has(id) && !blockedSet.has(id));
+  const friends = await Promise.all(mutualIds.map(async uid => {
+    const uSnap = await getDoc(doc(db, 'users', uid));
+    const ud = uSnap.data() || {};
+    return {
+      uid,
+      name: ud.displayName || 'Member',
+      username: ud.username || '',
+      photoURL: ud.photoURL || ''
+    };
+  }));
+  mutualFriendsCache = friends;
+  return friends;
+}
+
+// Circle-wise Friends Notes Bar (24h Notes for Friends Only)
+async function loadFriendsNotesBar(friends) {
+  const bar = $('friendsNotesBar');
+  if (!bar || !user) return;
+  try {
+    const meSnap = await getDoc(doc(db, 'users', user.uid));
+    const md = meSnap.data() || {};
+    const myPhoto = md.photoURL || user.photoURL || '';
+    const myName = md.displayName || user.displayName || 'You';
+
+    const now = Date.now();
+    const myNoteSnap = await getDoc(doc(db, 'notes', user.uid));
+    const myNoteData = (myNoteSnap.exists() && (myNoteSnap.data().expiresAt || 0) > now) ? myNoteSnap.data() : null;
+
+    let html = `
+      <div class="note-item ${myNoteData ? 'has-note' : ''}" onclick="openMyNoteEditor()">
+        <div class="note-bubble">${esc(myNoteData?.text || 'Note...')}</div>
+        <div class="note-av">${myPhoto ? `<img src="${myPhoto}" alt="You">` : esc(myName[0].toUpperCase())}</div>
+        <div class="note-name">Your note</div>
+      </div>`;
+
+    const friendNotes = await Promise.all((friends || []).map(async f => {
+      try {
+        const nSnap = await getDoc(doc(db, 'notes', f.uid));
+        if (nSnap.exists() && (nSnap.data().expiresAt || 0) > now) {
+          return { friend: f, note: nSnap.data() };
+        }
+      } catch (_) {}
+      return null;
+    }));
+
+    friendNotes.filter(Boolean).forEach(({ friend, note }) => {
+      html += `
+        <div class="note-item has-note" onclick="viewFriendNote('${friend.uid}', '${esc(friend.name).replace(/'/g, "\'")}', '${esc(note.text || '').replace(/'/g, "\'")}')">
+          <div class="note-bubble">${esc(note.text || '')}</div>
+          <div class="note-av">${friend.photoURL ? `<img src="${friend.photoURL}" alt="${esc(friend.name)}">` : esc(friend.name[0].toUpperCase())}</div>
+          <div class="note-name">${esc(friend.name)}</div>
+        </div>`;
+    });
+
+    bar.innerHTML = html;
+  } catch (_) {}
+}
+
+window.openMyNoteEditor = async () => {
+  const snap = await getDoc(doc(db, 'notes', user.uid));
+  const existing = (snap.exists() && (snap.data().expiresAt || 0) > Date.now()) ? (snap.data().text || '') : '';
+  $('noteModalTitle').textContent = 'Share a 24h Note (Friends only)';
+  $('noteModalBody').innerHTML = `
+    <input id="myNoteInput" class="field" maxlength="60" value="${esc(existing)}" placeholder="Share what's on your mind (up to 60 chars)...">
+    <div style="display:flex;gap:8px;margin-top:8px">
+      ${existing ? `<button class="btn2 btn-danger" style="flex:1" onclick="deleteMyNote()">Delete Note</button>` : ''}
+      <button class="btn" style="flex:2" onclick="saveMyNote()">Share Note</button>
+    </div>`;
+  $('noteModal').classList.add('show');
+};
+
+window.saveMyNote = async () => {
+  const text = $('myNoteInput')?.value.trim() || '';
+  if (!text) { alert('Write a short note first.'); return; }
+  await setDoc(doc(db, 'notes', user.uid), {
+    uid: user.uid,
+    text,
+    expiresAt: Date.now() + 24 * 60 * 60 * 1000,
+    createdAt: serverTimestamp()
+  });
+  $('noteModal').classList.remove('show');
+  await loadFriendsNotesBar(mutualFriendsCache);
+};
+
+window.deleteMyNote = async () => {
+  await deleteDoc(doc(db, 'notes', user.uid));
+  $('noteModal').classList.remove('show');
+  await loadFriendsNotesBar(mutualFriendsCache);
+};
+
+window.viewFriendNote = (uid, name, text) => {
+  $('noteModalTitle').textContent = `${name}'s Note`;
+  $('noteModalBody').innerHTML = `
+    <div style="padding:14px;border-radius:14px;background:#242424;color:#fff;font-size:15px;margin-bottom:12px">"${esc(text)}"</div>
+    <div style="display:flex;gap:8px">
+      <input id="noteQuickReplyInp" class="field" style="margin:0;flex:1" maxlength="200" placeholder="Reply to ${esc(name)}'s note...">
+      <button class="btn" style="width:auto;padding:0 16px" onclick="replyToFriendNote('${uid}', '${esc(name).replace(/'/g, "\'")}', '${esc(text).replace(/'/g, "\'")}')">Send</button>
+    </div>`;
+  $('noteModal').classList.add('show');
+};
+
+window.replyToFriendNote = async (uid, name, noteText) => {
+  const rep = $('noteQuickReplyInp')?.value.trim();
+  if (!rep) return;
+  const cid = [user.uid, uid].sort().join('_');
+  await addDoc(collection(db, 'chats', cid, 'messages'), {
+    senderId: user.uid,
+    text: `Replied to note "${noteText}": ${rep}`,
+    createdAt: serverTimestamp()
+  });
+  $('noteModal').classList.remove('show');
+  openChat(uid, name);
+};
+
+window.switchInboxTab = tab => {
+  currentInboxTab = tab;
+  ['primary', 'groups', 'requests', 'general'].forEach(t => {
+    $('itab-' + t)?.classList.toggle('active', t === tab);
+  });
+  renderInboxThreads();
+};
+
+window.toggleInboxSelectMode = () => {
+  inboxSelectMode = !inboxSelectMode;
+  selectedChatIds.clear();
+  const bar = $('inboxSelectBar');
+  if (bar) bar.classList.toggle('hidden', !inboxSelectMode);
+  if ($('inboxSelectedCount')) $('inboxSelectedCount').textContent = '0 selected';
+  renderInboxThreads();
+};
+
+window.toggleSelectChatRow = (chatId, el) => {
+  if (selectedChatIds.has(chatId)) selectedChatIds.delete(chatId);
+  else selectedChatIds.add(chatId);
+  if ($('inboxSelectedCount')) $('inboxSelectedCount').textContent = `${selectedChatIds.size} selected`;
+  renderInboxThreads();
+};
+
+window.bulkDeleteSelectedChats = () => {
+  if (!selectedChatIds.size) return;
+  allInboxThreads = allInboxThreads.filter(t => !selectedChatIds.has(t.chatId));
+  toggleInboxSelectMode();
+};
+
+window.filterInboxChats = () => renderInboxThreads();
+
+function renderInboxThreads() {
+  const q = ($('inboxSearchInput')?.value || '').trim().toLowerCase();
+  let items = allInboxThreads.filter(t => {
+    if (currentInboxTab === 'groups') return t.isGroup;
+    if (currentInboxTab === 'primary') return !t.isGroup;
+    if (currentInboxTab === 'requests') return t.isRequest;
+    return true;
+  });
+  if (q) items = items.filter(t => (t.name || '').toLowerCase().includes(q));
+
+  if (!items.length) {
+    $('chatList').innerHTML = `<div style="text-align:center;padding:36px 20px"><b>No ${currentInboxTab === 'groups' ? 'Groups' : 'Messages'} Yet</b><p class="muted small">${currentInboxTab === 'groups' ? 'Tap ✏️ at top-right to create a Group Chat & Group Video Call.' : 'Follow friends and have them follow you back to chat & video call.'}</p></div>`;
+    return;
+  }
+
+  $('chatList').innerHTML = items.map(t => {
+    const sel = selectedChatIds.has(t.chatId);
+    const clickAction = inboxSelectMode
+      ? `toggleSelectChatRow('${t.chatId}')`
+      : (t.isGroup
+          ? `openGroupChat('${t.chatId}', '${esc(t.name).replace(/'/g, "\'")}', ${JSON.stringify(t.members || []).replace(/"/g, '&quot;')})`
+          : `openChat('${t.otherUid}', '${esc(t.name).replace(/'/g, "\'")}', '${esc(t.photoURL || '').replace(/'/g, "\'")}')`);
+    const badge = t.isGroup ? `<span style="font-size:10px;background:#0095f6;color:#fff;padding:1px 6px;border-radius:6px;margin-left:5px">GROUP (${(t.members || []).length})</span>` : '';
+    const checkBox = inboxSelectMode ? `<span style="font-size:18px;margin-right:6px">${sel ? '☑️' : '⬜'}</span>` : '';
+    return `<div class="row" style="cursor:pointer;${sel ? 'background:rgba(0,149,246,0.14)' : ''}" onclick="${clickAction}">
+      <div style="display:flex;align-items:center;gap:12px;min-width:0">
+        ${checkBox}
+        ${avatarHtml(t.photoURL, t.name)}
+        <div style="min-width:0">
+          <div style="display:flex;align-items:center"><b>${esc(t.name)}</b>${badge}</div>
+          <div class="muted small">${t.isGroup ? 'Group chat • Tap to video call all' : 'Active now • Tap to chat & video call'}</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="font-size:18px" onclick="event.stopPropagation();${t.isGroup ? `openGroupChat('${t.chatId}', '${esc(t.name).replace(/'/g, "\'")}', ${JSON.stringify(t.members || []).replace(/"/g, '&quot;')});startCall('video')` : `openChat('${t.otherUid}', '${esc(t.name).replace(/'/g, "\'")}', '${esc(t.photoURL || '').replace(/'/g, "\'")}');startCall('video')`}" title="Video Call">📹</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
 async function loadChats() {
   if (!user) return;
   $('inboxBadge')?.classList.add('hidden');
   $('chatList').innerHTML = '<div class="muted small" style="padding:16px">Loading messages...</div>';
   try {
-    const [followingSnap, followersSnap] = await Promise.all([
-      getDocs(collection(db, 'users', user.uid, 'following')),
-      getDocs(collection(db, 'users', user.uid, 'followers'))
-    ]);
-    const followerIds = new Set(followersSnap.docs.map(d => d.id));
-    const mutualIds = followingSnap.docs.map(d => d.id).filter(id => followerIds.has(id) && !blockedSet.has(id));
+    const meSnap = await getDoc(doc(db, 'users', user.uid));
+    const md = meSnap.data() || {};
+    if ($('inboxUsernameHdr')) $('inboxUsernameHdr').textContent = md.username ? `@${md.username}` : (md.displayName || 'Messages');
 
-    if (!mutualIds.length) {
-      $('chatList').innerHTML = '<div style="text-align:center;padding:36px 20px"><b>No Messages Yet</b><p class="muted small">Follow people and have them follow you back to chat in real time.</p></div>';
-      return;
-    }
+    const friends = await getMutualFriendsList();
+    await loadFriendsNotesBar(friends);
 
-    const cards = await Promise.all(mutualIds.map(async uid => {
-      const uSnap = await getDoc(doc(db, 'users', uid));
-      const ud = uSnap.data() || {};
-      const name = ud.displayName || 'Member';
-      return `<div class="row" style="cursor:pointer" onclick="openChat('${uid}', '${esc(name).replace(/'/g, "\\'")}')">
-        <div style="display:flex;align-items:center;gap:12px">
-          ${avatarHtml(ud.photoURL, name)}
-          <div><b>${esc(name)}</b><div class="muted small">Active now • Tap to chat</div></div>
-        </div>
-        <span class="muted" style="font-size:20px">📷</span>
-      </div>`;
+    const directThreads = friends.map(f => ({
+      chatId: [user.uid, f.uid].sort().join('_'),
+      isGroup: false,
+      isRequest: false,
+      otherUid: f.uid,
+      name: f.name,
+      photoURL: f.photoURL,
+      members: [user.uid, f.uid]
     }));
-    $('chatList').innerHTML = cards.join('');
+
+    let groupThreads = [];
+    try {
+      const gSnap = await getDocs(query(collection(db, 'groupChats'), where('members', 'array-contains', user.uid), limit(30)));
+      groupThreads = gSnap.docs.map(d => {
+        const gd = d.data();
+        return {
+          chatId: d.id,
+          isGroup: true,
+          isRequest: false,
+          otherUid: '',
+          name: gd.name || 'Friends Group',
+          photoURL: '',
+          members: gd.members || []
+        };
+      });
+    } catch (_) {}
+
+    allInboxThreads = [...groupThreads, ...directThreads];
+    renderInboxThreads();
   } catch (e) { $('chatList').innerHTML = `<div class="card muted">Error: ${esc(e.message)}</div>`; }
 }
 
-window.openChat = (otherUid, otherName) => {
-  activeChatId = [user.uid, otherUid].sort().join('_');
-  $('chatTitle').textContent = otherName;
-  $('messages').innerHTML = '<div class="muted small" style="text-align:center">Loading...</div>';
-  go('chat');
+// Compose New 1-on-1 Chat or Group Chat
+window.openNewChatComposer = async () => {
+  const friends = mutualFriendsCache.length ? mutualFriendsCache : await getMutualFriendsList();
+  window._composerPickedUids = new Set();
+  $('groupNameInput').value = '';
+  const list = $('newChatFriendsList');
+  if (!friends.length) {
+    list.innerHTML = '<div class="muted small" style="padding:14px;text-align:center">Follow friends and have them follow you back first.</div>';
+  } else {
+    list.innerHTML = friends.map(f => `
+      <div class="row" style="cursor:pointer" id="cmp-row-${f.uid}" onclick="toggleComposerFriend('${f.uid}')">
+        <div style="display:flex;align-items:center;gap:10px">
+          ${avatarHtml(f.photoURL, f.name)}
+          <div><b>${esc(f.name)}</b>${f.username ? `<div class="muted small">@${esc(f.username)}</div>` : ''}</div>
+        </div>
+        <span id="cmp-chk-${f.uid}" style="font-size:18px">⬜</span>
+      </div>`).join('');
+  }
+  $('newChatModal').classList.add('show');
+};
 
+window.toggleComposerFriend = uid => {
+  const s = window._composerPickedUids || new Set();
+  if (s.has(uid)) s.delete(uid);
+  else s.add(uid);
+  window._composerPickedUids = s;
+  const chk = $('cmp-chk-' + uid);
+  if (chk) chk.textContent = s.has(uid) ? '☑️' : '⬜';
+};
+
+window.confirmNewChatOrGroup = async () => {
+  const picked = Array.from(window._composerPickedUids || []);
+  if (!picked.length) { alert('Select at least 1 friend.'); return; }
+  $('newChatModal').classList.remove('show');
+  if (picked.length === 1 && !$('groupNameInput').value.trim()) {
+    const f = mutualFriendsCache.find(x => x.uid === picked[0]);
+    openChat(picked[0], f?.name || 'Friend', f?.photoURL || '');
+    return;
+  }
+  const gName = $('groupNameInput').value.trim() || 'Friends Group';
+  const members = Array.from(new Set([user.uid, ...picked]));
+  const ref = await addDoc(collection(db, 'groupChats'), {
+    name: gName,
+    members,
+    createdBy: user.uid,
+    createdAt: serverTimestamp()
+  });
+  openGroupChat(ref.id, gName, members);
+};
+
+function bindMessagesStream(chatId) {
   if (chatUnsub) chatUnsub();
-  const q = query(collection(db, 'chats', activeChatId, 'messages'), orderBy('createdAt', 'asc'), limit(100));
+  const q = query(collection(db, 'chats', chatId, 'messages'), orderBy('createdAt', 'asc'), limit(120));
   chatUnsub = onSnapshot(q, snap => {
     const box = $('messages');
     box.innerHTML = snap.docs.map(d => {
       const m = d.data();
       const isMe = m.senderId === user.uid;
       const cls = isMe ? 'me' : 'them';
+      const senderTag = (!isMe && activeChatMeta.isGroup && m.senderName) ? `<div class="xs" style="font-weight:700;opacity:0.75;margin-bottom:2px">${esc(m.senderName)}</div>` : '';
       const imgTag = m.imageData ? `<img src="${m.imageData}" alt="Chat photo">` : '';
       const heartTag = m.liked ? `<span>❤️</span>` : '';
       const actionAttr = isMe
         ? `onclick="unsendMessage('${d.id}')"`
         : `ondblclick="toggleChatHeart('${d.id}', ${!!m.liked})"`;
       const hint = isMe ? '<div class="msg-meta">Tap to unsend ' + heartTag + '</div>' : (m.liked ? '<div class="msg-meta">❤️</div>' : '');
-      return `<div class="msg ${cls}" ${actionAttr}>${imgTag}${esc(m.text || '')}${hint}</div>`;
-    }).join('') || '<div class="muted small" style="text-align:center;margin-top:20px">Say hi 👋 (Double-tap to ❤️, tap yours to unsend)</div>';
+      return `<div class="msg ${cls}" ${actionAttr}>${senderTag}${imgTag}${esc(m.text || '')}${hint}</div>`;
+    }).join('') || '<div class="muted small" style="text-align:center;margin-top:20px">Say hi 👋 • Tap 📹 above for Video Call</div>';
     box.scrollTop = box.scrollHeight;
   });
+}
+
+window.openChat = (otherUid, otherName, otherPhoto = '') => {
+  activeChatId = [user.uid, otherUid].sort().join('_');
+  activeChatMeta = { isGroup: false, otherUid, name: otherName, members: [user.uid, otherUid], theme: 'default', nickname: '' };
+  $('chatTitle').textContent = otherName;
+  $('chatSubtitle').textContent = 'Active now • Tap for details';
+  $('chatHeaderAvatar').innerHTML = otherPhoto ? `<img src="${otherPhoto}" alt="Avatar">` : esc((otherName || 'Q')[0].toUpperCase());
+  $('messages').innerHTML = '<div class="muted small" style="text-align:center">Loading...</div>';
+  go('chat');
+  bindMessagesStream(activeChatId);
+};
+
+window.openGroupChat = (groupId, groupName, members = []) => {
+  activeChatId = groupId;
+  activeChatMeta = { isGroup: true, otherUid: '', name: groupName, members, theme: 'default', nickname: '' };
+  $('chatTitle').textContent = groupName;
+  $('chatSubtitle').textContent = `${members.length} members • Group Video Call ready`;
+  $('chatHeaderAvatar').textContent = '👥';
+  $('messages').innerHTML = '<div class="muted small" style="text-align:center">Loading group messages...</div>';
+  go('chat');
+  bindMessagesStream(activeChatId);
 };
 
 window.closeChat = () => {
   if (chatUnsub) { chatUnsub(); chatUnsub = null; }
+  $('chatExtrasDrawer')?.classList.add('hidden');
   go('inbox');
+};
+
+window.toggleChatExtrasDrawer = () => {
+  $('chatExtrasDrawer')?.classList.toggle('hidden');
+};
+
+window.sendQuickHeart = async () => {
+  if (!activeChatId || !user) return;
+  await addDoc(collection(db, 'chats', activeChatId, 'messages'), {
+    senderId: user.uid,
+    senderName: user.displayName || 'Member',
+    text: '❤️',
+    createdAt: serverTimestamp()
+  });
+};
+
+window.sendQuickChatLocation = async () => {
+  $('chatExtrasDrawer')?.classList.add('hidden');
+  if (!activeChatId || !user) return;
+  await addDoc(collection(db, 'chats', activeChatId, 'messages'), {
+    senderId: user.uid,
+    senderName: user.displayName || 'Member',
+    text: '📍 Shared live location',
+    createdAt: serverTimestamp()
+  });
+};
+
+window.sendQuickSavedReply = async () => {
+  $('chatExtrasDrawer')?.classList.add('hidden');
+  if (!activeChatId || !user) return;
+  await addDoc(collection(db, 'chats', activeChatId, 'messages'), {
+    senderId: user.uid,
+    senderName: user.displayName || 'Member',
+    text: 'Hey! Join on Video Call? 📹',
+    createdAt: serverTimestamp()
+  });
+};
+
+window.openChatDetailsModal = () => {
+  $('cdTitle').textContent = activeChatMeta.name || 'Chat Details';
+  $('chatDetailsBody').innerHTML = `
+    <div class="ig-sheet-top">
+      <button class="ig-qcard" onclick="$('chatDetailsModal').classList.remove('show');startCall('audio')"><span class="ico">📞</span><span>Audio Call</span></button>
+      <button class="ig-qcard" onclick="$('chatDetailsModal').classList.remove('show');startCall('video')"><span class="ico">📹</span><span>Video Call</span></button>
+      <button class="ig-qcard" onclick="$('chatDetailsModal').classList.remove('show');openNewChatComposer()"><span class="ico">👥</span><span>New Group</span></button>
+    </div>
+    <div class="ig-mlist">
+      <div class="ig-mitem" onclick="applyChatThemeColor('#1a1026')"><span>🎨</span><span>Theme: Midnight Purple</span></div>
+      <div class="ig-mitem" onclick="applyChatThemeColor('#0e221b')"><span>🌿</span><span>Theme: Emerald Dark</span></div>
+      <div class="ig-mitem" onclick="applyChatThemeColor('')"><span>🔄</span><span>Theme: Default</span></div>
+      <div class="ig-mitem" onclick="setChatNickname()"><span>✏️</span><span>Set Nickname</span></div>
+    </div>`;
+  $('chatDetailsModal').classList.add('show');
+};
+
+window.applyChatThemeColor = bg => {
+  const box = $('messages');
+  if (box) box.style.background = bg || '';
+  $('chatDetailsModal')?.classList.remove('show');
+};
+
+window.setChatNickname = () => {
+  const nick = prompt('Enter nickname for this chat:', activeChatMeta.name || '');
+  if (nick && nick.trim()) $('chatTitle').textContent = nick.trim();
+  $('chatDetailsModal')?.classList.remove('show');
 };
 
 window.sendMessage = async () => {
@@ -1389,7 +1790,12 @@ window.sendMessage = async () => {
   if (!text) return;
   input.value = '';
   try {
-    await addDoc(collection(db, 'chats', activeChatId, 'messages'), { senderId: user.uid, text, createdAt: serverTimestamp() });
+    await addDoc(collection(db, 'chats', activeChatId, 'messages'), {
+      senderId: user.uid,
+      senderName: user.displayName || 'Member',
+      text,
+      createdAt: serverTimestamp()
+    });
   } catch (e) { alert(e.message); }
 };
 
@@ -1398,10 +1804,216 @@ window.sendChatPhoto = event => {
   if (!file || !activeChatId || !user) return;
   compressImage(file, 700, 0.68, async dataUrl => {
     try {
-      await addDoc(collection(db, 'chats', activeChatId, 'messages'), { senderId: user.uid, text: '', imageData: dataUrl, createdAt: serverTimestamp() });
+      await addDoc(collection(db, 'chats', activeChatId, 'messages'), {
+        senderId: user.uid,
+        senderName: user.displayName || 'Member',
+        text: '',
+        imageData: dataUrl,
+        createdAt: serverTimestamp()
+      });
     } catch (e) { alert(e.message); }
   });
   event.target.value = '';
+};
+
+// =========================================================================
+// 1-ON-1 (USER-TO-USER) & GROUP AUDIO / VIDEO CALLING ENGINE
+// =========================================================================
+function startIncomingCallListener() {
+  if (!user) return;
+  if (window._callListenerUnsub) window._callListenerUnsub();
+  const q = query(collection(db, 'calls'), where('participants', 'array-contains', user.uid), limit(15));
+  window._callListenerUnsub = onSnapshot(q, snap => {
+    const now = Date.now();
+    const ringing = snap.docs
+      .map(d => ({ id: d.id, ...d.data() }))
+      .find(c => c.status === 'ringing' && c.callerId !== user.uid && (now - (c.startedAtMs || now)) < 60000 && activeCallDocId !== d.id);
+
+    const banner = $('incomingCallBanner');
+    if (ringing && banner) {
+      window._pendingIncomingCall = ringing;
+      $('incCallType').textContent = `${ringing.callType === 'video' ? '📹 INCOMING VIDEO CALL' : '📞 INCOMING AUDIO CALL'}${ringing.isGroup ? ' (GROUP)' : ''}`;
+      $('incCallerName').textContent = ringing.isGroup ? `${ringing.chatName} • ${ringing.callerName}` : ringing.callerName;
+      banner.classList.add('show');
+    } else if (banner && !ringing) {
+      banner.classList.remove('show');
+    }
+  });
+}
+
+async function setupLocalMediaForCall(isVideo) {
+  try {
+    if (localCallStream) {
+      localCallStream.getTracks().forEach(t => t.stop());
+      localCallStream = null;
+    }
+    localCallStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: isVideo });
+  } catch (_) {
+    localCallStream = null;
+  }
+}
+
+function renderCallParticipantsGrid(callData) {
+  const grid = $('callParticipantsGrid');
+  if (!grid) return;
+  const isVideo = callData.callType === 'video';
+  const joinedSet = new Set(callData.joinedUids || [callData.callerId]);
+  const allP = callData.participants || [user.uid];
+
+  grid.innerHTML = allP.map(uid => {
+    const isSelf = uid === user.uid;
+    const isJoined = joinedSet.has(uid);
+    const label = isSelf ? 'You' : (callData.participantNames?.[uid] || (callData.isGroup ? 'Group Member' : callData.chatName || 'Friend'));
+    const statusSub = isJoined ? 'Connected' : 'Ringing...';
+    return `<div class="call-tile" id="call-tile-${uid}">
+      ${isSelf && isVideo && callCamEnabled ? `<video id="selfCallVideo" autoplay muted playsinline></video>` : `<div style="width:64px;height:64px;border-radius:50%;background:#263248;display:grid;place-items:center;font-size:26px;font-weight:800">${esc(label[0]?.toUpperCase() || 'U')}</div>`}
+      <div class="call-tile-label">${esc(label)} • ${statusSub}</div>
+    </div>`;
+  }).join('');
+
+  if (isVideo && callCamEnabled && localCallStream) {
+    const vEl = $('selfCallVideo');
+    if (vEl) vEl.srcObject = localCallStream;
+  }
+}
+
+window.startCall = async (callType = 'video') => {
+  if (!activeChatId || !user) return;
+  const isVideo = callType === 'video';
+  callMicEnabled = true;
+  callCamEnabled = isVideo;
+  $('btnCallMic')?.classList.remove('off');
+  $('btnCallCam')?.classList.toggle('off', !isVideo);
+
+  const meSnap = await getDoc(doc(db, 'users', user.uid));
+  const myName = meSnap.data()?.displayName || user.displayName || 'Member';
+  const participants = activeChatMeta.isGroup
+    ? Array.from(new Set([user.uid, ...(activeChatMeta.members || [])]))
+    : [user.uid, activeChatMeta.otherUid];
+
+  const participantNames = { [user.uid]: myName };
+  if (!activeChatMeta.isGroup && activeChatMeta.otherUid) {
+    participantNames[activeChatMeta.otherUid] = activeChatMeta.name;
+  } else {
+    mutualFriendsCache.forEach(f => { participantNames[f.uid] = f.name; });
+  }
+
+  await setupLocalMediaForCall(isVideo);
+
+  const callPayload = {
+    chatId: activeChatId,
+    chatName: activeChatMeta.name || 'Chat',
+    isGroup: !!activeChatMeta.isGroup,
+    callType,
+    callerId: user.uid,
+    callerName: myName,
+    participants,
+    participantNames,
+    joinedUids: [user.uid],
+    status: 'ringing',
+    startedAtMs: Date.now(),
+    createdAt: serverTimestamp()
+  };
+
+  const cRef = await addDoc(collection(db, 'calls'), callPayload);
+  activeCallDocId = cRef.id;
+
+  // Post call notification message inside the chat / group thread
+  await addDoc(collection(db, 'chats', activeChatId, 'messages'), {
+    senderId: user.uid,
+    senderName: myName,
+    text: `${isVideo ? '📹 Started a video call' : '📞 Started an audio call'}${activeChatMeta.isGroup ? ' with the group' : ''}`,
+    createdAt: serverTimestamp()
+  });
+
+  openCallOverlay(cRef.id, callPayload);
+};
+
+function openCallOverlay(callId, initialData) {
+  $('callModeBadge').textContent = `${initialData.callType === 'video' ? '📹 VIDEO CALL' : '📞 AUDIO CALL'}${initialData.isGroup ? ' • GROUP' : ''}`;
+  $('callTitleName').textContent = initialData.isGroup ? initialData.chatName : (initialData.callerId === user.uid ? initialData.chatName : initialData.callerName);
+  $('callStatusText').textContent = initialData.isGroup ? `Ringing ${initialData.participants.length} group members...` : 'Ringing...';
+  $('callOverlay').classList.add('show');
+  renderCallParticipantsGrid(initialData);
+
+  if (callTimerInterval) clearInterval(callTimerInterval);
+  callSeconds = 0;
+
+  if (activeCallUnsub) activeCallUnsub();
+  activeCallUnsub = onSnapshot(doc(db, 'calls', callId), snap => {
+    if (!snap.exists()) { cleanupCallUI(); return; }
+    const data = snap.data();
+    if (data.status === 'ended') {
+      $('callStatusText').textContent = 'Call ended';
+      setTimeout(() => cleanupCallUI(), 700);
+      return;
+    }
+    renderCallParticipantsGrid(data);
+    const joinedCount = (data.joinedUids || []).length;
+    if (joinedCount >= 2 && !callTimerInterval) {
+      callTimerInterval = setInterval(() => {
+        callSeconds++;
+        const m = String(Math.floor(callSeconds / 60)).padStart(2, '0');
+        const s = String(callSeconds % 60).padStart(2, '0');
+        $('callStatusText').textContent = data.isGroup ? `${joinedCount} in call • ${m}:${s}` : `Connected • ${m}:${s}`;
+      }, 1000);
+    }
+  });
+}
+
+window.acceptIncomingCall = async () => {
+  const c = window._pendingIncomingCall;
+  $('incomingCallBanner')?.classList.remove('show');
+  if (!c) return;
+  activeCallDocId = c.id;
+  callMicEnabled = true;
+  callCamEnabled = c.callType === 'video';
+  await setupLocalMediaForCall(callCamEnabled);
+  const nextJoined = Array.from(new Set([...(c.joinedUids || []), user.uid]));
+  await updateDoc(doc(db, 'calls', c.id), { status: 'active', joinedUids: nextJoined });
+  openCallOverlay(c.id, { ...c, status: 'active', joinedUids: nextJoined });
+};
+
+window.declineIncomingCall = async () => {
+  const c = window._pendingIncomingCall;
+  $('incomingCallBanner')?.classList.remove('show');
+  if (!c) return;
+  if (!c.isGroup) {
+    await updateDoc(doc(db, 'calls', c.id), { status: 'ended' });
+  }
+  window._pendingIncomingCall = null;
+};
+
+window.toggleCallMic = () => {
+  callMicEnabled = !callMicEnabled;
+  $('btnCallMic')?.classList.toggle('off', !callMicEnabled);
+  if (localCallStream) localCallStream.getAudioTracks().forEach(t => { t.enabled = callMicEnabled; });
+};
+
+window.toggleCallCam = () => {
+  callCamEnabled = !callCamEnabled;
+  $('btnCallCam')?.classList.toggle('off', !callCamEnabled);
+  if (localCallStream) localCallStream.getVideoTracks().forEach(t => { t.enabled = callCamEnabled; });
+};
+
+window.toggleCallSpeaker = () => {
+  $('btnCallSpeaker')?.classList.toggle('off');
+};
+
+function cleanupCallUI() {
+  if (activeCallUnsub) { activeCallUnsub(); activeCallUnsub = null; }
+  if (callTimerInterval) { clearInterval(callTimerInterval); callTimerInterval = null; }
+  if (localCallStream) { localCallStream.getTracks().forEach(t => t.stop()); localCallStream = null; }
+  activeCallDocId = null;
+  $('callOverlay')?.classList.remove('show');
+}
+
+window.endActiveCall = async () => {
+  const cid = activeCallDocId;
+  cleanupCallUI();
+  if (cid) {
+    try { await updateDoc(doc(db, 'calls', cid), { status: 'ended' }); } catch (_) {}
+  }
 };
 
 function esc(s) {
