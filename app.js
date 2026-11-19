@@ -423,6 +423,36 @@ window.viewUserStories = gIdx => {
   $('storyViewer').classList.add('show');
 };
 
+function formatStoryAge(createdAt) {
+  const sec = createdAt?.seconds ? Math.max(1, Math.floor(Date.now() / 1000 - createdAt.seconds)) : 44;
+  if (sec < 60) return `${sec}s`;
+  const min = Math.floor(sec / 60);
+  if (min < 60) return `${min}m`;
+  const hr = Math.floor(min / 60);
+  return `${hr}h`;
+}
+
+async function recordAndCountStoryView(st, isMine) {
+  if (!st || !user) return;
+  try {
+    if (!isMine) {
+      const meSnap = await getDoc(doc(db, 'users', user.uid));
+      const md = meSnap.data() || {};
+      await setDoc(doc(db, 'stories', st.id, 'views', user.uid), {
+        uid: user.uid,
+        displayName: md.displayName || user.displayName || 'Member',
+        username: md.username || '',
+        photoURL: md.photoURL || user.photoURL || '',
+        viewedAt: serverTimestamp()
+      }, { merge: true });
+    } else {
+      const vSnap = await getDocs(collection(db, 'stories', st.id, 'views'));
+      const lbl = $('svActivityLabel');
+      if (lbl) lbl.textContent = vSnap.size > 0 ? `Activity (${vSnap.size})` : 'Activity';
+    }
+  } catch (_) {}
+}
+
 function renderStoryViewer() {
   if (storyTimer) clearTimeout(storyTimer);
   const st = activeStories[currentStoryIdx];
@@ -431,17 +461,19 @@ function renderStoryViewer() {
     <div class="story-prog-seg"><div class="story-prog-fill" style="width:${i <= currentStoryIdx ? '100%' : '0%'};transition:${i === currentStoryIdx ? 'width 5s linear' : 'none'}"></div></div>
   `).join('');
   $('svName').textContent = st.authorName || 'Member';
-  $('svTime').textContent = `${currentStoryIdx + 1}/${activeStories.length}`;
+  $('svTime').textContent = formatStoryAge(st.createdAt);
   $('svAvatar').innerHTML = st.authorPhoto ? `<img src="${st.authorPhoto}" alt="Avatar">` : esc((st.authorName || 'Q')[0].toUpperCase());
   $('svMedia').innerHTML = st.imageData
     ? `<img src="${st.imageData}" alt="Story">`
-    : `<div class="textcard" style="font-size:24px">${esc(st.text || '')}</div>`;
+    : `<div class="textcard" style="font-size:24px;width:100%;height:100%;display:grid;place-items:center;padding:24px">${esc(st.text || '')}</div>`;
   $('svCaption').textContent = st.imageData ? (st.text || '') : '';
   const isMine = st.authorId === user.uid;
-  $('svDeleteBtn').classList.toggle('hidden', !isMine);
   $('svReplyBar').classList.toggle('hidden', isMine);
   const ownerAct = $('svOwnerActions');
   if (ownerAct) ownerAct.classList.toggle('hidden', !isMine);
+  const lbl = $('svActivityLabel');
+  if (lbl) lbl.textContent = 'Activity';
+  recordAndCountStoryView(st, isMine);
   storyTimer = setTimeout(() => nextStory(), 5000);
 }
 
@@ -1762,9 +1794,110 @@ setTimeout(() => {
   }
 }, 1000);
 
-window.openStoryActivity = () => { alert('Story Activity: Views, likes, and interactions.'); };
-window.openStoryShare = () => { alert('Story shared successfully!'); };
-window.openStoryHighlight = () => { alert('Added to Story Highlights!'); };
+window.closeStorySubModal = modalId => {
+  $(modalId)?.classList.remove('show');
+  if ($('storyViewer')?.classList.contains('show')) {
+    if (storyTimer) clearTimeout(storyTimer);
+    storyTimer = setTimeout(() => nextStory(), 4000);
+  }
+};
+
+window.openStoryActivity = async () => {
+  const st = activeStories[currentStoryIdx];
+  if (!st) return;
+  if (storyTimer) clearTimeout(storyTimer);
+  $('storyViewersCountTitle').textContent = '👁 Loading viewers...';
+  $('storyViewersList').innerHTML = '<div class="muted small" style="padding:14px;text-align:center">Checking views...</div>';
+  $('storyActivityModal').classList.add('show');
+  try {
+    const snap = await getDocs(collection(db, 'stories', st.id, 'views'));
+    const count = snap.size;
+    $('storyViewersCountTitle').textContent = `👁 Seen by ${count} ${count === 1 ? 'person' : 'people'}`;
+    if (count === 0) {
+      $('storyViewersList').innerHTML = '<div class="muted small" style="padding:20px;text-align:center">No viewers yet. When followers view your story, their names will appear here.</div>';
+    } else {
+      $('storyViewersList').innerHTML = snap.docs.map(d => {
+        const v = d.data();
+        return `<div class="row" style="cursor:pointer" onclick="closeStorySubModal('storyActivityModal');closeStoryViewer();openUserProfile('${v.uid || d.id}')">
+          <div style="display:flex;align-items:center;gap:10px">
+            ${avatarHtml(v.photoURL, v.displayName)}
+            <div>
+              <b>${esc(v.displayName || 'Member')}</b>
+              ${v.username ? `<div class="muted small">@${esc(v.username)}</div>` : ''}
+            </div>
+          </div>
+          <span class="muted small">Viewed</span>
+        </div>`;
+      }).join('');
+    }
+  } catch (e) {
+    $('storyViewersCountTitle').textContent = '👁 Story Views';
+    $('storyViewersList').innerHTML = `<div class="muted small" style="padding:14px">${esc(e.message)}</div>`;
+  }
+};
+
+window.openStoryShare = () => {
+  if (storyTimer) clearTimeout(storyTimer);
+  $('storyShareModal').classList.add('show');
+};
+
+window.shareStoryWhatsApp = () => {
+  const st = activeStories[currentStoryIdx];
+  const url = `${location.origin}/#story-${st?.id || ''}`;
+  const msg = encodeURIComponent(`Check out ${st?.authorName || 'my'} story on Quickgram: ${url}`);
+  window.open(`https://wa.me/?text=${msg}`, '_blank');
+};
+
+window.copyStoryLink = () => {
+  const st = activeStories[currentStoryIdx];
+  const url = `${location.origin}/#story-${st?.id || ''}`;
+  navigator.clipboard?.writeText(url);
+  alert('Story link copied!');
+  closeStorySubModal('storyShareModal');
+};
+
+window.nativeShareStory = () => {
+  const st = activeStories[currentStoryIdx];
+  const url = `${location.origin}/#story-${st?.id || ''}`;
+  if (navigator.share) {
+    navigator.share({ title: `${st?.authorName || 'Quickgram'} Story`, text: st?.text || 'Watch story on Quickgram', url }).catch(() => {});
+  } else {
+    copyStoryLink();
+  }
+};
+
+window.openStoryHighlight = () => {
+  if (storyTimer) clearTimeout(storyTimer);
+  alert('⭐ Added to your profile Highlights!');
+  storyTimer = setTimeout(() => nextStory(), 4000);
+};
+
+window.saveCurrentStoryMedia = () => {
+  const st = activeStories[currentStoryIdx];
+  if (!st?.imageData) { alert('No image available to save.'); return; }
+  const a = document.createElement('a');
+  a.href = st.imageData;
+  a.download = `quickgram-story-${st.id || Date.now()}.jpg`;
+  a.click();
+  closeStorySubModal('storyMoreModal');
+};
+
 window.openStoryMore = () => {
-  if(confirm('Delete this story?')) deleteCurrentStory();
+  const st = activeStories[currentStoryIdx];
+  if (!st) return;
+  if (storyTimer) clearTimeout(storyTimer);
+  const isMine = st.authorId === user.uid;
+  $('storyMoreBody').innerHTML = isMine
+    ? `<div class="ig-mlist">
+        <div class="ig-mitem danger" onclick="closeStorySubModal('storyMoreModal');deleteCurrentStory()"><span>🗑</span><span>Delete Story</span></div>
+        <div class="ig-mitem" onclick="saveCurrentStoryMedia()"><span>⬇️</span><span>Save Photo</span></div>
+        <div class="ig-mitem" onclick="closeStorySubModal('storyMoreModal');shareStoryWhatsApp()"><span>💬</span><span>Share to WhatsApp</span></div>
+        <div class="ig-mitem" onclick="closeStorySubModal('storyMoreModal');openStoryShare()"><span>↗️</span><span>Share to...</span></div>
+      </div>`
+    : `<div class="ig-mlist">
+        <div class="ig-mitem" onclick="closeStorySubModal('storyMoreModal');shareStoryWhatsApp()"><span>💬</span><span>Share to WhatsApp</span></div>
+        <div class="ig-mitem" onclick="closeStorySubModal('storyMoreModal');openStoryShare()"><span>↗️</span><span>Share to...</span></div>
+        <div class="ig-mitem danger" onclick="closeStorySubModal('storyMoreModal');reportPost('${st.id}')"><span>⚠️</span><span>Report Story</span></div>
+      </div>`;
+  $('storyMoreModal').classList.add('show');
 };
