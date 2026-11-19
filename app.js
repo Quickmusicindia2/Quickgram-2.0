@@ -329,6 +329,17 @@ let groupedStoryUsers = [], currentUserGroupIdx = 0;
 async function loadStories() {
   if (!user) return;
   try {
+    let myProfilePhoto = user.photoURL || '';
+    let myProfileName = user.displayName || 'Your story';
+    try {
+      const meDoc = await getDoc(doc(db, 'users', user.uid));
+      if (meDoc.exists()) {
+        const md = meDoc.data() || {};
+        myProfilePhoto = md.photoURL || myProfilePhoto;
+        myProfileName = md.displayName || myProfileName;
+      }
+    } catch (_) {}
+
     const following = await getDocs(collection(db, 'users', user.uid, 'following'));
     const ids = [user.uid, ...following.docs.map(x => x.id)].filter(id => !blockedSet.has(id));
     const now = Date.now();
@@ -363,12 +374,13 @@ async function loadStories() {
     let myGrp;
     if (myGrpIdx !== -1) {
       myGrp = groups.splice(myGrpIdx, 1)[0];
+      if (!myGrp.authorPhoto && myProfilePhoto) myGrp.authorPhoto = myProfilePhoto;
       groups.unshift(myGrp);
     } else {
       myGrp = {
         authorId: user.uid,
-        authorName: 'Your story',
-        authorPhoto: '',
+        authorName: myProfileName,
+        authorPhoto: myProfilePhoto,
         stories: []
       };
       groups.unshift(myGrp);
