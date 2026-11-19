@@ -1,4 +1,4 @@
-package com.quickgram.app;
+package com.quickmusicindia.quickgram;
 
 import android.Manifest;
 import android.content.pm.PackageManager;
