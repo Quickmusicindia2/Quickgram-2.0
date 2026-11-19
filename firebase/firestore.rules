@@ -86,8 +86,33 @@ service cloud.firestore {
       allow delete: if signedIn() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
     }
 
+    match /notes/{noteUserId} {
+      allow read: if signedIn();
+      allow create, update, delete: if signedIn() && request.auth.uid == noteUserId;
+    }
+
+    match /groupChats/{groupId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+      allow create: if signedIn() && request.auth.uid in request.resource.data.members;
+      allow update, delete: if signedIn() && request.auth.uid in resource.data.members;
+    }
+
+    match /calls/{callId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.participants;
+      allow create: if signedIn() && request.auth.uid in request.resource.data.participants;
+      allow update: if signedIn() && request.auth.uid in resource.data.participants;
+
+      match /candidates/{candidateId} {
+        allow read, create: if signedIn();
+      }
+    }
+
     match /chats/{chatId}/messages/{msgId} {
-      allow read, create, update: if signedIn() && chatId.matches('.*' + request.auth.uid + '.*');
+      allow read, create, update: if signedIn() && (
+        chatId.matches('.*' + request.auth.uid + '.*') ||
+        (exists(/databases/$(database)/documents/groupChats/$(chatId)) &&
+         request.auth.uid in get(/databases/$(database)/documents/groupChats/$(chatId)).data.members)
+      );
       allow delete: if signedIn() && resource.data.senderId == request.auth.uid;
     }
 
