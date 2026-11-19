@@ -281,49 +281,360 @@ function avatarHtml(photoURL, name, cls = 'avatar') {
     : `<div class="${cls}">${esc((name || 'Q')[0].toUpperCase())}</div>`;
 }
 
-// Stories with Progress Bar & Direct Reply
-window.openCreateStory = () => {
-  selectedStoryData = ''; $('storyInput').value = ''; $('storyTextInput').value = '';
-  $('createStoryModal').classList.add('show');
+// Instagram-Style Story Gallery, Video Support & Fullscreen Story Editor
+let selectedStoryMediaType = 'image'; // 'image' | 'video' | 'text'
+let selectedStoryVideoData = '';
+let selectedStoryFilterCss = 'none';
+let selectedStoryFilterName = 'Normal';
+let selectedStoryMusic = '';
+let selectedStoryMention = '';
+let storyAiLabelEnabled = false;
+
+const STORY_FILTERS = [
+  { name: 'Normal', css: 'none' },
+  { name: 'Bright', css: 'brightness(1.18) contrast(1.06)' },
+  { name: 'Warm', css: 'sepia(0.28) saturate(1.3)' },
+  { name: 'Vignette', css: 'contrast(1.16) brightness(0.92)' },
+  { name: 'Bliss', css: 'saturate(1.45) brightness(1.06)' },
+  { name: 'Prism', css: 'hue-rotate(25deg) contrast(1.12)' },
+  { name: 'B&W', css: 'grayscale(1) contrast(1.15)' }
+];
+
+const STORY_TRACKS = [
+  'Kesariya — Arijit Singh',
+  'Perfect — Ed Sheeran',
+  'Raataan Lambiyan — Jubin Nautiyal',
+  'Night Changes — One Direction',
+  'Tum Hi Ho — Arijit Singh',
+  'Lofi Chill Beats — Quickgram Audio'
+];
+
+function renderStoryFilterStrip() {
+  const strip = $('seFilterStrip');
+  if (!strip) return;
+  strip.innerHTML = STORY_FILTERS.map(f => `
+    <div class="se-fitem ${selectedStoryFilterName === f.name ? 'active' : ''}" onclick="applyStoryFilter('${f.name}', '${f.css}')">
+      <div class="se-fcircle" style="filter:${f.css === 'none' ? 'none' : f.css}">${esc(f.name.slice(0, 3))}</div>
+      <div class="se-fname">${esc(f.name)}</div>
+    </div>
+  `).join('');
+}
+
+function renderStoryMusicList() {
+  const box = $('storyMusicList');
+  if (!box) return;
+  box.innerHTML = STORY_TRACKS.map(track => {
+    const active = selectedStoryMusic === track;
+    return `<div class="se-music-row ${active ? 'selected' : ''}" onclick="selectStoryMusicTrack('${esc(track).replace(/'/g, "\'")}')">
+      <span>🎵 <b>${esc(track)}</b></span>
+      <span style="font-size:12px;color:#4da6ff">${active ? '✓ Added' : 'Add'}</span>
+    </div>`;
+  }).join('');
+}
+
+function refreshStoryEditorCanvas() {
+  const box = $('seMediaBox');
+  if (!box) return;
+  const flt = selectedStoryFilterCss || 'none';
+  if (selectedStoryMediaType === 'video' && selectedStoryVideoData) {
+    box.innerHTML = `<video src="${selectedStoryVideoData}" autoplay loop playsinline class="se-media" style="filter:${flt}"></video>`;
+  } else if (selectedStoryMediaType === 'image' && selectedStoryData) {
+    box.innerHTML = `<img src="${selectedStoryData}" alt="Story Preview" class="se-media" style="filter:${flt}">`;
+  } else {
+    const txt = $('storyTextInput')?.value.trim() || 'Tap Aa to write your story';
+    box.innerHTML = `<div class="textcard" style="width:100%;height:100%;display:grid;place-items:center;padding:24px;font-size:24px;filter:${flt}">${esc(txt)}</div>`;
+  }
+  syncStoryTextOverlay();
+  syncStoryBadges();
+}
+
+function syncStoryTextOverlay() {
+  const el = $('seTextOverlay');
+  if (!el) return;
+  const txt = $('storyTextInput')?.value.trim() || '';
+  if (txt && selectedStoryMediaType !== 'text') {
+    el.textContent = txt;
+    el.classList.remove('hidden');
+  } else {
+    el.classList.add('hidden');
+  }
+}
+
+function syncStoryBadges() {
+  const mEl = $('seMusicOverlay');
+  const mLbl = $('seMusicLabel');
+  if (mEl && mLbl) {
+    if (selectedStoryMusic) { mLbl.textContent = selectedStoryMusic; mEl.classList.remove('hidden'); }
+    else { mEl.classList.add('hidden'); }
+  }
+  const uEl = $('seMentionOverlay');
+  const uLbl = $('seMentionLabel');
+  if (uEl && uLbl) {
+    if (selectedStoryMention) { uLbl.textContent = selectedStoryMention.replace(/^@/, ''); uEl.classList.remove('hidden'); }
+    else { uEl.classList.add('hidden'); }
+  }
+  const aiEl = $('seAiLabelBadge');
+  if (aiEl) {
+    aiEl.classList.toggle('hidden', !storyAiLabelEnabled);
+  }
+}
+
+window.closeStoryGallery = () => {
+  $('createStoryModal')?.classList.remove('show');
 };
 
-window.handleStorySelect = event => {
-  const file = event.target.files?.[0];
-  if (!file) return;
-  compressImage(file, 800, 0.7, dataUrl => {
-    selectedStoryData = dataUrl;
-    alert('Story photo ready! Tap "Your story".');
+window.closeStoryEditorSubPanels = () => {
+  ['sePanelText', 'sePanelSticker', 'sePanelMention', 'sePanelMusic', 'sePanelMore'].forEach(id => {
+    $(id)?.classList.add('hidden');
   });
 };
 
+window.toggleStoryEditorPanel = panelKey => {
+  const map = {
+    text: 'sePanelText',
+    sticker: 'sePanelSticker',
+    mention: 'sePanelMention',
+    music: 'sePanelMusic',
+    more: 'sePanelMore'
+  };
+  const targetId = map[panelKey];
+  if (!targetId) return;
+  const targetEl = $(targetId);
+  const wasOpen = targetEl && !targetEl.classList.contains('hidden');
+  closeStoryEditorSubPanels();
+  if (!wasOpen && targetEl) {
+    targetEl.classList.remove('hidden');
+    if (panelKey === 'music') renderStoryMusicList();
+    if (panelKey === 'mention') searchStoryMentionUsers($('storyMentionInput')?.value || '');
+    if (panelKey === 'text') $('storyTextInput')?.focus();
+  }
+};
+
+window.applyStoryFilter = (name, css) => {
+  selectedStoryFilterName = name;
+  selectedStoryFilterCss = css;
+  renderStoryFilterStrip();
+  refreshStoryEditorCanvas();
+};
+
+window.selectStoryMusicTrack = track => {
+  selectedStoryMusic = (selectedStoryMusic === track) ? '' : track;
+  renderStoryMusicList();
+  syncStoryBadges();
+};
+
+window.setCustomStoryMusic = val => {
+  selectedStoryMusic = val.trim();
+  syncStoryBadges();
+};
+
+window.insertStorySticker = stickerTxt => {
+  const inp = $('storyTextInput');
+  if (inp) {
+    inp.value = (inp.value ? inp.value + ' ' : '') + stickerTxt;
+  }
+  closeStoryEditorSubPanels();
+  refreshStoryEditorCanvas();
+};
+
+window.searchStoryMentionUsers = async q => {
+  const clean = (q || '').trim().replace(/^@/, '').toLowerCase();
+  const box = $('storyMentionResults');
+  if (!box) return;
+  try {
+    const snap = await getDocs(query(collection(db, 'users'), limit(25)));
+    const matches = snap.docs
+      .map(d => ({ id: d.id, ...d.data() }))
+      .filter(u => u.id !== user?.uid && (!clean || (u.username || '').toLowerCase().includes(clean) || (u.displayName || '').toLowerCase().includes(clean)))
+      .slice(0, 8);
+    if (!matches.length) {
+      box.innerHTML = '<div class="muted small" style="padding:8px">No matching users.</div>';
+      return;
+    }
+    box.innerHTML = matches.map(u => {
+      const handle = u.username || u.displayName || 'user';
+      return `<div class="se-music-row" onclick="pickStoryMention('@${esc(handle).replace(/'/g, "\'")}')">
+        <span><b>@${esc(handle)}</b> <span class="muted small">${esc(u.displayName || '')}</span></span>
+        <span style="color:#4da6ff;font-size:12px">Mention</span>
+      </div>`;
+    }).join('');
+  } catch (_) {}
+};
+
+window.pickStoryMention = handle => {
+  selectedStoryMention = handle.replace(/^@/, '');
+  closeStoryEditorSubPanels();
+  syncStoryBadges();
+};
+
+window.toggleStoryAiLabel = () => {
+  storyAiLabelEnabled = !storyAiLabelEnabled;
+  const st = $('seAiLabelStatus');
+  if (st) st.textContent = storyAiLabelEnabled ? 'ON' : 'OFF';
+  syncStoryBadges();
+};
+
+window.openStoryEditor = (mode, payloadData = '') => {
+  selectedStoryMediaType = mode;
+  selectedStoryData = mode === 'image' ? payloadData : '';
+  selectedStoryVideoData = mode === 'video' ? payloadData : '';
+  selectedStoryFilterCss = 'none';
+  selectedStoryFilterName = 'Normal';
+  selectedStoryMusic = '';
+  selectedStoryMention = '';
+  storyAiLabelEnabled = false;
+  if ($('seAiLabelStatus')) $('seAiLabelStatus').textContent = 'OFF';
+  if ($('storyCustomMusicInput')) $('storyCustomMusicInput').value = '';
+  if ($('storyMentionInput')) $('storyMentionInput').value = '';
+  closeStoryGallery();
+  closeStoryEditorSubPanels();
+  renderStoryFilterStrip();
+  refreshStoryEditorCanvas();
+  $('storyEditorModal').classList.add('show');
+};
+
+window.backToStoryGallery = () => {
+  $('storyEditorModal')?.classList.remove('show');
+  $('createStoryModal')?.classList.add('show');
+};
+
+window.openTextOnlyStoryEditor = () => {
+  $('storyTextInput').value = '';
+  openStoryEditor('text', '');
+  toggleStoryEditorPanel('text');
+};
+
+window.openCreateStory = async () => {
+  selectedStoryData = '';
+  selectedStoryVideoData = '';
+  selectedStoryMediaType = 'image';
+  if ($('storyMediaInput')) $('storyMediaInput').value = '';
+  if ($('storyTextInput')) $('storyTextInput').value = '';
+
+  const grid = $('storyGalleryGrid');
+  if (grid) {
+    const presets = [];
+    try {
+      const pSnap = await getDocs(query(collection(db, 'posts'), limit(12)));
+      pSnap.docs.forEach(d => {
+        const pd = d.data();
+        if (pd.imageData) presets.push({ type: 'image', src: pd.imageData, label: 'Photo' });
+      });
+    } catch (_) {}
+    try {
+      const rSnap = await getDocs(query(collection(db, 'reels'), limit(8)));
+      rSnap.docs.forEach(d => {
+        const rd = d.data();
+        if (rd.mediaType === 'video' && rd.mediaData) presets.push({ type: 'video', src: rd.mediaData, label: 'Video' });
+      });
+    } catch (_) {}
+
+    if (!presets.length) {
+      grid.innerHTML = '<div class="muted small" style="grid-column:1/-1;padding:24px;text-align:center">Tap <b>Gallery</b> at top-right to select a Photo or Video from your phone.</div>';
+    } else {
+      grid.innerHTML = presets.map((item, idx) => {
+        const mediaEl = item.type === 'video'
+          ? `<video src="${item.src}" muted playsinline></video><div class="sg-vid-badge">▶ VIDEO</div>`
+          : `<img src="${item.src}" alt="Gallery item">`;
+        return `<div class="sg-tile" onclick="selectGalleryPreset(${idx})">${mediaEl}</div>`;
+      }).join('');
+      window._storyGalleryPresets = presets;
+    }
+  }
+  $('createStoryModal').classList.add('show');
+};
+
+window.selectGalleryPreset = idx => {
+  const item = (window._storyGalleryPresets || [])[idx];
+  if (!item) return;
+  openStoryEditor(item.type, item.src);
+};
+
+window.handleStoryMediaSelect = async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  if (file.type.startsWith('video/')) {
+    try {
+      const vidUrl = await compressVideoToDataUrl(file, 30);
+      openStoryEditor('video', vidUrl);
+    } catch (e) {
+      alert('Video error: ' + e.message);
+    }
+  } else {
+    compressImage(file, 900, 0.78, dataUrl => {
+      openStoryEditor('image', dataUrl);
+    });
+  }
+};
+
+window.buildCurrentStoryDraft = () => {
+  const baseText = $('storyTextInput')?.value.trim() || '';
+  const parts = [];
+  if (baseText) parts.push(baseText);
+  if (selectedStoryMention) parts.push(`@${selectedStoryMention}`);
+  if (selectedStoryMusic) parts.push(`🎵 ${selectedStoryMusic}`);
+  if (storyAiLabelEnabled) parts.push('✨ AI label');
+  return {
+    id: 'draft_' + Date.now(),
+    imageData: selectedStoryMediaType === 'image' ? selectedStoryData : (selectedStoryMediaType === 'video' ? selectedStoryVideoData : ''),
+    videoData: selectedStoryMediaType === 'video' ? selectedStoryVideoData : '',
+    mediaType: selectedStoryMediaType,
+    filterCss: selectedStoryFilterCss,
+    text: parts.join(' • ')
+  };
+};
+
 window.publishStory = async () => {
-  const text = $('storyTextInput').value.trim();
-  if (!selectedStoryData && !text) { alert('Choose a photo or write text for your story.'); return; }
-  $('publishStoryBtn').disabled = true;
+  const baseText = $('storyTextInput')?.value.trim() || '';
+  const extraParts = [];
+  if (selectedStoryMention) extraParts.push(`@${selectedStoryMention}`);
+  if (selectedStoryMusic) extraParts.push(`🎵 ${selectedStoryMusic}`);
+  if (storyAiLabelEnabled) extraParts.push('✨ AI label');
+  const combinedText = [baseText, ...extraParts].filter(Boolean).join(' • ');
+
+  const hasMedia = (selectedStoryMediaType === 'image' && !!selectedStoryData) || (selectedStoryMediaType === 'video' && !!selectedStoryVideoData);
+  if (!hasMedia && !combinedText) {
+    alert('Choose a photo/video or write text for your story.');
+    return;
+  }
+
+  const btn = $('publishStoryBtn');
+  if (btn) btn.disabled = true;
   const toast = $('storyUploadToast');
   const prog = $('storyUploadProg');
-  if(toast) toast.classList.remove('hidden');
-  if(prog) prog.textContent = '15%';
+  if (toast) toast.classList.remove('hidden');
+  if (prog) prog.textContent = '20%';
   try {
-    if(prog) prog.textContent = '45%';
+    if (prog) prog.textContent = '55%';
     const me = await getDoc(doc(db, 'users', user.uid));
     const md = me.data() || {};
-    if(prog) prog.textContent = '75%';
+    if (prog) prog.textContent = '80%';
     await addDoc(collection(db, 'stories'), {
       authorId: user.uid,
       authorName: md.displayName || user.displayName || 'Member',
       authorPhoto: md.photoURL || user.photoURL || '',
-      imageData: selectedStoryData || '',
-      text,
+      mediaType: selectedStoryMediaType,
+      imageData: selectedStoryMediaType === 'image' ? (selectedStoryData || '') : '',
+      videoData: selectedStoryMediaType === 'video' ? (selectedStoryVideoData || '') : '',
+      filterCss: selectedStoryFilterCss || 'none',
+      music: selectedStoryMusic || '',
+      mention: selectedStoryMention || '',
+      aiLabeled: !!storyAiLabelEnabled,
+      text: combinedText,
       expiresAt: Date.now() + 24 * 60 * 60 * 1000,
       createdAt: serverTimestamp()
     });
-    if(prog) prog.textContent = '100%';
-    setTimeout(() => { if(toast) toast.classList.add('hidden'); }, 800);
-    $('createStoryModal').classList.remove('show');
+    if (prog) prog.textContent = '100%';
+    setTimeout(() => { if (toast) toast.classList.add('hidden'); }, 700);
+    $('storyEditorModal')?.classList.remove('show');
+    closeStoryGallery();
     loadStories();
-  } catch (e) { alert(e.message); if(toast) toast.classList.add('hidden'); }
-  finally { $('publishStoryBtn').disabled = false; }
+  } catch (e) {
+    alert(e.message);
+    if (toast) toast.classList.add('hidden');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 };
 
 let groupedStoryUsers = [], currentUserGroupIdx = 0;
@@ -463,9 +774,15 @@ function renderStoryViewer() {
   $('svName').textContent = st.authorName || 'Member';
   $('svTime').textContent = formatStoryAge(st.createdAt);
   $('svAvatar').innerHTML = st.authorPhoto ? `<img src="${st.authorPhoto}" alt="Avatar">` : esc((st.authorName || 'Q')[0].toUpperCase());
-  $('svMedia').innerHTML = st.imageData
-    ? `<img src="${st.imageData}" alt="Story">`
-    : `<div class="textcard" style="font-size:24px;width:100%;height:100%;display:grid;place-items:center;padding:24px">${esc(st.text || '')}</div>`;
+  const flt = st.filterCss || 'none';
+  if (st.videoData || st.mediaType === 'video') {
+    const vSrc = st.videoData || st.imageData || '';
+    $('svMedia').innerHTML = `<video src="${vSrc}" autoplay loop playsinline style="width:100%;height:100%;object-fit:cover;filter:${flt}"></video>`;
+  } else if (st.imageData) {
+    $('svMedia').innerHTML = `<img src="${st.imageData}" alt="Story" style="filter:${flt}">`;
+  } else {
+    $('svMedia').innerHTML = `<div class="textcard" style="font-size:24px;width:100%;height:100%;display:grid;place-items:center;padding:24px;filter:${flt}">${esc(st.text || '')}</div>`;
+  }
   $('svCaption').textContent = st.imageData ? (st.text || '') : '';
   const isMine = st.authorId === user.uid;
   $('svReplyBar').classList.toggle('hidden', isMine);
