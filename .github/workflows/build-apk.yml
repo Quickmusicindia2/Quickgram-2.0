@@ -19,12 +19,12 @@ jobs:
           java-version: '17'
       - run: npm install
       - run: npm run build
-      - name: Add Android platform if not already present
+      - name: Ensure complete Android platform with gradlew
         run: |
-          if [ ! -d "android" ]; then
-            npx cap add android
+          if [ ! -f "android/gradlew" ]; then
+            npx cap add android --force
           else
-            echo "android/ directory already exists, skipping npx cap add android"
+            echo "android/gradlew already exists"
           fi
       - run: cp google-services.json android/app/google-services.json
       - name: Generate Custom Quickgram App Icon & Splash Screen
