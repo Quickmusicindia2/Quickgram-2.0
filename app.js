@@ -1975,6 +1975,84 @@ let iceCandidateSubs = [];
 let sentCandidateKeys = new Set();
 let answerAppliedForCall = null;
 let callMediaNotice = '';
+let callLocalMainView = false;
+let callRingAudioCtx = null;
+let callRingInterval = null;
+let callNoAnswerTimer = null;
+let latestActiveCallData = null;
+
+function startCallRingbackTone() {
+  stopCallRingbackTone();
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    callRingAudioCtx = new AudioCtx();
+    if (callRingAudioCtx.state === 'suspended') {
+      callRingAudioCtx.resume().catch(() => {});
+    }
+    const playBurst = () => {
+      if (!callRingAudioCtx) return;
+      try {
+        const now = callRingAudioCtx.currentTime;
+        const osc1 = callRingAudioCtx.createOscillator();
+        const osc2 = callRingAudioCtx.createOscillator();
+        const gain = callRingAudioCtx.createGain();
+        osc1.type = 'sine';
+        osc2.type = 'sine';
+        osc1.frequency.setValueAtTime(440, now);
+        osc2.frequency.setValueAtTime(480, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.09, now + 0.06);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(callRingAudioCtx.destination);
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 1.2);
+        osc2.stop(now + 1.2);
+      } catch (_) {}
+    };
+    playBurst();
+    callRingInterval = setInterval(playBurst, 2400);
+  } catch (_) {}
+}
+
+function stopCallRingbackTone() {
+  if (callRingInterval) {
+    clearInterval(callRingInterval);
+    callRingInterval = null;
+  }
+  if (callRingAudioCtx) {
+    callRingAudioCtx.close().catch(() => {});
+    callRingAudioCtx = null;
+  }
+}
+
+function startCallNoAnswerTimeout(callId, timeoutMs = 30000) {
+  clearCallNoAnswerTimeout();
+  callNoAnswerTimer = setTimeout(async () => {
+    stopCallRingbackTone();
+    if (activeCallDocId === callId) {
+      if ($('callStatusText')) $('callStatusText').textContent = 'No answer';
+      await endActiveCall();
+    }
+  }, timeoutMs);
+}
+
+function clearCallNoAnswerTimeout() {
+  if (callNoAnswerTimer) {
+    clearTimeout(callNoAnswerTimer);
+    callNoAnswerTimer = null;
+  }
+}
+
+window.toggleCallPiPSwap = () => {
+  callLocalMainView = !callLocalMainView;
+  if (latestActiveCallData) {
+    renderCallParticipantsGrid(latestActiveCallData);
+  }
+};
 
 const RTC_CONFIG = {
   iceServers: [
@@ -2177,11 +2255,15 @@ function attachRemoteStreamToDom(remoteUid, stream, isVideo) {
 }
 
 function renderCallParticipantsGrid(callData) {
+  latestActiveCallData = callData;
   const grid = $('callParticipantsGrid');
   if (!grid) return;
   const isVideo = callData.callType === 'video';
   const joinedSet = new Set(callData.joinedUids || [callData.callerId]);
   const allP = callData.participants || [user.uid];
+  const isGroupCall = !!callData.isGroup || allP.length > 2;
+
+  grid.classList.toggle('group-mode', isGroupCall);
 
   grid.innerHTML = allP.map(uid => {
     const isSelf = uid === user.uid;
@@ -2190,8 +2272,20 @@ function renderCallParticipantsGrid(callData) {
     const statusSub = isSelf
       ? (callMediaNotice || (isVideo && callCamEnabled ? 'Camera On' : 'Mic On'))
       : (isJoined ? 'Connected' : 'Ringing...');
-    return `<div class="call-tile" id="call-tile-${uid}">
-      ${isSelf && isVideo && callCamEnabled ? `<video id="selfCallVideo" autoplay muted playsinline></video>` : `<div style="width:64px;height:64px;border-radius:50%;background:#263248;display:grid;place-items:center;font-size:26px;font-weight:800">${esc(label[0]?.toUpperCase() || 'U')}</div>`}
+
+    let slotCls = '';
+    let tapAttr = '';
+    if (!isGroupCall) {
+      const isPip = callLocalMainView ? !isSelf : isSelf;
+      slotCls = isPip ? 'pip-slot' : 'main-slot';
+      if (isPip) {
+        tapAttr = ' onclick="toggleCallPiPSwap()" title="Tap to swap view"';
+      }
+    }
+    const mirrorCls = (isSelf && callFacingMode === 'user') ? ' mirror-video' : '';
+
+    return `<div class="call-tile ${slotCls}${mirrorCls}" id="call-tile-${uid}"${tapAttr}>
+      ${isSelf && isVideo && callCamEnabled ? `<video id="selfCallVideo" autoplay muted playsinline></video>` : `<div class="call-tile-avatar">${esc(label[0]?.toUpperCase() || 'U')}</div>`}
       <div class="call-tile-label">${esc(label)} • ${esc(statusSub)}</div>
     </div>`;
   }).join('');
@@ -2279,11 +2373,17 @@ window.startCall = async (callType = 'video') => {
 };
 
 function openCallOverlay(callId, initialData) {
+  callLocalMainView = false;
   $('callModeBadge').textContent = `${initialData.callType === 'video' ? '📹 VIDEO CALL' : '📞 AUDIO CALL'}${initialData.isGroup ? ' • GROUP' : ''}`;
   $('callTitleName').textContent = initialData.isGroup ? initialData.chatName : (initialData.callerId === user.uid ? initialData.chatName : initialData.callerName);
   $('callStatusText').textContent = callMediaNotice || (initialData.isGroup ? `Ringing ${initialData.participants.length} group members...` : 'Ringing...');
   $('callOverlay').classList.add('show');
   renderCallParticipantsGrid(initialData);
+
+  if (initialData.callerId === user.uid && initialData.status === 'ringing') {
+    startCallRingbackTone();
+    startCallNoAnswerTimeout(callId, 30000);
+  }
 
   if (callTimerInterval) clearInterval(callTimerInterval);
   callSeconds = 0;
@@ -2293,6 +2393,8 @@ function openCallOverlay(callId, initialData) {
     if (!snap.exists()) { cleanupCallUI(); return; }
     const data = snap.data();
     if (data.status === 'ended') {
+      stopCallRingbackTone();
+      clearCallNoAnswerTimeout();
       $('callStatusText').textContent = 'Call ended';
       setTimeout(() => cleanupCallUI(), 700);
       return;
@@ -2314,13 +2416,17 @@ function openCallOverlay(callId, initialData) {
     }
 
     const joinedCount = (data.joinedUids || []).length;
-    if (joinedCount >= 2 && !callTimerInterval) {
-      callTimerInterval = setInterval(() => {
-        callSeconds++;
-        const m = String(Math.floor(callSeconds / 60)).padStart(2, '0');
-        const s = String(callSeconds % 60).padStart(2, '0');
-        $('callStatusText').textContent = data.isGroup ? `${joinedCount} in call • ${m}:${s}` : `Connected • ${m}:${s}`;
-      }, 1000);
+    if (joinedCount >= 2) {
+      stopCallRingbackTone();
+      clearCallNoAnswerTimeout();
+      if (!callTimerInterval) {
+        callTimerInterval = setInterval(() => {
+          callSeconds++;
+          const m = String(Math.floor(callSeconds / 60)).padStart(2, '0');
+          const s = String(callSeconds % 60).padStart(2, '0');
+          $('callStatusText').textContent = data.isGroup ? `${joinedCount} in call • ${m}:${s}` : `Connected • ${m}:${s}`;
+        }, 1000);
+      }
     }
   });
 }
@@ -2377,31 +2483,80 @@ window.toggleCallCam = () => {
 };
 
 window.flipCallCamera = async () => {
-  callFacingMode = (callFacingMode === 'user') ? 'environment' : 'user';
-  if (!localCallStream) return;
+  const targetMode = (callFacingMode === 'user') ? 'environment' : 'user';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
   try {
-    const newStream = await navigator.mediaDevices.getUserMedia({
-      audio: true,
-      video: { facingMode: callFacingMode }
-    });
-    const newVideoTrack = newStream.getVideoTracks()[0];
-    if (newVideoTrack) {
-      newVideoTrack.enabled = callCamEnabled;
-      const oldTracks = localCallStream.getVideoTracks();
-      oldTracks.forEach(t => { t.stop(); localCallStream.removeTrack(t); });
-      localCallStream.addTrack(newVideoTrack);
-      peerConnections.forEach(pc => {
-        const sender = pc.getSenders().find(s => s.track && s.track.kind === 'video');
-        if (sender) sender.replaceTrack(newVideoTrack).catch(() => {});
+    if (localCallStream) {
+      localCallStream.getVideoTracks().forEach(t => {
+        try { t.stop(); } catch (_) {}
       });
+    }
+
+    let newStream = null;
+    try {
+      newStream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { exact: targetMode } }
+      });
+    } catch (_) {
+      try {
+        newStream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: { ideal: targetMode } }
+        });
+      } catch (__) {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const videoInputs = devices.filter(d => d.kind === 'videoinput');
+        const currentLabel = localCallStream?.getVideoTracks()?.[0]?.label || '';
+        const altDevice = videoInputs.find(d => d.label && d.label !== currentLabel) || videoInputs[videoInputs.length - 1];
+        if (altDevice && altDevice.deviceId) {
+          newStream = await navigator.mediaDevices.getUserMedia({
+            audio: false,
+            video: { deviceId: { exact: altDevice.deviceId } }
+          });
+        }
+      }
+    }
+
+    if (!newStream) return;
+    const newVideoTrack = newStream.getVideoTracks()[0];
+    if (!newVideoTrack) return;
+
+    callFacingMode = targetMode;
+    callCamEnabled = true;
+    $('btnCallCam')?.classList.remove('off');
+    newVideoTrack.enabled = true;
+
+    if (!localCallStream) {
+      localCallStream = new MediaStream([newVideoTrack]);
+    } else {
+      localCallStream.getVideoTracks().forEach(t => {
+        try { localCallStream.removeTrack(t); } catch (_) {}
+      });
+      localCallStream.addTrack(newVideoTrack);
+    }
+
+    peerConnections.forEach(pc => {
+      const sender = pc.getSenders().find(s => !s.track || s.track.kind === 'video');
+      if (sender) {
+        sender.replaceTrack(newVideoTrack).catch(() => {});
+      } else {
+        try { pc.addTrack(newVideoTrack, localCallStream); } catch (_) {}
+      }
+    });
+
+    if (latestActiveCallData) {
+      renderCallParticipantsGrid(latestActiveCallData);
+    } else {
       const vEl = $('selfCallVideo');
       if (vEl) {
         vEl.srcObject = localCallStream;
         vEl.play().catch(() => {});
       }
     }
-    newStream.getAudioTracks().forEach(t => t.stop());
-  } catch (_) {}
+  } catch (err) {
+    console.warn('Camera flip failed:', err);
+  }
 };
 
 window.toggleCallSpeaker = () => {
@@ -2414,6 +2569,10 @@ window.toggleCallSpeaker = () => {
 };
 
 function cleanupCallUI() {
+  stopCallRingbackTone();
+  clearCallNoAnswerTimeout();
+  callLocalMainView = false;
+  latestActiveCallData = null;
   if (activeCallUnsub) { activeCallUnsub(); activeCallUnsub = null; }
   iceCandidateSubs.forEach(u => { try { u(); } catch (_) {} });
   iceCandidateSubs = [];
