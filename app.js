@@ -391,7 +391,7 @@ async function loadStories() {
     const items = groups.map((grp, gIdx) => {
       const isMe = grp.authorId === user.uid;
       const hasStories = grp.stories && grp.stories.length > 0;
-      const ringStyle = (isMe && !hasStories) ? 'padding:2.5px;border-radius:50%;background:#555;display:inline-block;margin-bottom:4px' : 'padding:2.5px;border-radius:50%;background:var(--grad);display:inline-block;margin-bottom:4px';
+      const ringStyle = (isMe && !hasStories) ? 'padding:0px;border-radius:50%;background:transparent;display:inline-block;margin-bottom:4px' : 'padding:2.5px;border-radius:50%;background:var(--grad);display:inline-block;margin-bottom:4px';
       
       let clickAction = hasStories ? `viewUserStories(${gIdx})` : (isMe ? 'openCreateStory()' : `viewUserStories(${gIdx})`);
       let plusBadge = '';

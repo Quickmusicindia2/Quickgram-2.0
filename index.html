@@ -27,10 +27,10 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 .hidden{display:none!important}
 /* Stories */
 .stories{display:flex;gap:14px;overflow-x:auto;padding:12px 14px;border-bottom:1px solid var(--line);scrollbar-width:none}.stories::-webkit-scrollbar{display:none}
-.story{min-width:68px;max-width:72px;text-align:center;font-size:11px;color:#e0e0e0;cursor:pointer}
+.story{min-width:74px;max-width:78px;text-align:center;font-size:11px;color:#e0e0e0;cursor:pointer}
 .story-ring{padding:2.5px;border-radius:50%;background:var(--grad);display:inline-block;margin-bottom:4px}
 .story-ring .bubble{margin:0;border:2.5px solid #000}
-.bubble,.avatar{width:58px;height:58px;border-radius:50%;background:#262626;display:grid;place-items:center;font-weight:700;margin:0 auto 4px;overflow:hidden;flex-shrink:0;color:#fff}
+.bubble,.avatar{width:68px;height:68px;border-radius:50%;background:#262626;display:grid;place-items:center;font-weight:700;margin:0 auto 4px;overflow:hidden;flex-shrink:0;color:#fff}
 .bubble img,.avatar img{width:100%;height:100%;object-fit:cover}
 /* Posts */
 .post{padding-bottom:14px;border-bottom:1px solid #1a1a1a}
@@ -400,6 +400,7 @@ body.light-theme .reels-top-bar div {
   fill: #ffffff !important;
   stroke: #ffffff !important;
 }
+body.light-theme .story{color:#000000!important;font-weight:600}
 </style></head><body class="light-theme"><div class="app">
 <header id="mainHeader">
   <div class="logo" onclick="go('feed')" style="cursor:pointer">Quickgram</div>
