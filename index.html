@@ -330,6 +330,28 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 .call-ctrl-btn.off{background:#fff;color:#111}
 .call-ctrl-btn.end{background:#ff3b30;color:#fff;width:62px;height:62px;font-size:24px}
 
+/* Fullscreen Instagram/YouTube-Style Live Studio & Viewer */
+.live-studio-screen{position:fixed;inset:0;background:#000;z-index:72;display:none;flex-direction:column;justify-content:space-between;color:#fff;overflow:hidden}
+.live-studio-screen.show{display:flex}
+.live-video-wrap{position:absolute;inset:0;width:100%;height:100%;background:#090a0f;display:grid;place-items:center;overflow:hidden}
+.live-video-el{width:100%;height:100%;object-fit:cover}
+.live-video-el.mirrored{transform:scaleX(-1)}
+.live-top-hud{position:relative;z-index:12;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(14px + env(safe-area-inset-top)) 14px 16px;background:linear-gradient(to bottom,rgba(0,0,0,0.72),transparent)}
+.live-pill-badge{background:#ff2e4d;color:#fff;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:800;letter-spacing:0.5px}
+.live-viewer-pill{background:rgba(0,0,0,0.55);backdrop-filter:blur(6px);color:#fff;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid rgba(255,255,255,0.18)}
+.live-bottom-hud{position:relative;z-index:12;display:flex;flex-direction:column;gap:10px;padding:18px 14px calc(18px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(0,0,0,0.86),transparent)}
+.live-chat-feed{max-height:170px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;scrollbar-width:none}
+.live-chat-feed::-webkit-scrollbar{display:none}
+.live-chat-msg{background:rgba(0,0,0,0.52);backdrop-filter:blur(4px);padding:6px 11px;border-radius:14px;font-size:12.5px;max-width:86%;align-self:flex-start;border:1px solid rgba(255,255,255,0.1)}
+.live-chat-row{display:flex;align-items:center;gap:8px}
+.live-chat-inp{flex:1;background:rgba(0,0,0,0.55);border:1px solid rgba(255,255,255,0.28);border-radius:999px;padding:8px 14px;color:#fff;font-size:13px;outline:none}
+.live-ico-btn{width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,0.2);backdrop-filter:blur(6px);color:#fff;font-size:17px;display:grid;place-items:center;cursor:pointer;flex-shrink:0}
+.live-ico-btn.off{background:#fff;color:#111}
+.live-end-btn{background:#ff2e4d;color:#fff;border:0;border-radius:999px;padding:8px 14px;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+.live-floating-heart{position:absolute;bottom:115px;right:24px;font-size:28px;z-index:16;pointer-events:none;animation:liveHeartRise 1.2s ease-out forwards}
+@keyframes liveHeartRise{0%{transform:translateY(0) scale(0.7);opacity:1}100%{transform:translateY(-130px) scale(1.25);opacity:0}}
+.live-active-banner{margin:10px 14px 0;padding:10px 14px;border-radius:14px;background:linear-gradient(90deg,#2b0a14,#1a1026);border:1px solid rgba(255,46,77,0.45);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer}
+
 .incoming-call-banner{position:fixed;top:calc(12px + env(safe-area-inset-top));left:12px;right:12px;z-index:80;background:#151b26;border:1.5px solid #3c5070;border-radius:20px;padding:14px 16px;color:#fff;display:none;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 14px 36px rgba(0,0,0,0.82)}
 .incoming-call-banner.show{display:flex}
 .inc-call-actions{display:flex;align-items:center;gap:10px;flex-shrink:0}
@@ -603,12 +625,48 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   <div id="userListContent" style="margin:12px 0;max-height:55vh;overflow:auto"></div>
 </div></div>
 
-<div id="liveModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="text-align:center;padding:24px">
-  <div style="font-size:48px;margin-bottom:10px">🔴</div>
+<div id="liveModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="text-align:center;padding:22px">
+  <div style="font-size:42px;margin-bottom:8px">🔴</div>
   <b>Go Live on Quickgram</b>
-  <p class="muted small" style="margin:10px 0 20px">Broadcast live video to your followers and friends instantly.</p>
-  <button class="btn btn-danger" onclick="startLiveBroadcast()">Start Live Video</button>
+  <p class="muted small" style="margin:8px 0 12px">Start a live video stream with real-time camera, mic, flip, and live chat.</p>
+  <input id="liveTitleInput" class="field" maxlength="80" placeholder="Add a live title (optional, e.g. Live with friends)...">
+  <button id="goLiveStartBtn" class="btn btn-danger" style="padding:12px;font-size:15px" onclick="startLiveBroadcast()">🔴 Go Live Now</button>
 </div></div>
+
+<div id="liveStudioModal" class="live-studio-screen">
+  <div class="live-video-wrap">
+    <video id="liveCameraVideo" class="live-video-el mirrored" autoplay playsinline></video>
+    <div id="liveVideoFallback" class="hidden" style="text-align:center;padding:24px;z-index:3">
+      <div style="font-size:46px;margin-bottom:8px">📡</div>
+      <b id="liveFallbackHost" style="font-size:18px;display:block">Live Stream</b>
+      <span class="small muted" id="liveFallbackSub">Streaming live...</span>
+    </div>
+  </div>
+
+  <div class="live-top-hud">
+    <div style="display:flex;align-items:center;gap:8px;min-width:0">
+      <span class="live-pill-badge">LIVE</span>
+      <span id="liveViewerCountBadge" class="live-viewer-pill">👁 1</span>
+      <b id="liveHostNameHud" style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Host</b>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <button id="liveFlipBtn" type="button" class="live-ico-btn" onclick="flipLiveStreamCamera()" title="Flip Camera">🔄</button>
+      <button id="liveMicBtn" type="button" class="live-ico-btn" onclick="toggleLiveStreamMic()" title="Mute/Unmute">🎙️</button>
+      <button id="liveCamBtn" type="button" class="live-ico-btn" onclick="toggleLiveStreamCam()" title="Camera On/Off">📷</button>
+      <button id="liveEndOrLeaveBtn" type="button" class="live-end-btn" onclick="stopOrLeaveLiveStream()">End</button>
+    </div>
+  </div>
+
+  <div class="live-bottom-hud">
+    <div id="liveTopicLabel" class="small" style="font-weight:700;color:#f3f4f6"></div>
+    <div id="liveChatMessagesList" class="live-chat-feed"></div>
+    <div class="live-chat-row">
+      <input id="liveChatInput" class="live-chat-inp" maxlength="200" placeholder="Say something in live..." onkeydown="if(event.key==='Enter')sendLiveChatComment()">
+      <button type="button" class="live-ico-btn" onclick="sendLiveChatComment()" title="Send">➤</button>
+      <button type="button" class="live-ico-btn" style="background:rgba(255,46,77,0.35)" onclick="sendLiveHeartReaction()" title="Send Heart">❤️</button>
+    </div>
+  </div>
+</div>
 
 <div id="postOptionsModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="background:#1c1c1c">
   <div style="width:36px;height:4px;background:#555;border-radius:2px;margin:0 auto 14px"></div>
