@@ -123,8 +123,17 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 .reel-act.liked svg{fill:#ff3040;stroke:#ff3040}
 .reel-act.saved svg{fill:#fff;stroke:#fff}
 .reel-act span{font-size:11px;font-weight:600;color:#fff}
-.reel-disc{width:28px;height:28px;border-radius:6px;border:2px solid #fff;overflow:hidden;background:#222;display:grid;place-items:center;font-size:12px;margin-top:2px}
+.reel-disc{width:30px;height:30px;border-radius:50%;border:2px solid #fff;overflow:hidden;background:#222;display:grid;place-items:center;font-size:12px;margin-top:2px;cursor:pointer;animation:reelDiscSpin 6s linear infinite}
 .reel-disc img{width:100%;height:100%;object-fit:cover}
+@keyframes reelDiscSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+.reel-audio-link{cursor:pointer;display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,0.14);padding:2px 8px;border-radius:999px;margin-top:2px}
+.audio-track-hdr{display:flex;align-items:center;gap:14px;padding:8px 0 14px;border-bottom:1px solid var(--line)}
+.audio-track-art{width:64px;height:64px;border-radius:14px;background:linear-gradient(135deg,#f09433,#dc2743,#bc1888);display:grid;place-items:center;font-size:26px;overflow:hidden;flex-shrink:0}
+.audio-track-art img{width:100%;height:100%;object-fit:cover}
+.audio-reels-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:12px;max-height:46vh;overflow-y:auto}
+.audio-reel-thumb{aspect-ratio:9/15;background:#141414;position:relative;overflow:hidden;border-radius:6px;cursor:pointer}
+.audio-reel-thumb video,.audio-reel-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.audio-reel-views{position:absolute;bottom:4px;left:5px;font-size:10px;font-weight:700;color:#fff;text-shadow:0 1px 4px #000}
 
 .ig-sheet-top{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
 .ig-qcard{background:#262626;border:0;border-radius:14px;padding:14px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:600;color:#fff}
@@ -622,6 +631,23 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   <div id="reelOptionsBody"></div>
 </div></div>
 
+<div id="audioTrackModal" class="modal" style="z-index:48" onclick="if(event.target===this)closeAudioTrackModal()"><div class="sheet">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+    <b>Audio & Reels</b>
+    <button class="h-btn" onclick="closeAudioTrackModal()">✕</button>
+  </div>
+  <div id="audioTrackModalBody"></div>
+</div></div>
+
+<div id="reelAudioPickerModal" class="modal" style="z-index:49" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+    <b>Select Song / Original Audio</b>
+    <button class="h-btn" onclick="$('reelAudioPickerModal').classList.remove('show')">✕</button>
+  </div>
+  <input id="reelAudioSearchInp" class="field" placeholder="Search songs or creators..." oninput="renderReelSoundLibraryList(this.value)">
+  <div id="reelSoundLibraryList" style="max-height:46vh;overflow-y:auto"></div>
+</div></div>
+
 <div id="createMenuModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="background:#1c1c1c">
   <div style="width:36px;height:4px;background:#555;border-radius:2px;margin:0 auto 14px"></div>
   <div style="text-align:center;font-weight:700;font-size:16px;margin-bottom:16px">Create</div>
@@ -648,10 +674,16 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 <div id="createReelModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
   <b>New Reel</b>
   <input type="file" id="reelMediaInput" accept="video/*,image/*" class="hidden" onchange="handleReelMediaSelect(event)">
-  <button type="button" class="btn2" style="width:100%;margin:12px 0" onclick="$('reelMediaInput').click()">🎬 Choose Video (up to 30s / 20MB) or Photo</button>
+  <input type="file" id="reelCustomAudioFile" accept="audio/*" class="hidden" onchange="handleReelAudioFileSelect(event)">
+  <button type="button" class="btn2" style="width:100%;margin:12px 0 8px" onclick="$('reelMediaInput').click()">🎬 Choose Video (up to 30s / 20MB) or Photo</button>
   <div id="reelMediaStatus" class="small muted" style="margin-bottom:8px">Max duration: 30 seconds • Max size: 20 MB.</div>
+  <div style="display:flex;gap:8px;margin-bottom:8px">
+    <button type="button" class="btn2" style="flex:1" onclick="openReelSoundLibraryPicker()">🎵 Choose Library Song</button>
+    <button type="button" class="btn2" style="flex:1" onclick="$('reelCustomAudioFile').click()">🎙️ Upload My Song</button>
+  </div>
+  <div id="reelPickedAudioBadge" class="small" style="color:#4da6ff;margin-bottom:8px;font-weight:600">Using: Original Audio</div>
   <input id="reelCaptionInput" class="field" maxlength="200" placeholder="Write a reel caption...">
-  <input id="reelAudioInput" class="field" maxlength="60" placeholder="🎵 Audio / Song name (optional)">
+  <input id="reelAudioInput" class="field" maxlength="60" placeholder="🎵 Song / Original Audio title..." oninput="syncManualReelAudioTitle(this.value)">
   <button id="publishReelBtn" class="btn" onclick="publishReel()">Share Reel</button>
 </div></div>
 

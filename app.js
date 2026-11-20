@@ -192,6 +192,9 @@ window.stopAllReelsAudio = () => {
   document.querySelectorAll('#reelsList video').forEach(v => {
     try { v.pause(); v.muted = true; } catch (_) {}
   });
+  document.querySelectorAll('#reelsList audio.reel-bg-audio').forEach(a => {
+    try { a.pause(); } catch (_) {}
+  });
 };
 
 document.addEventListener('visibilitychange', () => {
@@ -2615,9 +2618,249 @@ window.toggleChatHeart = async (msgId, currentLiked) => {
   } catch (_) {}
 };
 
-// Reels / Short Videos
+// Reels / Short Videos + Creator Audio System
 let selectedReelData = '', selectedReelType = '';
+let selectedReelAudioId = '', selectedReelAudioUrl = '', selectedReelAudioCreator = '';
 window.reelsGlobalUnmuted = true;
+let activeAudioPreviewEl = null;
+
+function stopAudioPreviewEl() {
+  if (activeAudioPreviewEl) {
+    try { activeAudioPreviewEl.pause(); activeAudioPreviewEl.currentTime = 0; } catch (_) {}
+    activeAudioPreviewEl = null;
+  }
+}
+
+window.closeAudioTrackModal = () => {
+  stopAudioPreviewEl();
+  $('audioTrackModal')?.classList.remove('show');
+};
+
+window.syncManualReelAudioTitle = val => {
+  const clean = (val || '').trim() || 'Original Audio';
+  if (!selectedReelAudioUrl) {
+    selectedReelAudioId = '';
+    selectedReelAudioCreator = '';
+  }
+  const badge = $('reelPickedAudioBadge');
+  if (badge) badge.textContent = `Using: ${clean}`;
+};
+
+window.handleReelAudioFileSelect = event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  if (file.size > 1.5 * 1024 * 1024) {
+    alert('Audio file must be under 1.5 MB (around 30 seconds MP3/M4A).');
+    event.target.value = '';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = async e => {
+    selectedReelAudioUrl = e.target.result;
+    const trackTitle = file.name.replace(/\.[^.]+$/, '').slice(0, 48) || 'Original Song';
+    $('reelAudioInput').value = trackTitle;
+    selectedReelAudioId = 'track_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    selectedReelAudioCreator = user?.displayName || 'Creator';
+    const badge = $('reelPickedAudioBadge');
+    if (badge) badge.textContent = `✅ Uploaded Track: ${trackTitle}`;
+    try {
+      const me = await getDoc(doc(db, 'users', user.uid));
+      const md = me.data() || {};
+      await setDoc(doc(db, 'audioTracks', selectedReelAudioId), {
+        title: trackTitle,
+        creatorId: user.uid,
+        creatorName: md.displayName || user.displayName || 'Creator',
+        creatorPhoto: md.photoURL || user.photoURL || '',
+        audioData: selectedReelAudioUrl,
+        usesCount: 0,
+        createdAt: serverTimestamp()
+      });
+    } catch (_) {}
+  };
+  reader.readAsDataURL(file);
+};
+
+window.openReelSoundLibraryPicker = async () => {
+  $('reelAudioPickerModal').classList.add('show');
+  await renderReelSoundLibraryList('');
+};
+
+window.renderReelSoundLibraryList = async (filterTxt = '') => {
+  const box = $('reelSoundLibraryList');
+  if (!box) return;
+  box.innerHTML = '<div class="muted small" style="padding:12px">Loading audio library...</div>';
+  const qLower = (filterTxt || '').trim().toLowerCase();
+  try {
+    const [tracksSnap, reelsSnap] = await Promise.all([
+      getDocs(query(collection(db, 'audioTracks'), limit(40))),
+      getDocs(query(collection(db, 'reels'), limit(40)))
+    ]);
+    const items = [];
+    const seen = new Set();
+    tracksSnap.docs.forEach(d => {
+      const t = d.data();
+      seen.add(d.id);
+      items.push({
+        audioId: d.id,
+        title: t.title || 'Original Track',
+        creatorName: t.creatorName || 'Creator',
+        audioData: t.audioData || '',
+        usesCount: t.usesCount || 1
+      });
+    });
+    reelsSnap.docs.forEach(d => {
+      const r = d.data();
+      const aid = r.audioId || ('reel_audio_' + d.id);
+      if (seen.has(aid)) return;
+      seen.add(aid);
+      items.push({
+        audioId: aid,
+        title: r.audio || 'Original Audio',
+        creatorName: r.authorName || 'Creator',
+        audioData: r.audioData || '',
+        usesCount: 1
+      });
+    });
+
+    const filtered = qLower
+      ? items.filter(it => it.title.toLowerCase().includes(qLower) || it.creatorName.toLowerCase().includes(qLower))
+      : items;
+
+    if (!filtered.length) {
+      box.innerHTML = '<div class="muted small" style="padding:16px;text-align:center">No songs found. Upload your own song or type a song name!</div>';
+      return;
+    }
+
+    box.innerHTML = filtered.map(it => `
+      <div class="row" style="cursor:pointer;border-bottom:1px solid var(--line)" onclick="pickLibraryAudioForReel('${esc(it.audioId).replace(/'/g, "\\'")}', '${esc(it.title).replace(/'/g, "\\'")}', '${esc(it.creatorName).replace(/'/g, "\\'")}')">
+        <div style="min-width:0">
+          <b>🎵 ${esc(it.title)}</b>
+          <div class="muted small">By ${esc(it.creatorName)}</div>
+        </div>
+        <button type="button" class="btn2" style="padding:6px 12px">Use</button>
+      </div>
+    `).join('');
+  } catch (e) {
+    box.innerHTML = `<div class="muted small" style="padding:12px">${esc(e.message)}</div>`;
+  }
+};
+
+window.pickLibraryAudioForReel = async (audioId, title, creatorName) => {
+  selectedReelAudioId = audioId;
+  selectedReelAudioCreator = creatorName;
+  selectedReelAudioUrl = '';
+  try {
+    const tDoc = await getDoc(doc(db, 'audioTracks', audioId));
+    if (tDoc.exists() && tDoc.data().audioData) {
+      selectedReelAudioUrl = tDoc.data().audioData;
+    }
+  } catch (_) {}
+  if ($('reelAudioInput')) $('reelAudioInput').value = title;
+  const badge = $('reelPickedAudioBadge');
+  if (badge) badge.textContent = `🎵 Selected: ${title} (${creatorName})`;
+  $('reelAudioPickerModal')?.classList.remove('show');
+};
+
+window.openAudioTrackPage = async (audioId, audioTitle, authorName, authorPhoto = '', sourceReelId = '') => {
+  stopAllReelsAudio();
+  stopAudioPreviewEl();
+  const modal = $('audioTrackModal');
+  const body = $('audioTrackModalBody');
+  if (!modal || !body) return;
+  modal.classList.add('show');
+  body.innerHTML = '<div class="muted small" style="padding:20px;text-align:center">Loading reels using this audio...</div>';
+
+  try {
+    let trackAudioData = '';
+    if (audioId) {
+      try {
+        const tSnap = await getDoc(doc(db, 'audioTracks', audioId));
+        if (tSnap.exists()) trackAudioData = tSnap.data().audioData || '';
+      } catch (_) {}
+    }
+
+    const snap = await getDocs(query(collection(db, 'reels'), limit(60)));
+    const matchingReels = snap.docs
+      .map(d => ({ id: d.id, ...d.data() }))
+      .filter(r => !blockedSet.has(r.authorId))
+      .filter(r => {
+        if (audioId && r.audioId === audioId) return true;
+        if (sourceReelId && r.id === sourceReelId) return true;
+        return (r.audio || '').trim().toLowerCase() === (audioTitle || '').trim().toLowerCase();
+      })
+      .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+
+    if (!trackAudioData) {
+      const withData = matchingReels.find(r => r.audioData);
+      if (withData) trackAudioData = withData.audioData;
+    }
+
+    const artHtml = authorPhoto ? `<img src="${authorPhoto}" alt="Audio">` : '🎵';
+    const previewBtnHtml = trackAudioData
+      ? `<button type="button" class="btn2" id="audioModalPlayBtn" onclick="toggleAudioModalPreview()">▶ Preview Track</button>`
+      : '';
+
+    const gridHtml = matchingReels.length
+      ? matchingReels.map(r => {
+          const media = r.mediaType === 'video'
+            ? `<video src="${r.mediaData}" muted playsinline preload="metadata"></video>`
+            : `<img src="${r.mediaData}" alt="Reel">`;
+          return `<div class="audio-reel-thumb" onclick="closeAudioTrackModal();jumpToReelCard('${r.id}')">
+            ${media}
+            <div class="audio-reel-views">▶ ${r.likeCount || 0}</div>
+          </div>`;
+        }).join('')
+      : '<div class="muted small" style="grid-column:1/-1;text-align:center;padding:18px">No reels yet on this audio. Be the first!</div>';
+
+    body.innerHTML = `
+      <div class="audio-track-hdr">
+        <div class="audio-track-art">${artHtml}</div>
+        <div style="flex:1;min-width:0">
+          <b style="font-size:16px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(audioTitle || 'Original Audio')}</b>
+          <div class="muted small" style="margin:3px 0">Original audio by <b>${esc(authorName || 'Creator')}</b></div>
+          <div class="xs muted">${matchingReels.length} ${matchingReels.length === 1 ? 'reel' : 'reels'}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        ${previewBtnHtml}
+        <button type="button" class="btn" style="flex:1" onclick="useAudioForNewReel('${esc(audioId || ('reel_audio_' + sourceReelId)).replace(/'/g, "\\'")}', '${esc(audioTitle || 'Original Audio').replace(/'/g, "\\'")}', '${esc(authorName || 'Creator').replace(/'/g, "\\'")}')">🎵 Use Audio</button>
+      </div>
+      <div class="audio-reels-grid">${gridHtml}</div>
+    `;
+
+    if (trackAudioData) {
+      activeAudioPreviewEl = new Audio(trackAudioData);
+      activeAudioPreviewEl.loop = true;
+    }
+  } catch (e) {
+    body.innerHTML = `<div class="muted small" style="padding:16px">Error: ${esc(e.message)}</div>`;
+  }
+};
+
+window.toggleAudioModalPreview = () => {
+  if (!activeAudioPreviewEl) return;
+  const btn = $('audioModalPlayBtn');
+  if (activeAudioPreviewEl.paused) {
+    activeAudioPreviewEl.play().catch(() => {});
+    if (btn) btn.textContent = '⏸ Pause';
+  } else {
+    activeAudioPreviewEl.pause();
+    if (btn) btn.textContent = '▶ Preview Track';
+  }
+};
+
+window.useAudioForNewReel = async (audioId, title, creatorName) => {
+  closeAudioTrackModal();
+  openCreateReel();
+  await pickLibraryAudioForReel(audioId, title, creatorName);
+};
+
+window.jumpToReelCard = reelId => {
+  const card = document.querySelector(`.reel-card[data-reelid="${reelId}"]`);
+  if (card) {
+    card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+};
 
 window.handleReelTap = (event, vid) => {
   if (event) event.stopPropagation();
@@ -2653,9 +2896,12 @@ window.toggleReelMute = vid => window.handleReelTap(null, vid);
 window.openCreateReel = () => {
   stopAllReelsAudio();
   selectedReelData = ''; selectedReelType = '';
+  selectedReelAudioId = ''; selectedReelAudioUrl = ''; selectedReelAudioCreator = '';
   $('reelMediaInput').value = '';
+  if ($('reelCustomAudioFile')) $('reelCustomAudioFile').value = '';
   $('reelCaptionInput').value = '';
   $('reelAudioInput').value = '';
+  if ($('reelPickedAudioBadge')) $('reelPickedAudioBadge').textContent = 'Using: Original Audio';
   $('reelMediaStatus').textContent = 'Max duration: 30 seconds • Max size: 20 MB (100% Free).';
   $('createReelModal').classList.add('show');
 };
@@ -2787,6 +3033,7 @@ window.publishReel = async () => {
   try {
     const me = await getDoc(doc(db, 'users', user.uid));
     const md = me.data() || {};
+    const finalAudioId = selectedReelAudioId || ('audio_' + audio.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 32));
     await addDoc(collection(db, 'reels'), {
       authorId: user.uid,
       authorName: md.displayName || user.displayName || 'Member',
@@ -2795,6 +3042,9 @@ window.publishReel = async () => {
       mediaType: selectedReelType,
       caption,
       audio,
+      audioId: finalAudioId,
+      audioData: selectedReelAudioUrl || '',
+      audioCreatorName: selectedReelAudioCreator || md.displayName || user.displayName || 'Member',
       likeCount: 0,
       createdAt: serverTimestamp()
     });
@@ -2858,9 +3108,16 @@ async function loadReels() {
 
       const followPill = isMine ? '' : `<button class="reel-follow-btn ${isFollowing ? 'following' : ''}" onclick="toggleReelFollow('${r.authorId}', this)">${isFollowing ? 'Following' : 'Follow'}</button>`;
       const discThumb = r.authorPhoto ? `<img src="${r.authorPhoto}" alt="Audio">` : `🎵`;
+      const safeAudioId = esc(r.audioId || ('reel_audio_' + d.id)).replace(/'/g, "\\'");
+      const safeAudioTitle = esc(r.audio || 'Original Audio').replace(/'/g, "\\'");
+      const safeAudioCreator = esc(r.audioCreatorName || r.authorName || 'Member').replace(/'/g, "\\'");
+      const safeAudioPhoto = esc(r.authorPhoto || '').replace(/'/g, "\\'");
+      const openAudioCall = `event.stopPropagation();openAudioTrackPage('${safeAudioId}', '${safeAudioTitle}', '${safeAudioCreator}', '${safeAudioPhoto}', '${d.id}')`;
+      const bgAudioTag = r.audioData ? `<audio class="reel-bg-audio" src="${r.audioData}" loop preload="auto"></audio>` : '';
 
-      return `<div class="reel-card" ondblclick="clearTimeout(this.querySelector('video')?._tapTimer);triggerHeartBurst(this);likeReel('${d.id}', true)">
+      return `<div class="reel-card" data-reelid="${d.id}" ondblclick="clearTimeout(this.querySelector('video')?._tapTimer);triggerHeartBurst(this);likeReel('${d.id}', true)">
         ${mediaTag}
+        ${bgAudioTag}
         <div class="reel-overlay">
           <div></div>
           <div class="reel-bottom">
@@ -2870,7 +3127,7 @@ async function loadReels() {
                   ${avatarHtml(r.authorPhoto, r.authorName)}
                   <div>
                     <b style="font-size:14px">${esc(r.authorName || 'Member')}</b>
-                    <div class="xs" style="opacity:.8">🎵 ${esc(r.audio || 'Original Audio')}</div>
+                    <div class="xs reel-audio-link" style="opacity:.92" onclick="${openAudioCall}">🎵 ${esc(r.audio || 'Original Audio')}</div>
                   </div>
                 </div>
                 ${followPill}
@@ -2899,7 +3156,7 @@ async function loadReels() {
               <button class="reel-act" onclick="openReelOptions('${d.id}', ${isMine})">
                 <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="#fff"/><circle cx="12" cy="12" r="1.5" fill="#fff"/><circle cx="12" cy="19" r="1.5" fill="#fff"/></svg>
               </button>
-              <div class="reel-disc">${discThumb}</div>
+              <div class="reel-disc" onclick="${openAudioCall}" title="View Audio & Reels">${discThumb}</div>
             </div>
           </div>
         </div>
@@ -2995,17 +3252,28 @@ function setupReelAutoPause() {
     const isReelsActive = $('reels')?.classList.contains('active');
     entries.forEach(entry => {
       const vid = entry.target.querySelector('video');
-      if (!vid) return;
+      const bgAud = entry.target.querySelector('audio.reel-bg-audio');
       if (isReelsActive && entry.isIntersecting && entry.intersectionRatio >= 0.6) {
-        vid.muted = false;
-        vid.volume = 1.0;
-        window.reelsGlobalUnmuted = true;
-        const toast = entry.target.querySelector('.mute-toast');
-        if (toast) toast.classList.remove('show');
-        vid.play().catch(() => { vid.muted = true; vid.play().catch(() => {}); });
+        if (vid) {
+          vid.muted = !!bgAud;
+          vid.volume = 1.0;
+          window.reelsGlobalUnmuted = true;
+          const toast = entry.target.querySelector('.mute-toast');
+          if (toast) toast.classList.remove('show');
+          vid.play().catch(() => { vid.muted = true; vid.play().catch(() => {}); });
+        }
+        if (bgAud) {
+          bgAud.currentTime = 0;
+          bgAud.play().catch(() => {});
+        }
       } else {
-        vid.pause();
-        vid.muted = true;
+        if (vid) {
+          vid.pause();
+          vid.muted = true;
+        }
+        if (bgAud) {
+          bgAud.pause();
+        }
       }
     });
   }, { root: $('reelsList'), threshold: [0.2, 0.6] });
