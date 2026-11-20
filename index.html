@@ -330,8 +330,12 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 .call-ctrl-btn.off{background:#fff;color:#111}
 .call-ctrl-btn.end{background:#ff3b30;color:#fff;width:62px;height:62px;font-size:24px}
 
-.incoming-call-banner{position:fixed;top:12px;left:12px;right:12px;z-index:65;background:#161b26;border:1px solid #2e3b52;border-radius:18px;padding:12px 14px;color:#fff;display:none;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 12px 34px rgba(0,0,0,0.7)}
+.incoming-call-banner{position:fixed;top:calc(12px + env(safe-area-inset-top));left:12px;right:12px;z-index:80;background:#151b26;border:1.5px solid #3c5070;border-radius:20px;padding:14px 16px;color:#fff;display:none;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 14px 36px rgba(0,0,0,0.82)}
 .incoming-call-banner.show{display:flex}
+.inc-call-actions{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.inc-call-btn{border:0;border-radius:999px;padding:10px 16px;font-weight:800;font-size:13px;color:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.inc-call-btn.decline{background:#ff3b30}
+.inc-call-btn.join{background:#34c759;color:#08160c}
 </style></head><body class="light-theme"><div class="app" id="appRoot">
 <header id="mainHeader">
   <div class="logo" onclick="go('feed')" style="cursor:pointer">Quickgram</div>
@@ -937,14 +941,15 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   </div>
 </div>
 
-<div id="incomingCallBanner" class="incoming-call-banner">
+<div id="incomingCallBanner" class="incoming-call-banner" onclick="if(!event.target.closest('button'))acceptIncomingCall()">
   <div style="min-width:0">
-    <div id="incCallType" style="font-size:11px;color:#4da6ff;font-weight:700">📹 INCOMING VIDEO CALL</div>
-    <b id="incCallerName" style="font-size:15px">Friend</b>
+    <div id="incCallType" style="font-size:11px;color:#4da6ff;font-weight:800">📹 INCOMING VIDEO CALL</div>
+    <b id="incCallerName" style="font-size:16px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Friend</b>
+    <div class="xs" style="color:#a8b8d0">Tap Join to answer</div>
   </div>
-  <div style="display:flex;gap:8px">
-    <button style="background:#ff3b30;color:#fff;border:0;border-radius:999px;padding:8px 14px;font-weight:700;cursor:pointer" onclick="declineIncomingCall()">Decline</button>
-    <button style="background:#34c759;color:#fff;border:0;border-radius:999px;padding:8px 14px;font-weight:700;cursor:pointer" onclick="acceptIncomingCall()">Join</button>
+  <div class="inc-call-actions">
+    <button type="button" class="inc-call-btn decline" onclick="event.stopPropagation();declineIncomingCall()">✕ Decline</button>
+    <button type="button" class="inc-call-btn join" onclick="event.stopPropagation();acceptIncomingCall()">📹 Join</button>
   </div>
 </div>
 

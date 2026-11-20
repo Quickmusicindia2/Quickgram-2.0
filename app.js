@@ -2064,25 +2064,49 @@ const RTC_CONFIG = {
   ]
 };
 
+let incomingRingActiveId = null;
+
 function startIncomingCallListener() {
   if (!user) return;
   if (window._callListenerUnsub) window._callListenerUnsub();
-  const q = query(collection(db, 'calls'), where('participants', 'array-contains', user.uid), limit(15));
+  const q = query(collection(db, 'calls'), limit(25));
   window._callListenerUnsub = onSnapshot(q, snap => {
     const now = Date.now();
     const ringing = snap.docs
       .map(d => ({ id: d.id, ...d.data() }))
-      .find(c => c.status === 'ringing' && c.callerId !== user.uid && (now - (c.startedAtMs || now)) < 90000 && activeCallDocId !== d.id);
+      .filter(c => {
+        if (!c || c.status !== 'ringing') return false;
+        if (c.callerId === user.uid) return false;
+        if (activeCallDocId === c.id) return false;
+        if ((now - (c.startedAtMs || now)) >= 120000) return false;
+        if (Array.isArray(c.participants) && c.participants.length > 0) {
+          return c.participants.includes(user.uid);
+        }
+        return true;
+      })
+      .sort((a, b) => (b.startedAtMs || 0) - (a.startedAtMs || 0))[0];
 
     const banner = $('incomingCallBanner');
     if (ringing && banner) {
+      const isNewRing = incomingRingActiveId !== ringing.id;
+      incomingRingActiveId = ringing.id;
       window._pendingIncomingCall = ringing;
       $('incCallType').textContent = `${ringing.callType === 'video' ? '📹 INCOMING VIDEO CALL' : '📞 INCOMING AUDIO CALL'}${ringing.isGroup ? ' (GROUP)' : ''}`;
-      $('incCallerName').textContent = ringing.isGroup ? `${ringing.chatName} • ${ringing.callerName}` : ringing.callerName;
+      $('incCallerName').textContent = ringing.isGroup ? `${ringing.chatName} • ${ringing.callerName}` : (ringing.callerName || 'Friend');
       banner.classList.add('show');
-    } else if (banner && !ringing) {
-      banner.classList.remove('show');
+      if (isNewRing) {
+        startCallRingbackTone();
+      }
+    } else {
+      if (incomingRingActiveId) {
+        incomingRingActiveId = null;
+        stopCallRingbackTone();
+      }
+      if (banner) banner.classList.remove('show');
+      window._pendingIncomingCall = null;
     }
+  }, err => {
+    console.warn('Incoming call listener error:', err);
   });
 }
 
@@ -2435,36 +2459,57 @@ function openCallOverlay(callId, initialData) {
 }
 
 window.acceptIncomingCall = async () => {
+  stopCallRingbackTone();
+  clearCallNoAnswerTimeout();
   const c = window._pendingIncomingCall;
+  incomingRingActiveId = null;
+  window._pendingIncomingCall = null;
   $('incomingCallBanner')?.classList.remove('show');
-  if (!c) return;
+  if (!c || !c.id) return;
+
   activeCallDocId = c.id;
   callMicEnabled = true;
   callCamEnabled = c.callType === 'video';
   $('btnCallMic')?.classList.remove('off');
   $('btnCallCam')?.classList.toggle('off', !callCamEnabled);
 
-  await setupLocalMediaForCall(callCamEnabled);
+  // Immediately open the call screen so receiver sees it right away
+  openCallOverlay(c.id, { ...c, status: 'active' });
+  if ($('callStatusText')) $('callStatusText').textContent = 'Connecting...';
 
-  const pc = await createPeerConnectionFor(c.id, c.callerId, c.callType === 'video');
-  const myOffer = c.offers?.[user.uid];
-  if (myOffer) {
-    await pc.setRemoteDescription(new RTCSessionDescription(myOffer));
-    await flushPendingCandidates(pc);
-    const answer = await pc.createAnswer();
-    await pc.setLocalDescription(answer);
-    await updateDoc(doc(db, 'calls', c.id), {
-      [`answers.${user.uid}`]: { type: answer.type, sdp: answer.sdp }
-    });
+  try {
+    await setupLocalMediaForCall(callCamEnabled);
+  } catch (_) {}
+
+  try {
+    const pc = await createPeerConnectionFor(c.id, c.callerId, c.callType === 'video');
+    const myOffer = c.offers?.[user.uid];
+    if (myOffer && myOffer.sdp) {
+      await pc.setRemoteDescription(new RTCSessionDescription(myOffer));
+      await flushPendingCandidates(pc);
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      await updateDoc(doc(db, 'calls', c.id), {
+        [`answers.${user.uid}`]: { type: answer.type, sdp: answer.sdp }
+      });
+    }
+  } catch (err) {
+    console.warn('WebRTC answer warning:', err);
   }
 
-  const nextJoined = Array.from(new Set([...(c.joinedUids || []), user.uid]));
-  await updateDoc(doc(db, 'calls', c.id), { status: 'active', joinedUids: nextJoined });
-  openCallOverlay(c.id, { ...c, status: 'active', joinedUids: nextJoined });
+  try {
+    const nextJoined = Array.from(new Set([...(c.joinedUids || []), user.uid]));
+    await updateDoc(doc(db, 'calls', c.id), { status: 'active', joinedUids: nextJoined });
+  } catch (_) {}
+
+  renderCallParticipantsGrid({ ...c, status: 'active', joinedUids: Array.from(new Set([...(c.joinedUids || []), user.uid])) });
 };
 
 window.declineIncomingCall = async () => {
+  stopCallRingbackTone();
+  clearCallNoAnswerTimeout();
   const c = window._pendingIncomingCall;
+  incomingRingActiveId = null;
   $('incomingCallBanner')?.classList.remove('show');
   if (!c) return;
   if (!c.isGroup) {
