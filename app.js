@@ -204,10 +204,124 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', stopAllReelsAudio);
 window.addEventListener('blur', stopAllReelsAudio);
 
+let screenHistoryStack = ['feed'];
+let lastHomeBackPressTs = 0;
+let suppressNextHistoryPush = false;
+
+function showBackToast(msg) {
+  let toast = $('backExitToast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'backExitToast';
+    toast.style.cssText = 'position:fixed;bottom:76px;left:50%;transform:translateX(-50%);background:rgba(24,24,24,0.92);color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;font-weight:700;z-index:95;border:1px solid rgba(255,255,255,0.2);box-shadow:0 6px 20px rgba(0,0,0,0.5);pointer-events:none;transition:opacity .2s ease';
+    document.body.appendChild(toast);
+  }
+  toast.textContent = msg;
+  toast.style.opacity = '1';
+  toast.classList.remove('hidden');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => {
+    toast.style.opacity = '0';
+    setTimeout(() => toast.classList.add('hidden'), 200);
+  }, 1800);
+}
+
+function getCurrentActiveScreenId() {
+  const activeSec = document.querySelector('.screen.active');
+  return activeSec ? activeSec.id : 'feed';
+}
+
+window.handleQuickgramBackButton = () => {
+  // 1. Close topmost open modal/overlay first
+  if ($('liveStudioModal')?.classList.contains('show')) {
+    stopOrLeaveLiveStream();
+    return;
+  }
+  if ($('callOverlay')?.classList.contains('show')) {
+    endActiveCall();
+    return;
+  }
+  if ($('storyViewer')?.classList.contains('show')) {
+    closeStoryViewer();
+    return;
+  }
+  if ($('storyEditorModal')?.classList.contains('show')) {
+    $('storyEditorModal').classList.remove('show');
+    return;
+  }
+  if ($('createStoryModal')?.classList.contains('show')) {
+    closeStoryGallery();
+    return;
+  }
+
+  const openModals = [...document.querySelectorAll('.modal.show')];
+  if (openModals.length > 0) {
+    const topModal = openModals[openModals.length - 1];
+    topModal.classList.remove('show');
+    return;
+  }
+
+  const currScreen = getCurrentActiveScreenId();
+  if (currScreen === 'chat') {
+    closeChat();
+    return;
+  }
+
+  // 2. Pop previous screen from history stack if not on root feed
+  if (screenHistoryStack.length > 1) {
+    screenHistoryStack.pop();
+    const prevScreen = screenHistoryStack[screenHistoryStack.length - 1] || 'feed';
+    suppressNextHistoryPush = true;
+    go(prevScreen);
+    return;
+  }
+
+  if (currScreen !== 'feed') {
+    screenHistoryStack = ['feed'];
+    suppressNextHistoryPush = true;
+    go('feed');
+    return;
+  }
+
+  // 3. On home feed: require pressing Back twice within 2 seconds to exit/minimize app
+  const now = Date.now();
+  if (now - lastHomeBackPressTs < 2000) {
+    lastHomeBackPressTs = 0;
+    try {
+      if (window.Capacitor?.Plugins?.App && typeof window.Capacitor.Plugins.App.exitApp === 'function') {
+        window.Capacitor.Plugins.App.exitApp();
+      } else if (window.Capacitor?.Plugins?.App && typeof window.Capacitor.Plugins.App.minimizeApp === 'function') {
+        window.Capacitor.Plugins.App.minimizeApp();
+      }
+    } catch (_) {}
+  } else {
+    lastHomeBackPressTs = now;
+    showBackToast('Press back again to exit Quickgram');
+  }
+};
+
+window.addEventListener('popstate', () => {
+  window.handleQuickgramBackButton();
+});
+
 window.go = id => {
   if (id !== 'reels') stopAllReelsAudio();
   if ($('storyViewer')?.classList.contains('show')) closeStoryViewer();
   if (id !== 'chat' && chatUnsub) { chatUnsub(); chatUnsub = null; }
+
+  const prevActive = getCurrentActiveScreenId();
+  if (!suppressNextHistoryPush && id !== 'auth') {
+    if (id === 'feed') {
+      screenHistoryStack = ['feed'];
+    } else if (prevActive !== id) {
+      if (screenHistoryStack[screenHistoryStack.length - 1] !== id) {
+        screenHistoryStack.push(id);
+      }
+    }
+    try { history.pushState({ qgScreen: id }, ''); } catch (_) {}
+  }
+  suppressNextHistoryPush = false;
+
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
   const navOrder = ['feed', 'reels', 'inbox', 'discover', 'profile'];
   document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', navOrder[i] === id));
