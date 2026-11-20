@@ -1058,7 +1058,10 @@ async function loadProfile() {
   $('profTopUsername').textContent = uname || (name + (isPrivate ? ' 🔒' : ''));
   const pBtn = $('privacyToggleBtn');
   if (pBtn) { pBtn.textContent = isPrivate ? 'Private 🔒' : 'Public 🌐'; pBtn.classList.toggle('active-state', isPrivate); }
-  $('myName').textContent = name;
+  syncAdminControlsVisibility();
+  const selfVerActive = isAccountBadgeActive(d);
+  verifiedUsersCache.set(user.uid, selfVerActive);
+  $('myName').innerHTML = `${esc(name)}${verifiedBadgeHtml(selfVerActive)}`;
   $('myBio').textContent = d.bio || '';
   const linkEl = $('myLink');
   if (d.website) { linkEl.textContent = '🔗 ' + d.website; linkEl.href = d.website.startsWith('http') ? d.website : 'https://' + d.website; }
@@ -1103,7 +1106,9 @@ window.openUserProfile = async uid => {
     viewedUserName = name;
     const targetIsPrivate = ud.isPrivate !== false;
     $('upHeaderName').textContent = topUname + (targetIsPrivate ? ' 🔒' : '');
-    $('upName').textContent = name;
+    const viewedVerActive = isAccountBadgeActive(ud);
+    verifiedUsersCache.set(uid, viewedVerActive);
+    $('upName').innerHTML = `${esc(name)}${verifiedBadgeHtml(viewedVerActive)}`;
     $('upBio').textContent = ud.bio || '';
     const upLinkEl = $('upLink');
     if (upLinkEl) {
@@ -1177,6 +1182,8 @@ async function loadFeed() {
     }
     docs = docs.filter(d => !hiddenPostsSet.has(d.id));
     docs.sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0));
+    const authorIds = [...new Set(docs.map(d => d.data().authorId).filter(Boolean))];
+    await Promise.all(authorIds.map(aid => checkUserVerifiedById(aid)));
     const htmlList = await Promise.all(docs.map(async s => {
       const likeSnap = await getDoc(doc(db, 'posts', s.id, 'likes', user.uid));
       return postHtml(s.id, s.data(), likeSnap.exists());
@@ -1236,7 +1243,7 @@ function postHtml(id, p, isLiked) {
     <div class="posthead">
       <div style="display:flex;align-items:center;gap:10px;cursor:pointer" class="grow" onclick="$('postModal').classList.remove('show');openUserProfile('${p.authorId}')">
         ${avatarHtml(p.authorPhoto, p.authorName)}
-        <div class="grow"><b style="font-size:13px">${esc(p.authorName || 'Member')}</b>${locHtml}</div>
+        <div class="grow"><b style="font-size:13px">${esc(p.authorName || 'Member')}${verifiedBadgeHtml(!!verifiedUsersCache.get(p.authorId), true)}</b>${locHtml}</div>
       </div>
       <button class="h-btn" style="font-size:20px;font-weight:700" onclick="openPostOptions('${id}')">⋮</button>
     </div>
@@ -2180,6 +2187,11 @@ window.openChat = (otherUid, otherName, otherPhoto = '') => {
   activeChatId = [user.uid, otherUid].sort().join('_');
   activeChatMeta = { isGroup: false, otherUid, name: otherName, members: [user.uid, otherUid], theme: 'default', nickname: '' };
   $('chatTitle').textContent = otherName;
+  checkUserVerifiedById(otherUid).then(isV => {
+    if (activeChatMeta.otherUid === otherUid && $('chatTitle')) {
+      $('chatTitle').innerHTML = `${esc(otherName)}${verifiedBadgeHtml(isV, true)}`;
+    }
+  });
   $('chatSubtitle').textContent = 'Active now • Tap for details';
   $('chatHeaderAvatar').innerHTML = otherPhoto ? `<img src="${otherPhoto}" alt="Avatar">` : esc((otherName || 'Q')[0].toUpperCase());
   $('messages').innerHTML = '<div class="muted small" style="text-align:center">Loading...</div>';
@@ -3005,6 +3017,211 @@ function esc(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+const QUICKGRAM_ADMIN_EMAIL = "dangerking0d@gmail.com";
+let verifiedUsersCache = new Map();
+
+function isCurrentUserAdmin() {
+  const email = (user?.email || '').trim().toLowerCase();
+  return !!user && email === QUICKGRAM_ADMIN_EMAIL.toLowerCase();
+}
+
+function isAccountBadgeActive(uData) {
+  if (!uData || !uData.isVerified) return false;
+  const exp = uData.verifiedUntil;
+  if (!exp || exp === 0 || exp === 'lifetime') return true;
+  return Number(exp) > Date.now();
+}
+
+function verifiedBadgeHtml(active, small = false) {
+  if (!active) return '';
+  const extraCls = small ? 'qg-vbadge-sm' : '';
+  return `<span class="qg-vbadge ${extraCls}" title="Verified">✓</span>`;
+}
+
+async function cacheUserVerification(uid, uData) {
+  if (!uid) return false;
+  const active = isAccountBadgeActive(uData);
+  verifiedUsersCache.set(uid, active);
+  return active;
+}
+
+async function checkUserVerifiedById(uid) {
+  if (!uid) return false;
+  if (verifiedUsersCache.has(uid)) return verifiedUsersCache.get(uid);
+  try {
+    const s = await getDoc(doc(db, 'users', uid));
+    const active = s.exists() ? isAccountBadgeActive(s.data()) : false;
+    verifiedUsersCache.set(uid, active);
+    return active;
+  } catch (_) {
+    return false;
+  }
+}
+
+function syncAdminControlsVisibility() {
+  const row = $('adminVerificationRow');
+  if (!row) return;
+  row.classList.toggle('hidden', !isCurrentUserAdmin());
+}
+
+window.openVerifiedPlansModal = async () => {
+  let d = {};
+  if (user) {
+    try {
+      const s = await getDoc(doc(db, 'users', user.uid));
+      if (s.exists()) d = s.data() || {};
+    } catch (_) {}
+  }
+  const isAct = isAccountBadgeActive(d);
+  const expText = isAct
+    ? ((d.verifiedUntil && d.verifiedUntil !== 'lifetime')
+        ? `Active until ${new Date(Number(d.verifiedUntil)).toLocaleDateString()} (${d.verifiedPlan || 'Plan'})`
+        : `Active (${d.verifiedPlan || 'Verified'})`)
+    : 'Not verified yet';
+
+  $('verifiedPlansBody').innerHTML = `
+    <div class="small muted" style="margin-bottom:12px">Status: <b>${esc(expText)}</b></div>
+    <div class="qg-plan-card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <b>Monthly Verified</b>
+        <b>₹99 / mo</b>
+      </div>
+      <div class="small muted" style="margin:4px 0 10px">Verified ✓ badge on profile, posts, reels & chat for 30 days.</div>
+      <button class="btn" onclick="activateVerifiedPlan('monthly_30d', 30)">Activate 30-Day Plan</button>
+    </div>
+    <div class="qg-plan-card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <b>Yearly Creator Verified</b>
+        <b>₹799 / yr</b>
+      </div>
+      <div class="small muted" style="margin:4px 0 10px">Verified ✓ badge for 365 days with priority creator profile.</div>
+      <button class="btn" onclick="activateVerifiedPlan('yearly_365d', 365)">Activate Yearly Plan</button>
+    </div>
+  `;
+  $('verifiedPlansModal')?.classList.add('show');
+};
+
+window.activateVerifiedPlan = async (planKey, days) => {
+  if (!user) return;
+  try {
+    const untilMs = Date.now() + Number(days) * 24 * 60 * 60 * 1000;
+    await updateDoc(doc(db, 'users', user.uid), {
+      isVerified: true,
+      verifiedUntil: untilMs,
+      verifiedPlan: planKey
+    });
+    verifiedUsersCache.set(user.uid, true);
+    $('verifiedPlansModal')?.classList.remove('show');
+    await loadProfile();
+    alert('✓ Verification plan activated!');
+  } catch (e) {
+    alert(e.message);
+  }
+};
+
+window.openAdminVerificationPanel = async (searchQ = '') => {
+  if (!isCurrentUserAdmin()) {
+    alert(`Admin access is restricted to ${QUICKGRAM_ADMIN_EMAIL}.`);
+    return;
+  }
+  $('adminVerificationBody').innerHTML = `
+    <div class="small muted" style="margin-bottom:8px">Admin: <b>${esc(QUICKGRAM_ADMIN_EMAIL)}</b></div>
+    <input id="adminUserSearchInp" class="field" value="${esc(searchQ)}" placeholder="Search user by name, @username, or UID..." oninput="renderAdminVerificationUsers(this.value)">
+    <div id="adminVerificationUsersList" style="max-height:48vh;overflow-y:auto"></div>
+  `;
+  $('adminVerificationModal')?.classList.add('show');
+  await renderAdminVerificationUsers(searchQ);
+};
+
+window.renderAdminVerificationUsers = async (filterTxt = '') => {
+  if (!isCurrentUserAdmin()) return;
+  const box = $('adminVerificationUsersList');
+  if (!box) return;
+  box.innerHTML = '<div class="muted small" style="padding:10px">Loading users...</div>';
+  const qLower = (filterTxt || '').trim().toLowerCase().replace(/^@/, '');
+  try {
+    const snap = await getDocs(query(collection(db, 'users'), limit(60)));
+    const rows = snap.docs
+      .map(docSnap => ({ uid: docSnap.id, ...docSnap.data() }))
+      .filter(u => {
+        if (!qLower) return true;
+        return (u.displayName || '').toLowerCase().includes(qLower)
+          || (u.username || '').toLowerCase().includes(qLower)
+          || (u.email || '').toLowerCase().includes(qLower)
+          || u.uid.toLowerCase().includes(qLower);
+      })
+      .slice(0, 20);
+
+    if (!rows.length) {
+      box.innerHTML = '<div class="muted small" style="padding:12px;text-align:center">No matching users found.</div>';
+      return;
+    }
+
+    box.innerHTML = rows.map(u => {
+      const isV = isAccountBadgeActive(u);
+      const badgeTag = isV ? `<span class="qg-vbadge">✓</span> <span class="xs" style="color:#0095f6;font-weight:700">Verified (${esc(u.verifiedPlan || 'Active')})</span>` : `<span class="xs muted">Not verified</span>`;
+      const revokeBtn = isV ? `<button type="button" class="btn2 btn-danger" style="padding:7px 10px;font-size:12px" onclick="adminRevokeVerification('${u.uid}')">Remove ✓</button>` : '';
+      return `<div class="qg-admin-box">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <div style="min-width:0">
+            <b>${esc(u.displayName || 'Member')}</b> ${u.username ? `<span class="muted small">@${esc(u.username)}</span>` : ''}
+            <div class="xs muted" style="word-break:break-all">UID: ${esc(u.uid)}</div>
+            <div style="margin-top:3px">${badgeTag}</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
+          <button type="button" class="btn" style="flex:1;padding:7px 10px;font-size:12px" onclick="adminGrantFreeVerification('${u.uid}', 30, 'free_30d')">Free 30d ✓</button>
+          <button type="button" class="btn2" style="flex:1;padding:7px 10px;font-size:12px;background:#184e2b;color:#6ef59d" onclick="adminGrantFreeVerification('${u.uid}', 0, 'free_lifetime')">Free Lifetime ✓</button>
+          ${revokeBtn}
+        </div>
+      </div>`;
+    }).join('');
+  } catch (e) {
+    box.innerHTML = `<div class="muted small" style="padding:10px">${esc(e.message)}</div>`;
+  }
+};
+
+window.adminGrantFreeVerification = async (targetUid, days, planLabel) => {
+  if (!isCurrentUserAdmin()) {
+    alert(`Only admin (${QUICKGRAM_ADMIN_EMAIL}) can grant free verification.`);
+    return;
+  }
+  try {
+    const untilVal = (Number(days) > 0) ? (Date.now() + Number(days) * 24 * 60 * 60 * 1000) : 'lifetime';
+    await updateDoc(doc(db, 'users', targetUid), {
+      isVerified: true,
+      verifiedUntil: untilVal,
+      verifiedPlan: planLabel
+    });
+    verifiedUsersCache.set(targetUid, true);
+    alert('✓ Free verification granted!');
+    const curQ = $('adminUserSearchInp')?.value || '';
+    await renderAdminVerificationUsers(curQ);
+    if (targetUid === user?.uid) await loadProfile();
+  } catch (e) {
+    alert('Failed to update verification: ' + e.message);
+  }
+};
+
+window.adminRevokeVerification = async targetUid => {
+  if (!isCurrentUserAdmin()) return;
+  try {
+    await updateDoc(doc(db, 'users', targetUid), {
+      isVerified: false,
+      verifiedUntil: 0,
+      verifiedPlan: ''
+    });
+    verifiedUsersCache.set(targetUid, false);
+    alert('Verification badge removed.');
+    const curQ = $('adminUserSearchInp')?.value || '';
+    await renderAdminVerificationUsers(curQ);
+    if (targetUid === user?.uid) await loadProfile();
+  } catch (e) {
+    alert('Failed to revoke verification: ' + e.message);
+  }
+};
+
+
 window.triggerHeartBurst = el => {
   const h = document.createElement('div');
   h.className = 'heart-burst';
@@ -3493,6 +3710,8 @@ async function loadReels() {
       return;
     }
 
+    const reelAuthorIds = [...new Set(docs.map(d => d.data().authorId).filter(Boolean))];
+    await Promise.all(reelAuthorIds.map(aid => checkUserVerifiedById(aid)));
     const html = await Promise.all(docs.map(async d => {
       const r = d.data();
       const [likeSnap, commSnap] = await Promise.all([
@@ -3528,7 +3747,7 @@ async function loadReels() {
                 <div style="display:flex;align-items:center;gap:8px;cursor:pointer" onclick="openUserProfile('${r.authorId}')">
                   ${avatarHtml(r.authorPhoto, r.authorName)}
                   <div>
-                    <b style="font-size:14px">${esc(r.authorName || 'Member')}</b>
+                    <b style="font-size:14px">${esc(r.authorName || 'Member')}${verifiedBadgeHtml(!!verifiedUsersCache.get(r.authorId), true)}</b>
                     <div class="xs reel-audio-link" style="opacity:.92" onclick="${openAudioCall}">🎵 ${esc(r.audio || 'Original Audio')}</div>
                   </div>
                 </div>

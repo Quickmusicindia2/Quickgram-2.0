@@ -284,6 +284,10 @@ body.light-theme .note-bubble{background:#ffffff;color:#111;border:1px solid #e2
 .inbox-tabs::-webkit-scrollbar{display:none}
 .inbox-tab-pill{background:#222;color:#ddd;border:0;border-radius:999px;padding:7px 14px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
 .inbox-tab-pill.active{background:#fff;color:#000}
+.qg-vbadge{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;background:#0095f6;color:#fff;font-size:10px;font-weight:900;line-height:1;margin-left:4px;vertical-align:middle;flex-shrink:0}
+.qg-vbadge-sm{width:13px;height:13px;font-size:9px;margin-left:3px}
+.qg-plan-card{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.qg-admin-box{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px}
 .chat-thread-row{position:relative;user-select:none;-webkit-user-select:none;touch-action:pan-y}
 .msg-req-card{margin:10px 14px;padding:12px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
 .msg-req-actions{display:flex;gap:8px;margin-top:10px}
@@ -451,7 +455,8 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   </div>
   <div class="ig-prof-btns">
     <button class="btn2" style="flex:1" onclick="openEditProfile()">Edit profile</button>
-    <button class="btn2" style="flex:1" onclick="shareOwnProfile()">Share profile</button>
+    <button class="btn2" style="flex:1" onclick="openVerifiedPlansModal()">Get Verified</button>
+    <button class="btn2" style="flex:1" onclick="shareOwnProfile()">Share</button>
   </div>
   <div id="myHighlightsBar" class="highlights-bar">
     <div class="hl-item" onclick="openHighlightCreator()">
@@ -579,6 +584,11 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 <section id="settings" class="screen">
   <div class="title-bar"><div style="display:flex;align-items:center;gap:12px"><button class="h-btn" onclick="go('profile')">←</button><span>Settings and privacy</span></div></div>
   <div class="card">
+    <div id="adminVerificationRow" class="row hidden" style="background:rgba(0,149,246,0.1);border-radius:10px;margin-bottom:6px">
+      <div><b>🛡 Admin Verification Panel</b><div class="xs muted">Grant or revoke free badges</div></div>
+      <button class="btn2" style="background:#0095f6;color:#fff" onclick="openAdminVerificationPanel()">Open</button>
+    </div>
+    <div class="row"><span>Get Verified Plans</span><button class="btn2" onclick="openVerifiedPlansModal()">View Plans</button></div>
     <div class="row"><span>Account privacy</span><button id="privacyToggleBtn" class="btn2 active-state" onclick="togglePrivacy()">Private 🔒</button></div>
     <div class="row"><span>App permissions (Camera, Mic, Location, Notifications)</span><button class="btn2" onclick="requestAllAppPermissions(true)">Allow</button></div>
     <div class="row"><span>Blocked accounts</span><button class="btn2" onclick="showBlocked()">Manage</button></div>
@@ -617,6 +627,26 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
     <div style="text-align:center;font-weight:700;margin-bottom:12px" id="chatRowActionTitle">Chat options</div>
     <div id="chatRowActionBody" class="ig-mlist"></div>
     <button class="btn2" style="width:100%;padding:11px" onclick="closeChatRowActionModal()">Cancel</button>
+  </div>
+</div>
+
+<div id="verifiedPlansModal" class="modal" style="z-index:54" onclick="if(event.target===this)this.classList.remove('show')">
+  <div class="sheet">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+      <b>✓ Quickgram Verified Plans</b>
+      <button class="h-btn" onclick="$('verifiedPlansModal').classList.remove('show')">✕</button>
+    </div>
+    <div id="verifiedPlansBody"></div>
+  </div>
+</div>
+
+<div id="adminVerificationModal" class="modal" style="z-index:55" onclick="if(event.target===this)this.classList.remove('show')">
+  <div class="sheet">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+      <b>🛡 Admin Verification Panel</b>
+      <button class="h-btn" onclick="$('adminVerificationModal').classList.remove('show')">✕</button>
+    </div>
+    <div id="adminVerificationBody"></div>
   </div>
 </div>
 
