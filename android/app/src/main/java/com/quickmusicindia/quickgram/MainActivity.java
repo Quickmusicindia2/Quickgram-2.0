@@ -98,4 +98,17 @@ public class MainActivity extends BridgeActivity {
             }
         });
     }
+
+    @Override
+    public void onBackPressed() {
+        WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+        if (webView != null) {
+            runOnUiThread(() -> webView.evaluateJavascript(
+                "if (typeof window.handleQuickgramBackButton === 'function') { window.handleQuickgramBackButton(); }",
+                null
+            ));
+            return;
+        }
+        super.onBackPressed();
+    }
 }
