@@ -1006,7 +1006,8 @@ window.openUserProfile = async uid => {
     $('upFollowingCount').textContent = gSnap?.size || 0;
     const isFollowing = isFollowingSnap?.exists() || false;
     const isMutual = isFollowing && (isFollowerSnap?.exists() || false);
-    $('upMsgBtn').classList.toggle('hidden', !isMutual);
+    const canMsgViewedUser = isMutual || (!targetIsPrivate && !blockedSet.has(uid));
+    $('upMsgBtn').classList.toggle('hidden', !canMsgViewedUser);
     const isRequested = reqSnap?.exists() || false;
     const isBlocked = blockedSet.has(uid);
     $('upBlockBtn').textContent = isBlocked ? 'Unblock' : 'Block';
@@ -1394,6 +1395,7 @@ let currentInboxTab = 'primary';
 let inboxSelectMode = false;
 let selectedChatIds = new Set();
 let allInboxThreads = [];
+let messageRequestThreads = [];
 let mutualFriendsCache = [];
 let activeChatMeta = { isGroup: false, otherUid: '', name: '', members: [], theme: 'default', nickname: '' };
 let activeCallDocId = null;
@@ -1403,6 +1405,121 @@ let callMicEnabled = true;
 let callCamEnabled = true;
 let callTimerInterval = null;
 let callSeconds = 0;
+
+function getLocalChatPrefsMap() {
+  try {
+    return JSON.parse(localStorage.getItem('qg_chat_prefs_' + (user?.uid || 'anon')) || '{}');
+  } catch (_) { return {}; }
+}
+
+function saveLocalChatPrefsMap(mapObj) {
+  try {
+    localStorage.setItem('qg_chat_prefs_' + (user?.uid || 'anon'), JSON.stringify(mapObj || {}));
+  } catch (_) {}
+}
+
+async function loadChatPrefsMap() {
+  const localMap = getLocalChatPrefsMap();
+  if (!user) return localMap;
+  try {
+    const snap = await getDocs(collection(db, 'users', user.uid, 'chatFolders'));
+    const merged = { ...localMap };
+    snap.docs.forEach(d => {
+      merged[d.id] = { ...(merged[d.id] || {}), ...d.data() };
+    });
+    saveLocalChatPrefsMap(merged);
+    return merged;
+  } catch (_) {
+    return localMap;
+  }
+}
+
+async function setChatPref(chatId, patchObj) {
+  if (!chatId) return;
+  const localMap = getLocalChatPrefsMap();
+  localMap[chatId] = { ...(localMap[chatId] || {}), ...patchObj };
+  saveLocalChatPrefsMap(localMap);
+  if (user) {
+    try {
+      await setDoc(doc(db, 'users', user.uid, 'chatFolders', chatId), {
+        ...patchObj,
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+    } catch (_) {}
+  }
+}
+
+let activeHoldChatThread = null;
+
+window.closeChatRowActionModal = () => {
+  activeHoldChatThread = null;
+  $('chatRowActionModal')?.classList.remove('show');
+};
+
+window.openChatRowActionMenu = thread => {
+  if (!thread || !thread.chatId) return;
+  activeHoldChatThread = thread;
+  const currentFolder = thread.folder || 'primary';
+  let html = '';
+  if (currentFolder !== 'general') {
+    html += `<div class="ig-mitem" onclick="moveActiveHoldChatTo('general')"><span>📥</span><span><b>Move to General</b></span></div>`;
+  }
+  if (currentFolder !== 'primary') {
+    html += `<div class="ig-mitem" onclick="moveActiveHoldChatTo('primary')"><span>💬</span><span><b>Move to Primary</b></span></div>`;
+  }
+  html += `<div class="ig-mitem danger" onclick="deleteActiveHoldChatRow()"><span>🗑</span><span><b>Delete Chat</b></span></div>`;
+
+  $('chatRowActionTitle').textContent = thread.name || 'Chat options';
+  $('chatRowActionBody').innerHTML = html;
+  $('chatRowActionModal')?.classList.add('show');
+};
+
+window.moveActiveHoldChatTo = async targetFolder => {
+  const t = activeHoldChatThread;
+  closeChatRowActionModal();
+  if (!t || !t.chatId) return;
+  await setChatPref(t.chatId, { folder: targetFolder, deleted: false });
+  allInboxThreads = allInboxThreads.map(item =>
+    item.chatId === t.chatId ? { ...item, folder: targetFolder } : item
+  );
+  renderInboxThreads();
+};
+
+window.deleteActiveHoldChatRow = async () => {
+  const t = activeHoldChatThread;
+  closeChatRowActionModal();
+  if (!t || !t.chatId) return;
+  await setChatPref(t.chatId, { deleted: true });
+  allInboxThreads = allInboxThreads.filter(item => item.chatId !== t.chatId);
+  renderInboxThreads();
+};
+
+function attachHoldToChatRow(rowEl, thread) {
+  let pressTimer = null;
+  let moved = false;
+
+  const startPress = () => {
+    moved = false;
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => {
+      if (!moved) openChatRowActionMenu(thread);
+    }, 450);
+  };
+
+  const cancelPress = () => {
+    clearTimeout(pressTimer);
+  };
+
+  rowEl.addEventListener('pointerdown', startPress);
+  rowEl.addEventListener('pointermove', () => { moved = true; cancelPress(); });
+  rowEl.addEventListener('pointerup', cancelPress);
+  rowEl.addEventListener('pointercancel', cancelPress);
+  rowEl.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    cancelPress();
+    openChatRowActionMenu(thread);
+  });
+}
 
 async function getMutualFriendsList() {
   if (!user) return [];
@@ -1551,52 +1668,121 @@ window.toggleSelectChatRow = chatId => {
   renderInboxThreads();
 };
 
-window.bulkDeleteSelectedChats = () => {
+window.bulkDeleteSelectedChats = async () => {
   if (!selectedChatIds.size) return;
+  const ids = [...selectedChatIds];
+  for (const cid of ids) {
+    await setChatPref(cid, { deleted: true });
+  }
   allInboxThreads = allInboxThreads.filter(t => !selectedChatIds.has(t.chatId));
   toggleInboxSelectMode();
 };
 
 window.filterInboxChats = () => renderInboxThreads();
 
+window.acceptMessageRequest = async (chatId, otherUid, otherName, otherPhoto = '') => {
+  await setChatPref(chatId, { folder: 'primary', deleted: false, requestAccepted: true });
+  const reqItem = messageRequestThreads.find(r => r.chatId === chatId);
+  messageRequestThreads = messageRequestThreads.filter(r => r.chatId !== chatId);
+  allInboxThreads.unshift({
+    chatId,
+    isGroup: false,
+    isRequest: false,
+    folder: 'primary',
+    otherUid,
+    name: otherName || reqItem?.name || 'Member',
+    photoURL: otherPhoto || reqItem?.photoURL || '',
+    members: [user.uid, otherUid]
+  });
+  switchInboxTab('primary');
+  openChat(otherUid, otherName || reqItem?.name || 'Member', otherPhoto || reqItem?.photoURL || '');
+};
+
+window.deleteMessageRequest = async chatId => {
+  await setChatPref(chatId, { deleted: true });
+  messageRequestThreads = messageRequestThreads.filter(r => r.chatId !== chatId);
+  renderInboxThreads();
+};
+
 function renderInboxThreads() {
   const q = ($('inboxSearchInput')?.value || '').trim().toLowerCase();
+
+  if (currentInboxTab === 'requests') {
+    const reqItems = q
+      ? messageRequestThreads.filter(r => (r.name || '').toLowerCase().includes(q) || (r.lastMessage || '').toLowerCase().includes(q))
+      : messageRequestThreads;
+
+    if (!reqItems.length) {
+      $('chatList').innerHTML = `<div style="text-align:center;padding:36px 20px"><b>No Message Requests</b><p class="muted small">When your account is Public and someone who does not follow you sends a message, their request appears here.</p></div>`;
+      return;
+    }
+
+    $('chatList').innerHTML = reqItems.map(r => `
+      <div class="msg-req-card">
+        <div style="display:flex;align-items:center;gap:10px;cursor:pointer" onclick="openUserProfile('${r.otherUid}')">
+          ${avatarHtml(r.photoURL, r.name)}
+          <div style="min-width:0;flex:1">
+            <b>${esc(r.name)}</b>
+            <div class="xs muted">Wants to send you a message</div>
+            <div class="small" style="margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">"${esc(r.lastMessage || 'Sent a message')}"</div>
+          </div>
+        </div>
+        <div class="msg-req-actions">
+          <button class="btn" style="flex:1;padding:8px" onclick="acceptMessageRequest('${r.chatId}', '${r.otherUid}', '${esc(r.name).replace(/'/g, "\'")}', '${esc(r.photoURL || '').replace(/'/g, "\'")}')">Accept</button>
+          <button class="btn2 btn-danger" style="flex:1;padding:8px" onclick="deleteMessageRequest('${r.chatId}')">Delete</button>
+        </div>
+      </div>`).join('');
+    return;
+  }
+
   let items = allInboxThreads.filter(t => {
+    if (t.deleted) return false;
+    const f = t.folder || 'primary';
     if (currentInboxTab === 'groups') return t.isGroup;
-    if (currentInboxTab === 'primary') return !t.isGroup;
-    if (currentInboxTab === 'requests') return t.isRequest;
-    return true;
+    if (currentInboxTab === 'general') return !t.isGroup && f === 'general';
+    return !t.isGroup && f === 'primary';
   });
   if (q) items = items.filter(t => (t.name || '').toLowerCase().includes(q));
 
   if (!items.length) {
-    $('chatList').innerHTML = `<div style="text-align:center;padding:36px 20px"><b>No ${currentInboxTab === 'groups' ? 'Groups' : 'Messages'} Yet</b><p class="muted small">${currentInboxTab === 'groups' ? 'Tap ✏️ at top-right to create a Group Chat & Group Video Call.' : 'Follow friends and have them follow you back to chat & video call.'}</p></div>`;
+    const emptyMsg = currentInboxTab === 'groups'
+      ? 'Tap ✏️ at top-right to create a Group Chat & Group Video Call.'
+      : (currentInboxTab === 'general'
+          ? 'Press and hold any chat row to move it to General.'
+          : 'Follow friends and have them follow you back to chat & video call.');
+    $('chatList').innerHTML = `<div style="text-align:center;padding:36px 20px"><b>No ${currentInboxTab === 'groups' ? 'Groups' : (currentInboxTab === 'general' ? 'General Chats' : 'Messages')} Yet</b><p class="muted small">${emptyMsg}</p></div>`;
     return;
   }
 
-  $('chatList').innerHTML = items.map(t => {
+  $('chatList').innerHTML = items.map((t, idx) => {
     const sel = selectedChatIds.has(t.chatId);
     const clickAction = inboxSelectMode
       ? `toggleSelectChatRow('${t.chatId}')`
       : (t.isGroup
           ? `openGroupChat('${t.chatId}', '${esc(t.name).replace(/'/g, "\'")}', ${JSON.stringify(t.members || []).replace(/"/g, '&quot;')})`
-          : `openChat('${t.otherUid}', '${esc(t.name).replace(/'/g, "\'")}', '${esc(t.photoURL || '').replace(/'/g, "\'")}')`);
+          : `openChat('${t.otherUid}', '${esc(t.name).replace(/'/g, "\'")}', '${esc(t.photoURL || '').replace(/'/g, "'")}')`);
     const badge = t.isGroup ? `<span style="font-size:10px;background:#0095f6;color:#fff;padding:1px 6px;border-radius:6px;margin-left:5px">GROUP (${(t.members || []).length})</span>` : '';
     const checkBox = inboxSelectMode ? `<span style="font-size:18px;margin-right:6px">${sel ? '☑️' : '⬜'}</span>` : '';
-    return `<div class="row" style="cursor:pointer;${sel ? 'background:rgba(0,149,246,0.14)' : ''}" onclick="${clickAction}">
+    return `<div class="row chat-thread-row" data-tidx="${idx}" style="cursor:pointer;${sel ? 'background:rgba(0,149,246,0.14)' : ''}" onclick="${clickAction}">
       <div style="display:flex;align-items:center;gap:12px;min-width:0">
         ${checkBox}
         ${avatarHtml(t.photoURL, t.name)}
         <div style="min-width:0">
           <div style="display:flex;align-items:center"><b>${esc(t.name)}</b>${badge}</div>
-          <div class="muted small">${t.isGroup ? 'Group chat • Tap to video call all' : 'Active now • Tap to chat & video call'}</div>
+          <div class="muted small">${t.isGroup ? 'Group chat • Hold for options' : 'Hold for Primary/General/Delete'}</div>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:10px">
-        <span style="font-size:18px" onclick="event.stopPropagation();${t.isGroup ? `openGroupChat('${t.chatId}', '${esc(t.name).replace(/'/g, "\'")}', ${JSON.stringify(t.members || []).replace(/"/g, '&quot;')});startCall('video')` : `openChat('${t.otherUid}', '${esc(t.name).replace(/'/g, "\'")}', '${esc(t.photoURL || '').replace(/'/g, "\'")}');startCall('video')`}" title="Video Call">📹</span>
+        <span style="font-size:18px" onclick="event.stopPropagation();${t.isGroup ? `openGroupChat('${t.chatId}', '${esc(t.name).replace(/'/g, "\'")}', ${JSON.stringify(t.members || []).replace(/"/g, '&quot;')});startCall('video')` : `openChat('${t.otherUid}', '${esc(t.name).replace(/'/g, "\'")}', '${esc(t.photoURL || '').replace(/'/g, "'")}');startCall('video')`}" title="Video Call">📹</span>
       </div>
     </div>`;
   }).join('');
+
+  $('chatList').querySelectorAll('.chat-thread-row[data-tidx]').forEach(rowEl => {
+    const idx = Number(rowEl.getAttribute('data-tidx'));
+    const t = items[idx];
+    if (t) attachHoldToChatRow(rowEl, t);
+  });
 }
 
 async function loadChats() {
@@ -1604,38 +1790,94 @@ async function loadChats() {
   $('inboxBadge')?.classList.add('hidden');
   $('chatList').innerHTML = '<div class="muted small" style="padding:16px">Loading messages...</div>';
   try {
-    const meSnap = await getDoc(doc(db, 'users', user.uid));
+    const [meSnap, prefsMap, followingSnap, followersSnap] = await Promise.all([
+      getDoc(doc(db, 'users', user.uid)),
+      loadChatPrefsMap(),
+      getDocs(collection(db, 'users', user.uid, 'following')),
+      getDocs(collection(db, 'users', user.uid, 'followers'))
+    ]);
     const md = meSnap.data() || {};
+    const myIsPublic = md.isPrivate === false;
     if ($('inboxUsernameHdr')) $('inboxUsernameHdr').textContent = md.username ? `@${md.username}` : (md.displayName || 'Messages');
 
+    const followingIds = new Set(followingSnap.docs.map(d => d.id));
+    const followerIds = new Set(followersSnap.docs.map(d => d.id));
     const friends = await getMutualFriendsList();
     await loadFriendsNotesBar(friends);
 
-    const directThreads = friends.map(f => ({
-      chatId: [user.uid, f.uid].sort().join('_'),
-      isGroup: false,
-      isRequest: false,
-      otherUid: f.uid,
-      name: f.name,
-      photoURL: f.photoURL,
-      members: [user.uid, f.uid]
-    }));
+    const directThreads = friends
+      .map(f => {
+        const cid = [user.uid, f.uid].sort().join('_');
+        const pref = prefsMap[cid] || {};
+        return {
+          chatId: cid,
+          isGroup: false,
+          isRequest: false,
+          folder: pref.folder || 'primary',
+          deleted: !!pref.deleted,
+          otherUid: f.uid,
+          name: f.name,
+          photoURL: f.photoURL,
+          members: [user.uid, f.uid]
+        };
+      })
+      .filter(t => !t.deleted);
+
+    // Discover incoming message requests when my account is Public from non-mutual users
+    const foundRequests = [];
+    if (myIsPublic) {
+      try {
+        const usersSnap = await getDocs(query(collection(db, 'users'), limit(60)));
+        const candidateUsers = usersSnap.docs
+          .filter(d => d.id !== user.uid && !blockedSet.has(d.id) && !(followingIds.has(d.id) && followerIds.has(d.id)));
+
+        for (const uDoc of candidateUsers) {
+          const otherUid = uDoc.id;
+          const cid = [user.uid, otherUid].sort().join('_');
+          const pref = prefsMap[cid] || {};
+          if (pref.deleted || pref.requestAccepted) continue;
+
+          try {
+            const mSnap = await getDocs(query(collection(db, 'chats', cid, 'messages'), orderBy('createdAt', 'desc'), limit(5)));
+            const incomingMsg = mSnap.docs.map(x => x.data()).find(m => m.senderId === otherUid);
+            if (incomingMsg) {
+              const ud = uDoc.data() || {};
+              foundRequests.push({
+                chatId: cid,
+                isGroup: false,
+                isRequest: true,
+                otherUid,
+                name: ud.displayName || 'Member',
+                photoURL: ud.photoURL || '',
+                lastMessage: incomingMsg.text || (incomingMsg.imageData ? '📷 Sent a photo' : 'Sent a message')
+              });
+            }
+          } catch (_) {}
+        }
+      } catch (_) {}
+    }
+    messageRequestThreads = foundRequests;
 
     let groupThreads = [];
     try {
       const gSnap = await getDocs(query(collection(db, 'groupChats'), where('members', 'array-contains', user.uid), limit(30)));
-      groupThreads = gSnap.docs.map(d => {
-        const gd = d.data();
-        return {
-          chatId: d.id,
-          isGroup: true,
-          isRequest: false,
-          otherUid: '',
-          name: gd.name || 'Friends Group',
-          photoURL: '',
-          members: gd.members || []
-        };
-      });
+      groupThreads = gSnap.docs
+        .map(d => {
+          const gd = d.data();
+          const pref = prefsMap[d.id] || {};
+          return {
+            chatId: d.id,
+            isGroup: true,
+            isRequest: false,
+            folder: pref.folder || 'primary',
+            deleted: !!pref.deleted,
+            otherUid: '',
+            name: gd.name || 'Friends Group',
+            photoURL: '',
+            members: gd.members || []
+          };
+        })
+        .filter(t => !t.deleted);
     } catch (_) {}
 
     allInboxThreads = [...groupThreads, ...directThreads];

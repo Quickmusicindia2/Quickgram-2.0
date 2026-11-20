@@ -284,6 +284,9 @@ body.light-theme .note-bubble{background:#ffffff;color:#111;border:1px solid #e2
 .inbox-tabs::-webkit-scrollbar{display:none}
 .inbox-tab-pill{background:#222;color:#ddd;border:0;border-radius:999px;padding:7px 14px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
 .inbox-tab-pill.active{background:#fff;color:#000}
+.chat-thread-row{position:relative;user-select:none;-webkit-user-select:none;touch-action:pan-y}
+.msg-req-card{margin:10px 14px;padding:12px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.msg-req-actions{display:flex;gap:8px;margin-top:10px}
 body.light-theme .inbox-tab-pill{background:#efefef;color:#222}
 body.light-theme .inbox-tab-pill.active{background:#111;color:#fff}
 
@@ -605,6 +608,15 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
     <div style="text-align:center;font-weight:700;margin-bottom:12px" id="msgActionTitle">Message options</div>
     <div id="msgActionBody" class="ig-mlist"></div>
     <button class="btn2" style="width:100%;padding:11px" onclick="closeMsgActionModal()">Cancel</button>
+  </div>
+</div>
+
+<div id="chatRowActionModal" class="modal" style="z-index:53" onclick="if(event.target===this)closeChatRowActionModal()">
+  <div class="sheet">
+    <div style="width:36px;height:4px;background:#555;border-radius:2px;margin:0 auto 12px"></div>
+    <div style="text-align:center;font-weight:700;margin-bottom:12px" id="chatRowActionTitle">Chat options</div>
+    <div id="chatRowActionBody" class="ig-mlist"></div>
+    <button class="btn2" style="width:100%;padding:11px" onclick="closeChatRowActionModal()">Cancel</button>
   </div>
 </div>
 
