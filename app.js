@@ -232,67 +232,39 @@ function getCurrentActiveScreenId() {
 }
 
 window.handleQuickgramBackButton = () => {
-  // 1. Close topmost open modal/overlay first
-  if ($('liveStudioModal')?.classList.contains('show')) {
-    stopOrLeaveLiveStream();
-    return;
-  }
+  // QG FIX: Double-fire rokne ke liye debounce - Android + popstate dono se ek hi back aaye to ek hi chalega
+  const _now = Date.now();
+  if (_now - (window._qgLastBackAt || 0) < 350) return;
+  window._qgLastBackAt = _now;
+  if (document.getElementById('qgIncomingFull')?.classList.contains('show')) { document.getElementById('qgIncomingFull').classList.remove('show'); return; }
+  if ($('liveStudioModal')?.classList.contains('show')) { stopOrLeaveLiveStream(); return; }
+  // QG FIX: Active call pe Back = MINIMIZE (call kat-ti nahi), End nahi hoga
   if ($('callOverlay')?.classList.contains('show')) {
-    endActiveCall();
+    $('callOverlay').classList.remove('show');
+    const mini = document.getElementById('qgMiniCall');
+    if (mini) mini.classList.add('show');
     return;
   }
-  if ($('storyViewer')?.classList.contains('show')) {
-    closeStoryViewer();
-    return;
-  }
-  if ($('storyEditorModal')?.classList.contains('show')) {
-    $('storyEditorModal').classList.remove('show');
-    return;
-  }
-  if ($('createStoryModal')?.classList.contains('show')) {
-    closeStoryGallery();
-    return;
-  }
-
+  if ($('storyViewer')?.classList.contains('show')) { closeStoryViewer(); return; }
+  if ($('storyEditorModal')?.classList.contains('show')) { $('storyEditorModal').classList.remove('show'); return; }
+  if ($('createStoryModal')?.classList.contains('show')) { closeStoryGallery(); return; }
   const openModals = [...document.querySelectorAll('.modal.show')];
-  if (openModals.length > 0) {
-    const topModal = openModals[openModals.length - 1];
-    topModal.classList.remove('show');
-    return;
-  }
-
+  if (openModals.length > 0) { const topModal = openModals[openModals.length - 1]; topModal.classList.remove('show'); return; }
   const currScreen = getCurrentActiveScreenId();
-  if (currScreen === 'chat') {
-    closeChat();
-    return;
-  }
-
-  // 2. Pop previous screen from history stack if not on root feed
-  if (screenHistoryStack.length > 1) {
-    screenHistoryStack.pop();
-    const prevScreen = screenHistoryStack[screenHistoryStack.length - 1] || 'feed';
-    suppressNextHistoryPush = true;
-    go(prevScreen);
-    return;
-  }
-
+  if (currScreen === 'chat') { closeChat(); return; }
+  // QG FIX: Koi bhi aur screen (Search / Reels / Profile / Inbox / Settings / Notifications) -> Seedha HOME, beech ke tabs se nahi guzrega
   if (currScreen !== 'feed') {
     screenHistoryStack = ['feed'];
     suppressNextHistoryPush = true;
     go('feed');
     return;
   }
-
-  // 3. On home feed: require pressing Back twice within 2 seconds to exit/minimize app
   const now = Date.now();
   if (now - lastHomeBackPressTs < 2000) {
     lastHomeBackPressTs = 0;
     try {
-      if (window.Capacitor?.Plugins?.App && typeof window.Capacitor.Plugins.App.exitApp === 'function') {
-        window.Capacitor.Plugins.App.exitApp();
-      } else if (window.Capacitor?.Plugins?.App && typeof window.Capacitor.Plugins.App.minimizeApp === 'function') {
-        window.Capacitor.Plugins.App.minimizeApp();
-      }
+      if (window.Capacitor?.Plugins?.App && typeof window.Capacitor.Plugins.App.exitApp === 'function') { window.Capacitor.Plugins.App.exitApp(); }
+      else if (window.Capacitor?.Plugins?.App && typeof window.Capacitor.Plugins.App.minimizeApp === 'function') { window.Capacitor.Plugins.App.minimizeApp(); }
     } catch (_) {}
   } else {
     lastHomeBackPressTs = now;
@@ -337,6 +309,7 @@ window.go = id => {
   if (id === 'profile') loadProfile();
   if (id === 'notifications') { loadRequests(); loadActivity(); }
   if (id === 'reels') loadReels();
+  if (typeof window.qgRefreshIncomingVisibility === 'function') window.qgRefreshIncomingVisibility();
 };
 
 window.logout = async () => {
@@ -2186,6 +2159,7 @@ function bindMessagesStream(chatId) {
 
 window.openChat = (otherUid, otherName, otherPhoto = '') => {
   activeChatId = [user.uid, otherUid].sort().join('_');
+  window.qgActiveChatId = activeChatId;
   activeChatMeta = { isGroup: false, otherUid, name: otherName, members: [user.uid, otherUid], theme: 'default', nickname: '' };
   $('chatTitle').textContent = otherName;
   checkUserVerifiedById(otherUid).then(isV => {
@@ -2436,6 +2410,25 @@ const RTC_CONFIG = {
 
 let incomingRingActiveId = null;
 
+
+// QG FIX: Chat kholte hi check karo - agar isi chat ki call ringing hai to banner dikhao, nahi to chhupao
+window.qgRefreshIncomingVisibility = () => {
+  try{
+    const pending = window._pendingIncomingCall || window._lastRinging;
+    const banner = document.getElementById('incomingCallBanner');
+    if(!banner) return;
+    if(!pending){ banner.classList.remove('show'); return; }
+    if(pending.startedAtMs && (Date.now() - pending.startedAtMs > 120000)){ banner.classList.remove('show'); window._pendingIncomingCall=null; window._lastRinging=null; return; }
+    const cur = document.querySelector('.screen.active')?.id || 'feed';
+    const ok = cur === 'chat' && (!pending.chatId || !window.qgActiveChatId || window.qgActiveChatId === pending.chatId);
+    if(ok){
+      const t=document.getElementById('incCallType'); if(t) t.textContent = `${pending.callType === 'video' ? '📹 INCOMING VIDEO CALL' : '📞 INCOMING AUDIO CALL'}${pending.isGroup ? ' (GROUP)' : ''}`;
+      const n=document.getElementById('incCallerName'); if(n) n.textContent = pending.isGroup ? `${pending.chatName} • ${pending.callerName}` : (pending.callerName || 'Friend');
+      banner.classList.add('show');
+    } else { banner.classList.remove('show'); }
+  }catch(_){}
+};
+
 function startIncomingCallListener() {
   if (!user) return;
   if (window._callListenerUnsub) window._callListenerUnsub();
@@ -2457,23 +2450,22 @@ function startIncomingCallListener() {
       .sort((a, b) => (b.startedAtMs || 0) - (a.startedAtMs || 0))[0];
 
     const banner = $('incomingCallBanner');
-    if (ringing && banner) {
+    // QG FIX: Call UI SIRF usi chat ke andar dikhega, Home / Reels / Search / Profile pe KABHI NAHI
+    const curScreen = document.querySelector('.screen.active')?.id || 'feed';
+    const isInCorrectChat = ringing && curScreen === 'chat' && (!ringing.chatId || !window.qgActiveChatId || window.qgActiveChatId === ringing.chatId);
+    if (ringing) { window._pendingIncomingCall = ringing; window._lastRinging = ringing; }
+    if (ringing && banner && isInCorrectChat) {
       const isNewRing = incomingRingActiveId !== ringing.id;
       incomingRingActiveId = ringing.id;
-      window._pendingIncomingCall = ringing;
       $('incCallType').textContent = `${ringing.callType === 'video' ? '📹 INCOMING VIDEO CALL' : '📞 INCOMING AUDIO CALL'}${ringing.isGroup ? ' (GROUP)' : ''}`;
       $('incCallerName').textContent = ringing.isGroup ? `${ringing.chatName} • ${ringing.callerName}` : (ringing.callerName || 'Friend');
       banner.classList.add('show');
-      if (isNewRing) {
-        startCallRingbackTone();
-      }
+      if (isNewRing) { startCallRingbackTone(); }
     } else {
-      if (incomingRingActiveId) {
-        incomingRingActiveId = null;
-        stopCallRingbackTone();
-      }
+      if (!ringing) { incomingRingActiveId = null; stopCallRingbackTone(); }
       if (banner) banner.classList.remove('show');
-      window._pendingIncomingCall = null;
+      if (!ringing) { window._pendingIncomingCall = null; window._lastRinging = null; }
+      if (ringing && !isInCorrectChat) { try{ stopCallRingbackTone(); }catch(_){} }
     }
   }, err => {
     console.warn('Incoming call listener error:', err);
@@ -2742,6 +2734,7 @@ window.startCall = async (callType = 'video') => {
 
   const cRef = await addDoc(collection(db, 'calls'), callPayload);
   activeCallDocId = cRef.id;
+  window.qgActiveCallId = cRef.id;
 
   const offers = {};
   for (const rUid of participants) {
@@ -2838,6 +2831,7 @@ window.acceptIncomingCall = async () => {
   if (!c || !c.id) return;
 
   activeCallDocId = c.id;
+  window.qgActiveCallId = c.id;
   callMicEnabled = true;
   callCamEnabled = c.callType === 'video';
   $('btnCallMic')?.classList.remove('off');
@@ -3003,6 +2997,7 @@ function cleanupCallUI() {
   if (callTimerInterval) { clearInterval(callTimerInterval); callTimerInterval = null; }
   if (localCallStream) { localCallStream.getTracks().forEach(t => t.stop()); localCallStream = null; }
   activeCallDocId = null;
+  window.qgActiveCallId = null;
   $('callOverlay')?.classList.remove('show');
 }
 

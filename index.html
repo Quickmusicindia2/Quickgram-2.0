@@ -445,12 +445,14 @@ header{height:60px;padding:0 16px;background:rgba(0,0,0,.95)}
 #storiesBar .story:first-child 
 
 /* ===== QUICKGRAM CALL FULL SYSTEM ===== */
-.qg-incoming-full{position:fixed;inset:0;background:linear-gradient(180deg,#0a0a1a,#1a0a2e);z-index:200;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#fff;text-align:center;padding:24px}
+.qg-incoming-full{position:fixed!important;top:0!important;left:50%!important;transform:translateX(-50%)!important;right:auto!important;bottom:auto!important;width:min(480px,100vw)!important;height:100dvh!important;max-height:100dvh!important;background:linear-gradient(180deg,#0a0a1a,#1a0a2e)!important;z-index:9999!important;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff;text-align:center;padding:24px 24px calc(24px + env(safe-area-inset-bottom));overflow:hidden}
+.qg-incoming-full,.qg-incoming-full.show{display:none!important} /* QG FIX: Full incoming BILKUL BAND - sirf chat ke andar chhota banner dikhega */
 .qg-incoming-full.show{display:flex}
-.qg-incoming-avatar{width:110px;height:110px;border-radius:50%;overflow:hidden;border:4px solid rgba(255,255,255,.25);display:grid;place-items:center;font-size:44px;font-weight:800;background:#222;animation:qgCallPulse 1.6s ease-in-out infinite}
+.qg-incoming-avatar{width:96px!important;height:96px!important;min-width:96px;min-height:96px;flex-shrink:0;border-radius:50%;overflow:hidden;border:4px solid rgba(255,255,255,.25);display:grid;place-items:center;font-size:38px;font-weight:800;background:#222;animation:qgCallPulse 1.6s ease-in-out infinite}
+.qg-incoming-avatar img{width:100%;height:100%;object-fit:cover}
 .qg-incoming-avatar img{width:100%;height:100%;object-fit:cover}
 @keyframes qgCallPulse{0%,100%{box-shadow:0 0 0 0 rgba(0,149,246,.5)}50%{box-shadow:0 0 0 18px rgba(0,149,246,0)}}
-.qg-call-btn{width:68px;height:68px;border-radius:50%;border:0;font-size:26px;display:grid;place-items:center;cursor:pointer}
+.qg-call-btn{width:64px!important;height:64px!important;min-width:64px;min-height:64px;border-radius:50%;border:0;font-size:24px;display:grid;place-items:center;cursor:pointer;flex-shrink:0}
 .qg-call-btn.accept{background:#00c853;color:#fff}
 .qg-call-btn.decline{background:#ff3040;color:#fff}
 .qg-call-btn.msg{background:#262626;color:#fff}
@@ -1381,7 +1383,7 @@ header{height:60px;padding:0 16px;background:rgba(0,0,0,.95)}
   <div id="qgIncAvatar" class="qg-incoming-avatar">Q</div>
   <div><b id="qgIncName" style="font-size:26px">Friend</b><div id="qgIncType" style="color:#a8a8a8;margin-top:4px">Incoming Video Call...</div></div>
   <div style="font-size:13px;color:#a8a8a8">Ringtone baj rahi hai • Vibrate ON</div>
-  <div style="display:flex;gap:28px;margin-top:18px;align-items:end">
+  <div style="display:flex;gap:16px;margin-top:18px;align-items:end;flex-wrap:wrap;justify-content:center;width:100%">
     <div style="text-align:center"><button class="qg-call-btn msg" onclick="qgCallReplyMsg()">💬</button><div style="font-size:11px;margin-top:6px">Message</div></div>
     <div style="text-align:center"><button class="qg-call-btn decline" onclick="qgDeclineFull()">📵</button><div style="font-size:11px;margin-top:6px">Decline</div></div>
     <div style="text-align:center"><button class="qg-call-btn accept" onclick="qgAcceptFull()">📞</button><div style="font-size:11px;margin-top:6px">Accept</div></div>
@@ -1408,6 +1410,11 @@ header{height:60px;padding:0 16px;background:rgba(0,0,0,.95)}
   function showFullIncoming(){
     const pending = window._pendingIncomingCall;
     if(!pending) return;
+    // STALE CHECK: 35 sec se purani call pe full screen mat dikhao - warna feed me atki rahegi
+    if(pending.startedAtMs && (Date.now() - pending.startedAtMs > 35000)){ const f=$('qgIncomingFull'); if(f) f.classList.remove('show'); return; }
+    // Banner bhi nahi dikh raha to full bhi mat dikhao
+    const banner=$('incomingCallBanner');
+    if(banner && !banner.classList.contains('show')){ const f=$('qgIncomingFull'); if(f) f.classList.remove('show'); return; }
     const full = $('qgIncomingFull'); if(!full) return;
     $('qgIncName').textContent = pending.callerName || 'Friend';
     $('qgIncType').textContent = (pending.callType==='video'?'Incoming Video Call 📹':'Incoming Audio Call 📞') + (pending.isGroup?' • Group':'');
@@ -1423,8 +1430,7 @@ header{height:60px;padding:0 16px;background:rgba(0,0,0,.95)}
   window.qgDeclineFull = function(){ $('qgIncomingFull').classList.remove('show'); clearTimeout(window._qgIncTimeout); if(window.declineIncomingCall) declineIncomingCall(); else toast('Call declined'); qgLogCall('Declined', window._pendingIncomingCall); };
   window.qgCallReplyMsg = function(){ toast('Message bhej diya: Sorry, busy hu, thodi der me call karta hu 💬'); };
   window.qgCallRemind = function(){ toast('Reminder set ⏰ • 15 min baad yaad dilayenge'); };
-  // Banner aate hi 1.5 sec baad full screen dikhao (agar user chat me nahi hai to turant)
-  setInterval(()=>{ const banner=$('incomingCallBanner'); if(banner && banner.classList.contains('show') && !$('qgIncomingFull').classList.contains('show')) showFullIncoming(); }, 1500);
+  // QG FIX: Full incoming AUTO-SHOW BAND - banner hi kaafi hai
 
   // 2. SCREEN OFF / BACKGROUND - Call na kate
   let wakeLock=null;
@@ -1513,78 +1519,32 @@ header{height:60px;padding:0 16px;background:rgba(0,0,0,.95)}
 })();
 </script>
 
+<!-- QG FIX: Duplicate back script HATA DIYA - sirf app.js wala handleQuickgramBackButton chalega, warna 2 baar back lagta tha -->
+
 <script>
-// ===== QUICKGRAM BACK NAVIGATION - Chat -> List -> Home -> Double Tap Exit =====
-(function(){
-  let lastBackTime = 0;
-  function toast(m){ let t=document.getElementById('qgBackToast'); if(!t){ t=document.createElement('div'); t.id='qgBackToast'; t.style.cssText='position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:24px;font-size:13px;font-weight:700;z-index:999;box-shadow:0 4px 20px rgba(0,0,0,.5)'; document.body.appendChild(t);} t.textContent=m; t.style.display='block'; setTimeout(()=>t.style.display='none',2000); }
-
-  function closeTopModal(){
-    // Koi modal / viewer / editor khula hai to pehle usko band karo
-    const selectors = ['.modal.show','.story-full.show','.story-editor-screen.show','.story-gallery-modal.show','.call-screen.show','#qgIncomingFull.show','#qgStoryTools.show'];
-    for(const sel of selectors){
-      const el=document.querySelector(sel);
-      if(el){ el.classList.remove('show'); return true; }
-    }
-    // Call minimize hai to call pe wapas
-    const mini=document.getElementById('qgMiniCall');
-    if(mini && mini.classList.contains('show')){ mini.classList.remove('show'); const ov=document.getElementById('callOverlay'); if(ov) ov.classList.add('show'); return true; }
-    return false;
+// QG ENFORCER - har 500ms me check: Call UI sirf sahi jagah dikhe, baaki har jagah se hatao
+setInterval(()=>{
+  const cur = document.querySelector('.screen.active')?.id || 'feed';
+  const banner = document.getElementById('incomingCallBanner');
+  const full = document.getElementById('qgIncomingFull');
+  const mini = document.getElementById('qgMiniCall');
+  const overlay = document.getElementById('callOverlay');
+  if(full && full.classList.contains('show')) full.classList.remove('show');
+  if(banner && banner.classList.contains('show') && cur !== 'chat'){ banner.classList.remove('show'); }
+  if(banner && banner.classList.contains('show') && cur === 'chat'){
+    const pending = window._pendingIncomingCall;
+    const openId = window.qgActiveChatId;
+    if(pending && pending.chatId && openId && pending.chatId !== openId){ banner.classList.remove('show'); }
   }
-
-  function getCurrentScreen(){
-    const active=document.querySelector('.screen.active');
-    return active ? active.id : 'feed';
+  if(mini && mini.classList.contains('show')){
+    const overlayShowing = overlay && overlay.classList.contains('show');
+    const hasActive = !!window.qgActiveCallId;
+    if(overlayShowing || !hasActive){ mini.classList.remove('show'); }
   }
-
-  function handleBack(){
-    // 1. Modal khula hai -> band karo, bahar mat jao
-    if(closeTopModal()) return;
-
-    const cur = getCurrentScreen();
-    // 2. Chat khula hai (single chat) -> Chat List (inbox) pe jao
-    if(cur==='chat'){
-      if(window.go) go('inbox');
-      else if(window.closeChat) closeChat();
-      return;
-    }
-    // 3. Chat List / Profile / Settings / Discover / Reels / Notifications -> Home (Feed) pe jao
-    if(cur!=='feed'){
-      if(window.go) go('feed');
-      return;
-    }
-    // 4. Home pe ho -> Double Tap to Exit
-    const now=Date.now();
-    if(now - lastBackTime < 2000){
-      // Doosri baar 2 sec ke andar -> Exit
-      toast('Exiting QuickGram... 👋');
-      // WebView / Browser me exit: history back, agar nahi hua to window close try
-      try{ history.back(); }catch(e){}
-      setTimeout(()=>{ try{ window.close(); }catch(e){} }, 300);
-      return;
-    }
-    lastBackTime=now;
-    toast('Back dobara dabao - Exit karne ke liye');
-    // History me ek entry push karo taaki browser back dobara handle kar sake
-    try{ history.pushState({qgScreen:'feed', qgExitGuard:true}, ''); }catch(e){}
+  if(banner && banner.classList.contains('show')){
+    const p = window._pendingIncomingCall;
+    if(p && p.startedAtMs && (Date.now() - p.startedAtMs > 120000)){ banner.classList.remove('show'); window._pendingIncomingCall = null; }
   }
-
-  // Browser / Android Back Button (popstate)
-  window.addEventListener('popstate', function(e){
-    // Agar humne exit guard push kiya tha aur user ne back daba diya to handleBack chalega
-    // Lekin default browser back ko rokne ke liye hum khud navigate karte hain
-    handleBack();
-    // Hamesha ek history entry banaye rakho taaki app turant exit na ho
-    try{ history.pushState({qgScreen:getCurrentScreen()}, ''); }catch(err){}
-  });
-
-  // Pehli baar load pe ek history entry banao taaki pehla Back exit na kare
-  try{ history.pushState({qgScreen:'feed'}, ''); }catch(e){}
-
-  // In-app Back buttons ke liye global helper - kahi bhi use kar sakte ho
-  window.qgGoBack = handleBack;
-
-  console.log('QuickGram Back Navigation loaded ✅ - Chat->List->Home->DoubleTap Exit');
-})();
+}, 500);
 </script>
 </body></html>
