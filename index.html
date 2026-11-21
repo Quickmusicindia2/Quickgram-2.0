@@ -51,11 +51,12 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 /* ===== QUICKGRAM STORY RING - ANIMATED GRADIENT (like Instagram) ===== */
 @keyframes qgRingSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 @keyframes qgRingPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
+/* PROFILE DP - NO RING, BILKUL PLAIN */
 .ig-prof-pic-wrap{position:relative;width:88px;height:88px;flex-shrink:0;display:grid;place-items:center;cursor:pointer}
-.ig-prof-pic-wrap::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5,#feda75);opacity:.25;transition:opacity .3s}
-.ig-prof-pic-wrap.qg-has-story::before{opacity:1;animation:qgRingSpin 2.8s linear infinite,qgRingPulse 2.8s ease-in-out infinite}
-.ig-prof-pic-wrap.qg-has-story .ig-prof-pic{box-shadow:0 0 0 2px #000,0 0 18px rgba(214,41,118,.45)}
-.ig-prof-pic{position:relative;z-index:1;width:82px;height:82px;border-radius:50%;padding:3px;background:#262626;flex-shrink:0;transition:background .3s}
+.ig-prof-pic-wrap::before{display:none!important}
+.ig-prof-pic-wrap.qg-has-story::before{display:none!important}
+.ig-prof-pic-wrap.qg-has-story .ig-prof-pic{box-shadow:none!important}
+.ig-prof-pic{position:relative;z-index:1;width:82px;height:82px;border-radius:50%;padding:0;background:transparent;flex-shrink:0}
 .ig-prof-pic-wrap.qg-has-story .ig-prof-pic{background:transparent}
 .ig-prof-pic-inner{width:100%;height:100%;border-radius:50%;background:#1a1a1a;border:3px solid #000;overflow:hidden;display:grid;place-items:center;font-size:28px;font-weight:800}
 .ig-prof-pic-inner img{width:100%;height:100%;object-fit:cover}
@@ -431,6 +432,14 @@ header{height:60px;padding:0 16px;background:rgba(0,0,0,.95)}
 /* Gallery: bottom strip */
 .qg-story-gallery-strip{display:flex;gap:8px;overflow-x:auto;padding:10px}
 .qg-story-gallery-strip img{width:64px;height:64px;object-fit:cover;border-radius:12px}
+
+/* ===== YOUR STORY RING - ATTRACTIVE PREMIUM (red nahi, proper gradient) ===== */
+@keyframes qgStoryRingSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes qgStoryRingGlow{0%,100%{box-shadow:0 0 0 rgba(214,41,118,0)}50%{box-shadow:0 0 14px rgba(250,126,30,.55),0 0 20px rgba(214,41,118,.35)}}
+.qg-story-ring-beautiful{position:relative;padding:3.5px;border-radius:50%;display:inline-block;margin-bottom:4px;background:conic-gradient(from 0deg,#feda75 0%,#fa7e1e 18%,#d62976 38%,#962fbf 58%,#4f5bd5 78%,#feda75 100%);animation:qgStoryRingSpin 3.2s linear infinite,qgStoryRingGlow 2.4s ease-in-out infinite}
+.qg-story-ring-beautiful .bubble{border:2.5px solid #000!important}
+#storiesBar .story .bubble{width:58px!important;height:58px!important;object-fit:cover;border-radius:50%}
+#storiesBar .story:first-child .qg-story-ring-beautiful{padding:3.5px}
 </style></head><body class="light-theme"><div class="app" id="appRoot">
 <header id="mainHeader">
   <div class="logo" onclick="go('feed')">Quickgram</div>
@@ -1317,7 +1326,8 @@ header{height:60px;padding:0 16px;background:rgba(0,0,0,.95)}
 // ===== QUICKGRAM STORY RING ANIMATION =====
 (function(){
   function updateProfileRing(){
-    const wrap = document.querySelector('.ig-prof-pic-wrap');
+    const wrap = document.querySelector('.ig-prof-pic-wrap'); if(wrap){ wrap.classList.remove('qg-has-story'); return; }
+    const _wrap = document.querySelector('.ig-prof-pic-wrap');
     if(!wrap) return;
     // Story live hai? - check localStorage flag OR feed me apni story hai ya nahi
     const has = localStorage.getItem('qg_has_story')==='1';

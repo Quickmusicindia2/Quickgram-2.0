@@ -838,7 +838,8 @@ async function loadStories() {
     const items = groups.map((grp, gIdx) => {
       const isMe = grp.authorId === user.uid;
       const hasStories = grp.stories && grp.stories.length > 0;
-      const ringStyle = (isMe && !hasStories) ? 'padding:0px;border-radius:50%;background:transparent;display:inline-block;margin-bottom:4px' : 'padding:2.5px;border-radius:50%;background:var(--grad);display:inline-block;margin-bottom:4px';
+      const ringClass = (!hasStories && isMe) ? '' : 'qg-story-ring-beautiful';
+      const ringStyle = (!hasStories && isMe) ? 'padding:0px;border-radius:50%;background:transparent;display:inline-block;margin-bottom:4px' : '';
       let clickAction = hasStories ? `viewUserStories(${gIdx})` : (isMe ? 'openCreateStory()' : `viewUserStories(${gIdx})`);
       let plusBadge = '';
       if (isMe) {
@@ -847,7 +848,7 @@ async function loadStories() {
       return `
       <div class="story" onclick="${clickAction}">
         <div style="position:relative;display:inline-block">
-          <div style="${ringStyle}">${avatarHtml(grp.authorPhoto, grp.authorName, 'bubble')}</div>
+          <div class="${ringClass}" style="${ringStyle}">${avatarHtml(grp.authorPhoto, grp.authorName, 'bubble')}</div>
           ${plusBadge}
         </div>
         <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(isMe ? 'Your story' : grp.authorName)}</div>
