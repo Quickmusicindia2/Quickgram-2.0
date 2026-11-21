@@ -9,6 +9,7 @@ import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
@@ -21,6 +22,23 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // QG FIX: Android ka Back button - NAYA tareeka (OnBackPressedDispatcher)
+        // Purana onBackPressed() naye Android pe call hi nahi hota tha, isliye system seedha app band kar deta tha.
+        // Ye callback HAR back press ko pakdega, JS ko dega, aur KHUD kabhi app band nahi karega.
+        // Exit sirf tab hoga jab JS me Home pe double-tap hoga -> Capacitor App.exitApp()
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+                if (webView != null) {
+                    runOnUiThread(() -> webView.evaluateJavascript(
+                        "if (typeof window.handleQuickgramBackButton === 'function') { window.handleQuickgramBackButton(); }",
+                        null
+                    ));
+                }
+                // Yahan super / finish() KABHI mat bulao - Back ka faisla sirf JS karega
+            }
+        });
         requestRuntimePermissions();
         setupWebViewPermissions();
     }
@@ -99,16 +117,5 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
-    @Override
-    public void onBackPressed() {
-        WebView webView = getBridge() != null ? getBridge().getWebView() : null;
-        if (webView != null) {
-            runOnUiThread(() -> webView.evaluateJavascript(
-                "if (typeof window.handleQuickgramBackButton === 'function') { window.handleQuickgramBackButton(); }",
-                null
-            ));
-            return;
-        }
-        super.onBackPressed();
-    }
-}
+    // QG FIX: Purana onBackPressed() HATA DIYA - naye Android pe ye call hi nahi hota tha,
+    // isliye system Back dabate hi app ko Launcher pe phenk deta tha. Ab sirf upar wala Dispatcher chalega.
