@@ -28,7 +28,7 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 /* Stories */
 .stories{display:flex;gap:14px;overflow-x:auto;padding:12px 14px;border-bottom:1px solid var(--line);scrollbar-width:none}.stories::-webkit-scrollbar{display:none}
 .story{min-width:74px;max-width:78px;text-align:center;font-size:11px;color:#e0e0e0;cursor:pointer}
-.story-ring{position:relative;padding:2.5px;border-radius:50%;background:conic-gradient(from 0deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5,#feda75);display:inline-block;margin-bottom:4px;animation:qgRingSpin 2.8s linear infinite}
+.story-ring{position:relative;padding:0;border-radius:50%;background:transparent;display:inline-block;margin-bottom:4px}.story-ring::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5,#feda75);animation:qgRingSpin 2.8s linear infinite}.story-ring .bubble{position:relative;z-index:1;margin:2.5px!important}
 .story-ring.seen{animation:none;background:#3a3a3a}
 .story-ring .bubble{margin:0;border:2.5px solid #000}
 .bubble,.avatar{width:68px;height:68px;border-radius:50%;background:#262626;display:grid;place-items:center;font-weight:700;margin:0 auto 4px;overflow:hidden;flex-shrink:0;color:#fff}
@@ -52,13 +52,13 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 @keyframes qgRingSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 @keyframes qgRingPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
 /* PROFILE DP - NO RING, BILKUL PLAIN */
-.ig-prof-pic-wrap{position:relative;width:88px;height:88px;flex-shrink:0;display:grid;place-items:center;cursor:pointer}
+.ig-prof-pic-wrap{position:relative;width:76px;height:76px;flex-shrink:0;display:grid;place-items:center;cursor:pointer;overflow:visible}
 .ig-prof-pic-wrap::before{display:none!important}
 .ig-prof-pic-wrap.qg-has-story::before{display:none!important}
 .ig-prof-pic-wrap.qg-has-story .ig-prof-pic{box-shadow:none!important}
-.ig-prof-pic{position:relative;z-index:1;width:82px;height:82px;border-radius:50%;padding:0;background:transparent;flex-shrink:0}
+.ig-prof-pic{position:relative;z-index:1;width:70px;height:70px;border-radius:50%;padding:0;background:transparent;flex-shrink:0}
 .ig-prof-pic-wrap.qg-has-story .ig-prof-pic{background:transparent}
-.ig-prof-pic-inner{width:100%;height:100%;border-radius:50%;background:#1a1a1a;border:3px solid #000;overflow:hidden;display:grid;place-items:center;font-size:28px;font-weight:800}
+.ig-prof-pic-inner{width:100%;height:100%;border-radius:50%;background:#1a1a1a;border:2px solid #000;overflow:hidden;display:grid;place-items:center;font-size:24px;font-weight:800}
 .ig-prof-pic-inner img{width:100%;height:100%;object-fit:cover}
 .stats{display:flex;justify-content:space-around;flex:1;text-align:center}
 .stats b{display:block;font-size:17px;font-weight:700}
@@ -182,8 +182,8 @@ body.light-theme .ig-prof-add-badge{background:#000000;color:#ffffff;border-colo
 
 .ig-prof-top{display:flex;align-items:center;gap:18px;padding:14px 16px 10px}
 .ig-prof-pic-wrap{position:relative;flex-shrink:0;cursor:pointer}
-.ig-prof-add-badge{position:absolute;bottom:0;right:0;width:24px;height:24px;border-radius:50%;background:#fff;color:#000;border:2.5px solid #000;display:grid;place-items:center;font-weight:900;font-size:16px;line-height:1}
-body.light-theme .ig-prof-add-badge{background:#000;color:#fff;border-color:#fff}
+.ig-prof-add-badge{position:absolute;bottom:2px;right:2px;width:22px;height:22px;border-radius:50%;background:#000;color:#fff;border:2px solid #fff;display:grid;place-items:center;font-weight:900;font-size:15px;line-height:1;z-index:5;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+body.light-theme 
 .ig-prof-right{flex:1;min-width:0}
 .ig-prof-name-top{font-weight:700;font-size:15px;margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stats{display:flex;justify-content:space-between;text-align:left;padding-right:8px}
@@ -386,7 +386,7 @@ header{height:60px;padding:0 16px;background:rgba(0,0,0,.95)}
 .stories{padding:12px 14px 14px;gap:14px}.story{min-width:76px;max-width:76px}.story-ring{padding:3px}
 .posthead{padding:12px 14px}.postimg{min-height:340px;max-height:560px}.postimg img{max-height:560px}
 .actions{padding:12px 14px 6px;gap:18px}.caption{padding:4px 14px}
-.ig-prof-top{padding:16px;gap:22px}.ig-prof-pic{width:86px;height:86px}.grid{gap:2px}.tile{padding:0}.tile img{margin:0}
+.ig-prof-top{padding:16px;gap:22px}.ig-prof-pic{width:70px;height:70px}.grid{gap:2px}.tile{padding:0}.tile img{margin:0}
 .sheet{border-radius:20px 20px 0 0;width:min(470px,100%)}
 .screen{animation:igFade .18s ease}@keyframes igFade{from{opacity:0;transform:translateY(2px)}to{opacity:1;transform:none}}
 @media(max-width:470px){.app{border-left:0;border-right:0}}
@@ -436,10 +436,13 @@ header{height:60px;padding:0 16px;background:rgba(0,0,0,.95)}
 /* ===== YOUR STORY RING - ATTRACTIVE PREMIUM (red nahi, proper gradient) ===== */
 @keyframes qgStoryRingSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 @keyframes qgStoryRingGlow{0%,100%{box-shadow:0 0 0 rgba(214,41,118,0)}50%{box-shadow:0 0 14px rgba(250,126,30,.55),0 0 20px rgba(214,41,118,.35)}}
-.qg-story-ring-beautiful{position:relative;padding:3.5px;border-radius:50%;display:inline-block;margin-bottom:4px;background:conic-gradient(from 0deg,#feda75 0%,#fa7e1e 18%,#d62976 38%,#962fbf 58%,#4f5bd5 78%,#feda75 100%);animation:qgStoryRingSpin 3.2s linear infinite,qgStoryRingGlow 2.4s ease-in-out infinite}
+/* SIRF RING GHUMEGI - DP STABLE RAHEGI */
+.qg-story-ring-beautiful{position:relative;padding:0;border-radius:50%;display:inline-block;margin-bottom:4px;background:transparent}
+.qg-story-ring-beautiful::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,#feda75 0%,#fa7e1e 18%,#d62976 38%,#962fbf 58%,#4f5bd5 78%,#feda75 100%);animation:qgStoryRingSpin 3.2s linear infinite}
+.qg-story-ring-beautiful .bubble{position:relative;z-index:1;margin:3.5px!important;display:block}
 .qg-story-ring-beautiful .bubble{border:2.5px solid #000!important}
 #storiesBar .story .bubble{width:58px!important;height:58px!important;object-fit:cover;border-radius:50%}
-#storiesBar .story:first-child .qg-story-ring-beautiful{padding:3.5px}
+#storiesBar .story:first-child 
 </style></head><body class="light-theme"><div class="app" id="appRoot">
 <header id="mainHeader">
   <div class="logo" onclick="go('feed')">Quickgram</div>
