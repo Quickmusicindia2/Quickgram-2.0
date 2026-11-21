@@ -70,7 +70,7 @@ jobs:
           print("Custom Quickgram icons & splash screens generated!")
           EOF
       - run: npx cap sync android
-            - name: Copy Root AndroidManifest (FIXED)
+      - name: Copy Root AndroidManifest (FIXED)
         run: |
           if [ -f "AndroidManifest.xml" ]; then
             cp AndroidManifest.xml android/app/src/main/AndroidManifest.xml
