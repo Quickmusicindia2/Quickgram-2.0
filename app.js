@@ -272,9 +272,9 @@ window.handleQuickgramBackButton = () => {
   }
 };
 
-window.addEventListener('popstate', () => {
-  window.handleQuickgramBackButton();
-});
+// QG FIX: popstate listener HATA DIYA - Browser-history back ab use hi nahi hoga.
+// Android ka Back ab sirf MainActivity ke OnBackPressedDispatcher se aayega -> handleQuickgramBackButton().
+// Isse WebView ka history-back + JS back double hoke app exit nahi hoga.
 
 window.go = id => {
   if (id !== 'reels') stopAllReelsAudio();
@@ -290,7 +290,8 @@ window.go = id => {
         screenHistoryStack.push(id);
       }
     }
-    try { history.pushState({ qgScreen: id }, ''); } catch (_) {}
+    // QG FIX: history.pushState BILKUL BAND - In-app navigation browser-history se nahi hogi.
+    // Warna Android ka system-back WebView ka history-back samajh ke app ko hi band kar deta tha.
   }
   suppressNextHistoryPush = false;
 
