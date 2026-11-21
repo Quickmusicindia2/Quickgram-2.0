@@ -149,10 +149,12 @@ jobs:
                           target_main = candidate
                           break
 
+          # FIXED: Pehle ROOT wali MainActivity.java lo - pehle android wali lete the to
+          # Root wali kabhi APK me jaati hi nahi thi, isliye Back Trap kabhi lagta hi nahi tha
           custom_candidates = [
+              "MainActivity.java",
               "android/app/src/main/java/com/quickmusicindia/quickgram/MainActivity.java",
-              "android/app/src/main/java/com/quickgram/app/MainActivity.java",
-              "MainActivity.java"
+              "android/app/src/main/java/com/quickgram/app/MainActivity.java"
           ]
           custom_src = next((p for p in custom_candidates if os.path.isfile(p)), None)
 
