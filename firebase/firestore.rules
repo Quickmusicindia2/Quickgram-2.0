@@ -23,6 +23,14 @@ service cloud.firestore {
         allow read, write: if signedIn() && request.auth.uid == userId;
       }
 
+      // NEW: Chat folders / prefs - Chat List Primary/General ke liye (warna chat list load nahi hogi)
+      match /chatFolders/{chatId} {
+        allow read, write: if signedIn() && request.auth.uid == userId;
+      }
+      match /chatPrefs/{chatId} {
+        allow read, write: if signedIn() && request.auth.uid == userId;
+      }
+
       match /saved/{postId} {
         allow read, write: if signedIn() && request.auth.uid == userId;
       }
@@ -72,6 +80,7 @@ service cloud.firestore {
     match /stories/{storyId} {
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.authorId == request.auth.uid;
+      allow update: if signedIn() && (resource.data.authorId == request.auth.uid || request.auth.uid in resource.data.participants);
       allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
 
       match /views/{viewerId} {
@@ -97,13 +106,23 @@ service cloud.firestore {
       allow update, delete: if signedIn() && request.auth.uid in resource.data.members;
     }
 
+    // CALLS - Full Call System: Incoming + Accept + End
     match /calls/{callId} {
+      // Read: participant ho to padh sakte ho. List query ke liye bhi yahi kaam karega
+      // kyunki app participants array me uid bhejta hai
       allow read: if signedIn() && request.auth.uid in resource.data.participants;
       allow create: if signedIn() && request.auth.uid in request.resource.data.participants;
+      // Update: participant answer/joinedUids bhej sake, caller status badal sake
       allow update: if signedIn() && request.auth.uid in resource.data.participants;
+      // Delete: caller ya koi bhi participant call end kar sake (warna call atki rahegi)
+      allow delete: if signedIn() && request.auth.uid in resource.data.participants;
 
       match /candidates/{candidateId} {
-        allow read, create: if signedIn();
+        allow read, write: if signedIn();
+      }
+      // Call views / joined log (agar future me use ho)
+      match /views/{viewerId} {
+        allow read, write: if signedIn() && request.auth.uid == viewerId;
       }
     }
 
@@ -114,6 +133,27 @@ service cloud.firestore {
          request.auth.uid in get(/databases/$(database)/documents/groupChats/$(chatId)).data.members)
       );
       allow delete: if signedIn() && resource.data.senderId == request.auth.uid;
+    }
+
+    // LIVE STREAMS - Live banner + comments (pehle tha hi nahi, isliye live atak raha tha)
+    match /liveStreams/{streamId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.authorId == request.auth.uid;
+      allow update: if signedIn() && (resource.data.authorId == request.auth.uid || signedIn());
+      allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
+
+      match /comments/{commentId} {
+        allow read: if signedIn();
+        allow create: if signedIn() && request.resource.data.authorId == request.auth.uid;
+        allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
+      }
+    }
+
+    // AUDIO TRACKS - Reels / Story Music list
+    match /audioTracks/{trackId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.authorId == request.auth.uid;
+      allow update, delete: if signedIn() && resource.data.authorId == request.auth.uid;
     }
 
     match /reports/{reportId} {
