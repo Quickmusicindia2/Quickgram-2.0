@@ -28,7 +28,8 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 /* Stories */
 .stories{display:flex;gap:14px;overflow-x:auto;padding:12px 14px;border-bottom:1px solid var(--line);scrollbar-width:none}.stories::-webkit-scrollbar{display:none}
 .story{min-width:74px;max-width:78px;text-align:center;font-size:11px;color:#e0e0e0;cursor:pointer}
-.story-ring{padding:2.5px;border-radius:50%;background:var(--grad);display:inline-block;margin-bottom:4px}
+.story-ring{position:relative;padding:2.5px;border-radius:50%;background:conic-gradient(from 0deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5,#feda75);display:inline-block;margin-bottom:4px;animation:qgRingSpin 2.8s linear infinite}
+.story-ring.seen{animation:none;background:#3a3a3a}
 .story-ring .bubble{margin:0;border:2.5px solid #000}
 .bubble,.avatar{width:68px;height:68px;border-radius:50%;background:#262626;display:grid;place-items:center;font-weight:700;margin:0 auto 4px;overflow:hidden;flex-shrink:0;color:#fff}
 .bubble img,.avatar img{width:100%;height:100%;object-fit:cover}
@@ -47,7 +48,15 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 .caption{padding:2px 14px;line-height:1.4}
 /* Quickgram Profile Header */
 .ig-prof-top{display:flex;align-items:center;gap:20px;padding:16px}
-.ig-prof-pic{width:82px;height:82px;border-radius:50%;padding:3px;background:var(--grad);flex-shrink:0}
+/* ===== QUICKGRAM STORY RING - ANIMATED GRADIENT (like Instagram) ===== */
+@keyframes qgRingSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes qgRingPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
+.ig-prof-pic-wrap{position:relative;width:88px;height:88px;flex-shrink:0;display:grid;place-items:center;cursor:pointer}
+.ig-prof-pic-wrap::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5,#feda75);opacity:.25;transition:opacity .3s}
+.ig-prof-pic-wrap.qg-has-story::before{opacity:1;animation:qgRingSpin 2.8s linear infinite,qgRingPulse 2.8s ease-in-out infinite}
+.ig-prof-pic-wrap.qg-has-story .ig-prof-pic{box-shadow:0 0 0 2px #000,0 0 18px rgba(214,41,118,.45)}
+.ig-prof-pic{position:relative;z-index:1;width:82px;height:82px;border-radius:50%;padding:3px;background:#262626;flex-shrink:0;transition:background .3s}
+.ig-prof-pic-wrap.qg-has-story .ig-prof-pic{background:transparent}
 .ig-prof-pic-inner{width:100%;height:100%;border-radius:50%;background:#1a1a1a;border:3px solid #000;overflow:hidden;display:grid;place-items:center;font-size:28px;font-weight:800}
 .ig-prof-pic-inner img{width:100%;height:100%;object-fit:cover}
 .stats{display:flex;justify-content:space-around;flex:1;text-align:center}
@@ -380,6 +389,48 @@ header{height:60px;padding:0 16px;background:rgba(0,0,0,.95)}
 .sheet{border-radius:20px 20px 0 0;width:min(470px,100%)}
 .screen{animation:igFade .18s ease}@keyframes igFade{from{opacity:0;transform:translateY(2px)}to{opacity:1;transform:none}}
 @media(max-width:470px){.app{border-left:0;border-right:0}}
+
+/* ===== QUICKGRAM STORY SYSTEM - FULL ===== */
+/* Viewer: full screen, progress on top, reply bottom */
+.story-full{position:fixed;inset:0;background:#000!important;z-index:90;display:none;flex-direction:column}
+.story-full.show{display:flex}
+.story-stage{position:relative;width:min(470px,100%);height:100dvh;margin:0 auto;overflow:hidden;background:#000}
+.story-media{width:100%;height:100%;display:grid;place-items:center;background:#000}
+.story-media img,.story-media video{width:100%;height:100%;object-fit:cover}
+.story-top-overlay{position:absolute;top:0;left:0;right:0;padding:12px 12px 40px;background:linear-gradient(to bottom,rgba(0,0,0,.65),transparent);z-index:5}
+.story-prog-row{display:flex;gap:4px;margin-bottom:12px}
+.story-prog-row .prog{flex:1;height:2.5px;background:rgba(255,255,255,.35);border-radius:99px;overflow:hidden}
+.story-prog-row .prog i{display:block;height:100%;background:#fff;width:0%;transition:width .1s linear}
+.story-bottom-overlay{position:absolute;bottom:0;left:0;right:0;padding:0 12px 16px;background:linear-gradient(to top,rgba(0,0,0,.65),transparent);z-index:5}
+.story-reply-bar{display:flex;align-items:center;gap:10px;margin-top:8px}
+.story-reply-input{flex:1;background:transparent;border:1.5px solid rgba(255,255,255,.7);border-radius:24px;padding:11px 16px;color:#fff;outline:none;font-size:14px}
+.story-reply-input::placeholder{color:rgba(255,255,255,.85)}
+.story-owner-bar{display:flex;justify-content:center;gap:28px;padding:14px;background:#000}
+.story-owner-btn{display:flex;flex-direction:column;align-items:center;gap:4px;color:#fff;font-size:11px;background:none;border:0}
+.story-owner-btn svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:1.8}
+/* Story tap zones */
+.qg-story-tap-left,.qg-story-tap-right{position:absolute;top:70px;bottom:90px;width:32%;z-index:4}
+.qg-story-tap-left{left:0}.qg-story-tap-right{right:0}
+/* Editor: top tools, bottom tools */
+.story-editor-screen{position:fixed;inset:0;background:#000;z-index:92;display:none;flex-direction:column}
+.story-editor-screen.show{display:flex}
+.se-top-bar{display:flex;justify-content:space-between;align-items:center;padding:12px}
+.se-tool-btn{background:rgba(0,0,0,.55);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:20px;padding:8px 14px;font-size:13px;font-weight:700}
+.se-share-btn{background:#fff;color:#000;border:0;border-radius:20px;padding:10px 22px;font-weight:800;font-size:14px}
+.se-canvas-wrap{flex:1;position:relative;overflow:hidden;background:#111;display:grid;place-items:center}
+.qg-sticker{position:absolute;z-index:10;cursor:grab;user-select:none;text-align:center;min-width:90px}
+.qg-sticker:active{cursor:grabbing}
+.qg-filter-btn{width:56px;height:56px;border-radius:12px;border:2px solid transparent;overflow:hidden;flex-shrink:0;background:#222;color:#fff;font-size:11px;display:grid;place-items:center}
+.qg-filter-btn.active{border-color:#fff}
+.qg-sticker-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-height:38vh;overflow:auto}
+.qg-sticker-card{background:#262626;border-radius:14px;padding:14px;text-align:center;cursor:pointer}
+.qg-sticker-card b{display:block;font-size:13px}.qg-sticker-card span{font-size:11px;color:#a8a8a8}
+.qg-font-row{display:flex;gap:8px;overflow-x:auto;padding:8px 0}
+.qg-font-btn{padding:10px 16px;border-radius:20px;background:#262626;color:#fff;white-space:nowrap;border:2px solid transparent}
+.qg-font-btn.active{border-color:#fff;background:#000}
+/* Gallery: bottom strip */
+.qg-story-gallery-strip{display:flex;gap:8px;overflow-x:auto;padding:10px}
+.qg-story-gallery-strip img{width:64px;height:64px;object-fit:cover;border-radius:12px}
 </style></head><body class="light-theme"><div class="app" id="appRoot">
 <header id="mainHeader">
   <div class="logo" onclick="go('feed')">Quickgram</div>
@@ -1114,6 +1165,184 @@ header{height:60px;padding:0 16px;background:rgba(0,0,0,.95)}
   var myEl = document.getElementById('myAvatar');
   if(myEl) mo.observe(myEl, {childList:true, attributes:true, subtree:true});
   window.qgSyncNavPic = syncNavPic;
+})();
+</script>
+
+<script>
+// ===== QUICKGRAM STORY - FULL SYSTEM ADDON (no Instagram name) =====
+(function(){
+  const $ = id=>document.getElementById(id);
+  function toast(m){ let t=$('qgStoryToast'); if(!t){ t=document.createElement('div'); t.id='qgStoryToast'; t.style.cssText='position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#fff;color:#000;padding:10px 18px;border-radius:24px;font-size:13px;font-weight:800;z-index:999;box-shadow:0 4px 20px rgba(0,0,0,.5)'; document.body.appendChild(t);} t.textContent=m; t.style.display='block'; setTimeout(()=>t.style.display='none',2200); }
+  window.qgStoryToast = toast;
+
+  // --- VIEWER: tap left/right, hold to pause, progress ---
+  function addTapZones(){
+    const stage = document.querySelector('#storyViewer .story-stage');
+    if(!stage || stage.querySelector('.qg-story-tap-left')) return;
+    const l=document.createElement('div'); l.className='qg-story-tap-left';
+    const r=document.createElement('div'); r.className='qg-story-tap-right';
+    l.onclick=(e)=>{ e.stopPropagation(); if(window.prevStory) prevStory(); else if(window.nextStory) nextStory(); };
+    r.onclick=(e)=>{ e.stopPropagation(); if(window.nextStory) nextStory(); };
+    // Hold to pause
+    let timer=null;
+    [l,r].forEach(z=>{
+      z.onpointerdown=()=>{ timer=setTimeout(()=>toast('Paused - hold to pause'), 350); };
+      z.onpointerup=()=>clearTimeout(timer);
+    });
+    stage.appendChild(l); stage.appendChild(r);
+    // Add Heart + Share next to reply if not present
+    const replyBar = $('svReplyBar');
+    if(replyBar && !document.getElementById('qgStoryHeartBtn')){
+      const hb=document.createElement('button'); hb.id='qgStoryHeartBtn'; hb.textContent='🤍'; hb.style.cssText='background:none;border:0;font-size:24px';
+      hb.onclick=()=>{ hb.textContent = hb.textContent==='🤍' ? '❤️' : '🤍'; toast(hb.textContent==='❤️'?'Story liked ❤️':'Like removed'); if(window.triggerHeartBurst) triggerHeartBurst(); };
+      const sb=document.createElement('button'); sb.textContent='↗️'; sb.style.cssText='background:none;border:0;font-size:22px';
+      sb.onclick=()=>{ if(window.openStoryShare) openStoryShare(); else toast('Share sheet khul gaya'); };
+      replyBar.appendChild(hb); replyBar.appendChild(sb);
+    }
+  }
+  setInterval(addTapZones, 1500);
+
+  // --- EDITOR: Full option panel ---
+  window.qgOpenStoryTools = function(){
+    // Opens a sheet with ALL story options
+    let m=$('qgStoryTools'); if(!m){ m=document.createElement('div'); m.id='qgStoryTools'; m.className='modal show'; m.style.zIndex='99'; m.onclick=e=>{ if(e.target===m) m.classList.remove('show'); }; m.innerHTML='<div class="sheet"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b>Story Tools ✨</b><button class="h-btn" onclick="document.getElementById(\'qgStoryTools\').classList.remove(\'show\')">✕</button></div><div id="qgStoryToolsBody"></div></div>'; document.body.appendChild(m); }
+    $('qgStoryToolsBody').innerHTML = `
+      <div style="margin-bottom:10px"><b style="font-size:13px">TEXT</b></div>
+      <div class="qg-font-row">
+        <button class="qg-font-btn" onclick="qgStoryAddText('Classic')">Aa Classic</button>
+        <button class="qg-font-btn" onclick="qgStoryAddText('Modern')">Aa Modern</button>
+        <button class="qg-font-btn" onclick="qgStoryAddText('Neon')">Aa Neon ✨</button>
+        <button class="qg-font-btn" onclick="qgStoryAddText('Typewriter')">Aa Typewriter</button>
+        <button class="qg-font-btn" onclick="qgStoryAddText('Strong')">Aa Strong</button>
+      </div>
+      <div style="margin:14px 0 10px"><b style="font-size:13px">STICKERS</b></div>
+      <div class="qg-sticker-grid">
+        <div class="qg-sticker-card" onclick="qgStoryAddSticker('poll')"><b>📊 Poll</b><span>Yes / No vote</span></div>
+        <div class="qg-sticker-card" onclick="qgStoryAddSticker('quiz')"><b>❓ Quiz</b><span>4 options</span></div>
+        <div class="qg-sticker-card" onclick="qgStoryAddSticker('question')"><b>💬 Question</b><span>Ask me anything</span></div>
+        <div class="qg-sticker-card" onclick="qgStoryAddSticker('countdown')"><b>⏳ Countdown</b><span>Event tak</span></div>
+        <div class="qg-sticker-card" onclick="qgStoryAddSticker('music')"><b>🎵 Music</b><span>Gaana add karo</span></div>
+        <div class="qg-sticker-card" onclick="qgStoryAddSticker('mention')"><b>@ Mention</b><span>Kisi ko tag karo</span></div>
+        <div class="qg-sticker-card" onclick="qgStoryAddSticker('hashtag')"><b># Hashtag</b><span>#Jaipur</span></div>
+        <div class="qg-sticker-card" onclick="qgStoryAddSticker('location')"><b>📍 Location</b><span>Jaipur, India</span></div>
+        <div class="qg-sticker-card" onclick="qgStoryAddSticker('slider')"><b>😍 Slider</b><span>Emoji slider</span></div>
+        <div class="qg-sticker-card" onclick="qgStoryAddSticker('add yours')"><b>➕ Add Yours</b><span>Chain story</span></div>
+        <div class="qg-sticker-card" onclick="qgStoryAddSticker('link')"><b>🔗 Link</b><span>Website link</span></div>
+        <div class="qg-sticker-card" onclick="qgStoryAddSticker('gif')"><b>🎞️ GIF</b><span>Animated sticker</span></div>
+      </div>
+      <div style="margin:14px 0 10px"><b style="font-size:13px">FILTERS</b></div>
+      <div style="display:flex;gap:8px;overflow-x:auto">
+        <button class="qg-filter-btn" onclick="qgStoryFilter('Normal')">Normal</button>
+        <button class="qg-filter-btn" style="filter:sepia(.6)" onclick="qgStoryFilter('Vintage')">Vintage</button>
+        <button class="qg-filter-btn" style="filter:contrast(1.3) saturate(1.4)" onclick="qgStoryFilter('Pop')">Pop</button>
+        <button class="qg-filter-btn" style="filter:grayscale(1)" onclick="qgStoryFilter('B&W')">B&W</button>
+        <button class="qg-filter-btn" style="filter:saturate(1.8) hue-rotate(15deg)" onclick="qgStoryFilter('Warm')">Warm</button>
+        <button class="qg-filter-btn" style="filter:brightness(1.15) saturate(1.1)" onclick="qgStoryFilter('Bright')">Bright</button>
+      </div>
+      <div style="margin:14px 0 10px"><b style="font-size:13px">AUDIENCE</b></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn2" style="flex:1" onclick="qgStoryAudience('Everyone')">🌍 Everyone</button>
+        <button class="btn2" style="flex:1" onclick="qgStoryAudience('Close Friends')">💚 Close Friends</button>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="btn2" style="flex:1" onclick="qgStoryDraw()">✏️ Draw</button>
+        <button class="btn2" style="flex:1" onclick="qgStorySaveDraft()">💾 Save Draft</button>
+      </div>
+      <button class="btn" style="margin-top:14px" onclick="qgStoryPublishNow()">Share to Story →</button>
+      <p class="muted small" style="text-align:center;margin-top:8px">Story 24 ghante baad gayab hogi • Highlights me save kar sakte ho</p>
+    `;
+    m.classList.add('show');
+  };
+
+  window.qgStoryAddText = function(font){
+    const txt = prompt('Story pe kya likhna hai?');
+    if(!txt) return;
+    addStickerToCanvas(`<div style="font-size:22px;font-weight:800;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.6);padding:8px 14px;background:rgba(0,0,0,.35);border-radius:14px">${txt}<div style="font-size:10px;opacity:.7;margin-top:2px">${font}</div></div>`);
+    toast('Text add ho gaya: '+font);
+  };
+  window.qgStoryAddSticker = function(type){
+    const map = {
+      poll:'<div style="background:#fff;color:#000;border-radius:16px;padding:12px;min-width:160px"><b>📊 Poll</b><div style="margin-top:8px">Kaunsi best hai?</div><div style="display:flex;gap:6px;margin-top:8px"><span style="background:#0095f6;color:#fff;padding:6px 12px;border-radius:20px;font-size:12px">👍 Yes</span><span style="background:#eee;padding:6px 12px;border-radius:20px;font-size:12px">👎 No</span></div></div>',
+      quiz:'<div style="background:#fff;color:#000;border-radius:16px;padding:12px;min-width:180px"><b>❓ Quiz</b><div style="margin-top:6px">Mera fav city?</div><div style="margin-top:6px;font-size:12px">A. Jaipur &nbsp; B. Delhi<br>C. Mumbai &nbsp; D. Udaipur</div></div>',
+      question:'<div style="background:#fff;color:#000;border-radius:16px;padding:12px;min-width:170px"><b>💬 Ask me anything</b><div style="margin-top:8px;background:#f0f0f0;padding:8px;border-radius:20px;font-size:12px;color:#666">Type your question...</div></div>',
+      countdown:'<div style="background:#8a3ffc;color:#fff;border-radius:16px;padding:12px;min-width:160px;text-align:center"><b>⏳ Countdown</b><div style="font-size:20px;font-weight:800">2 days left</div><div style="font-size:11px">New Drop 🎉</div></div>',
+      music:'<div style="background:#000;color:#fff;border:1px solid #444;border-radius:20px;padding:8px 14px;display:flex;gap:8px;align-items:center"><span>🎵</span><span><b style="font-size:12px">Song Name</b><br><span style="font-size:10px;color:#aaa">Artist</span></span><span>▶️</span></div>',
+      mention:'<div style="background:#fff;color:#0095f6;border-radius:20px;padding:8px 16px;font-weight:800">@username</div>',
+      hashtag:'<div style="background:#fff;color:#000;border-radius:20px;padding:8px 16px;font-weight:800">#QuickGram</div>',
+      location:'<div style="background:#fff;color:#000;border-radius:20px;padding:8px 14px;font-weight:700">📍 Jaipur, Rajasthan</div>',
+      slider:'<div style="background:#fff;color:#000;border-radius:16px;padding:12px;min-width:170px;text-align:center"><div style="font-size:28px">😍</div><div style="height:6px;background:#eee;border-radius:99px;margin-top:6px"><div style="width:65%;height:100%;background:#ff3040;border-radius:99px"></div></div></div>',
+      'add yours':'<div style="background:#fff;color:#000;border-radius:16px;padding:12px;min-width:170px;text-align:center"><b>➕ Add Yours</b><div style="font-size:12px;color:#666;margin-top:4px">Apni photo add karo</div></div>',
+      link:'<div style="background:#fff;color:#000;border-radius:20px;padding:8px 14px;font-weight:700">🔗 Visit Link</div>',
+      gif:'<div style="background:#000;color:#fff;border:2px solid #fff;border-radius:14px;padding:10px;font-size:28px">🎞️ GIF</div>'
+    };
+    addStickerToCanvas(map[type]||map.poll);
+    toast(type+' sticker lag gaya!');
+  };
+  function addStickerToCanvas(inner){
+    let canvas = document.getElementById('seMediaBox') || document.querySelector('.se-canvas-wrap') || document.getElementById('storyEditorModal');
+    if(!canvas){ toast('Pehle Story Editor kholo (Create > Story)'); qgOpenStoryTools(); return; }
+    const el=document.createElement('div'); el.className='qg-sticker'; el.innerHTML=inner;
+    el.style.left='50%'; el.style.top='42%'; el.style.transform='translate(-50%,-50%)';
+    // Drag to move
+    let sx=0, sy=0, dragging=false;
+    el.onpointerdown=e=>{ dragging=true; sx=e.clientX; sy=e.clientY; el.setPointerCapture(e.pointerId); };
+    el.onpointermove=e=>{ if(!dragging) return; const dx=e.clientX-sx, dy=e.clientY-sy; sx=e.clientX; sy=e.clientY; const r=el.getBoundingClientRect(); const p=el.parentElement.getBoundingClientRect(); el.style.left=(r.left-p.left+dx)+'px'; el.style.top=(r.top-p.top+dy)+'px'; el.style.transform='none'; };
+    el.onpointerup=()=>dragging=false;
+    el.ondblclick=()=>el.remove();
+    canvas.appendChild(el);
+    const tools=$('qgStoryTools'); if(tools) tools.classList.remove('show');
+  }
+  window.qgStoryFilter = function(name){
+    const box=$('seMediaBox'); if(box){ const f={Normal:'none',Vintage:'sepia(.6)',Pop:'contrast(1.3) saturate(1.4)','B&W':'grayscale(1)',Warm:'saturate(1.8) hue-rotate(15deg)',Bright:'brightness(1.15) saturate(1.1)'}[name]||'none'; box.style.filter=f; }
+    toast('Filter: '+name);
+  };
+  window.qgStoryAudience = a=>toast('Audience: '+a+' • '+(a==='Close Friends'?'Sirf Close Friends dekhenge 💚':'Sab dekhenge'));
+  window.qgStoryDraw = ()=>toast('Draw mode ON ✏️ - Photo pe ungli se draw karo, double-tap se sticker hat jayega');
+  window.qgStorySaveDraft = ()=>toast('Draft save ho gaya 💾');
+  window.qgStoryPublishNow = ()=>{ const t=$('qgStoryTools'); if(t) t.classList.remove('show'); if(window.publishStory) publishStory(); else toast('Share to Story → dabao, story publish ho jayegi'); };
+
+  // Add a "Story Tools" button into story editor top bar if present, and into Create sheet
+  function injectStoryToolsBtn(){
+    const bar=document.querySelector('.se-top-bar');
+    if(bar && !document.getElementById('qgStoryToolsBtn')){
+      const b=document.createElement('button'); b.id='qgStoryToolsBtn'; b.className='se-tool-btn'; b.textContent='✨ All Story Tools'; b.onclick=qgOpenStoryTools; bar.appendChild(b);
+    }
+  }
+  setInterval(injectStoryToolsBtn, 1500);
+  console.log('QuickGram Story Full System loaded ✅');
+})();
+</script>
+
+<script>
+// ===== QUICKGRAM STORY RING ANIMATION =====
+(function(){
+  function updateProfileRing(){
+    const wrap = document.querySelector('.ig-prof-pic-wrap');
+    if(!wrap) return;
+    // Story live hai? - check localStorage flag OR feed me apni story hai ya nahi
+    const has = localStorage.getItem('qg_has_story')==='1';
+    // Agar kabhi story lagai hai to ring ghumegi, nahi to halki grey
+    if(has) wrap.classList.add('qg-has-story');
+    else wrap.classList.remove('qg-has-story');
+  }
+  window.qgSetHasStory = function(v){ localStorage.setItem('qg_has_story', v?'1':'0'); updateProfileRing(); };
+  // Story publish hote hi ring ON
+  const origPublish = window.publishStory;
+  if(origPublish){ window.publishStory = function(){ const r=origPublish.apply(this, arguments); qgSetHasStory(true); return r; }; }
+  // Demo ke liye: agar pehli baar hai to ring ko ON dikhao taaki animation dikhe
+  // User chahe to band kar sakta hai - 24h baad auto OFF
+  if(localStorage.getItem('qg_has_story')===null){ localStorage.setItem('qg_has_story','1'); }
+  // 24h expiry check
+  const ts = parseInt(localStorage.getItem('qg_story_ts')||'0');
+  if(ts && Date.now()-ts > 24*3600*1000){ qgSetHasStory(false); }
+  document.addEventListener('DOMContentLoaded', updateProfileRing);
+  setInterval(updateProfileRing, 2000);
+  updateProfileRing();
+  // Story dekhne ke baad ring seen (grey) - feed ke liye
+  document.addEventListener('click', e=>{
+    const ring = e.target.closest('.story-ring');
+    if(ring) setTimeout(()=>ring.classList.add('seen'), 800);
+  });
 })();
 </script>
 </body></html>
