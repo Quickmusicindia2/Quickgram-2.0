@@ -471,7 +471,6 @@ header{height:60px;padding:0 16px;background:rgba(0,0,0,.95)}
   </div>
   <div class="ig-prof-btns">
     <button class="btn2" style="flex:1" onclick="openEditProfile()">Edit profile</button>
-    <button class="btn2" style="flex:1" onclick="openVerifiedPlansModal()">Get Verified</button>
     <button class="btn2" style="flex:1" onclick="shareOwnProfile()">Share</button>
   </div>
   <div id="myHighlightsBar" class="highlights-bar">
@@ -623,7 +622,7 @@ header{height:60px;padding:0 16px;background:rgba(0,0,0,.95)}
   <button class="tab" onclick="go('discover')" title="Search" aria-label="Search"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></button>
   <button class="tab" onclick="$('createMenuModal').classList.add('show')" title="Create" aria-label="Create"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/></svg></button>
   <button class="tab" onclick="go('reels')" title="Reels" aria-label="Reels"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="m10 9 5 3-5 3V9z" fill="currentColor" stroke="none"/></svg></button>
-  <button class="tab" onclick="go('profile')" title="Profile" aria-label="Profile"><span style="width:27px;height:27px;border-radius:50%;border:1.5px solid #fff;display:grid;place-items:center;font-size:15px;background:#262626;overflow:hidden">◎</span></button>
+  <button class="tab" onclick="go('profile')" title="Profile" aria-label="Profile"><span id="navProfilePic" style="width:28px;height:28px;border-radius:50%;border:1.5px solid #fff;display:grid;place-items:center;font-size:15px;background:#262626;overflow:hidden;color:#fff">◎</span></button>
 </nav>
 </div>
 
@@ -1089,4 +1088,32 @@ header{height:60px;padding:0 16px;background:rgba(0,0,0,.95)}
   </div>
 </div>
 
+
+<script>
+// FIX: Bottom nav profile photo = same as profile photo (myAvatar)
+(function(){
+  function syncNavPic(){
+    var nav = document.getElementById('navProfilePic');
+    var my = document.getElementById('myAvatar');
+    if(!nav || !my) return;
+    var img = my.querySelector('img');
+    if(img && img.src){
+      if(nav.querySelector('img')?.src !== img.src){
+        nav.innerHTML = '<img src="'+img.src+'" alt="Profile" style="width:100%;height:100%;object-fit:cover;display:block">';
+      }
+    } else {
+      // No photo yet - show first letter like profile does
+      var letter = (my.textContent||'Q').trim().charAt(0).toUpperCase() || 'Q';
+      if(!nav.querySelector('img')) nav.textContent = letter;
+    }
+  }
+  // Run on load + whenever profile photo changes + every 1.5s (safe, cheap)
+  document.addEventListener('DOMContentLoaded', syncNavPic);
+  setInterval(syncNavPic, 1500);
+  var mo = new MutationObserver(syncNavPic);
+  var myEl = document.getElementById('myAvatar');
+  if(myEl) mo.observe(myEl, {childList:true, attributes:true, subtree:true});
+  window.qgSyncNavPic = syncNavPic;
+})();
+</script>
 </body></html>
