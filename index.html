@@ -1519,4 +1519,51 @@ header{height:60px;padding:0 16px;background:rgba(0,0,0,.95)}
 })();
 </script>
 
+  <script>
+// QG BACK FIX - index.html me isliye, kyunki ye 100% APK me jata hai
+let _qgLastBackPress = 0;
+window.handleQuickgramBackButton = function() {
+  try {
+    // 1. Modal khula ho to band karo
+    const openModal = document.querySelector('.modal.open, .sheet.open, .popup.show, dialog[open]');
+    if (openModal) {
+      if (openModal.close) openModal.close();
+      openModal.classList.remove('open','show');
+      return;
+    }
+    // 2. Call chal rahi ho to minimize
+    const callBox = document.getElementById('callOverlay') || document.querySelector('.call-screen.active');
+    if (callBox && !callBox.classList.contains('hidden')) {
+      callBox.classList.add('minimized');
+      return;
+    }
+    // 3. Current screen - body class se pakdo, .screen.active se nahi
+    let current = 'feed';
+    if (document.body.classList.contains('in-chat')) current = 'chat';
+    else {
+      const active = document.querySelector('.screen.active, [data-screen].active, section.active, div.screen:not(.hidden)');
+      if (active) current = (active.id || active.getAttribute('data-screen') || 'feed').toLowerCase();
+      // Inbox ka alag check - kyunki inbox ka id alag ho sakta hai
+      if (document.getElementById('inboxScreen') && !document.getElementById('inboxScreen').classList.contains('hidden')) current = 'inbox';
+      if (document.getElementById('chatScreen') && !document.getElementById('chatScreen').classList.contains('hidden')) current = 'chat';
+    }
+
+    if (current.includes('chat')) { if (typeof go === 'function') go('inbox'); return; }
+    if (current.includes('inbox') || current.includes('search') || current.includes('reel') || current.includes('profile') || current.includes('explore')) {
+      if (typeof go === 'function') go('feed'); return;
+    }
+    if (current.includes('feed') || current.includes('home')) {
+      const now = Date.now();
+      if (now - _qgLastBackPress < 2000) return; // double press pe bhi exit mat karo, ruk jao
+      _qgLastBackPress = now;
+      if (typeof showToast === 'function') showToast('Press back again to exit');
+      return;
+    }
+    if (typeof go === 'function') go('feed');
+  } catch(e) {
+    if (typeof go === 'function') go('feed');
+  }
+};
+  </script>
+  
 </body></html>
