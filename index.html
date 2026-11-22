@@ -1519,52 +1519,92 @@ header{height:60px;padding:0 16px;background:rgba(0,0,0,.95)}
 })();
 </script>
 
-  <script>
-// QG BACK FIX - index.html me isliye, kyunki ye 100% APK me jata hai
+
+<script>
+// QG BACK FIX - FINAL (index.html me, kyunki ye 100% APK me jata hai)
+// Java isi ko bulati hai: window.handleQuickgramBackButton()
+// Ye go() pe bharosa NAHI karta - seedha screen ke andar wale asli Back button ko click karta hai
+// Kyunki app.js type="module" hai, isliye go() kabhi-kabhi window pe nahi milta
 let _qgLastBackPress = 0;
 window.handleQuickgramBackButton = function() {
-  alert('BACK AAYA');
   try {
-    // 1. Modal khula ho to band karo
-    const openModal = document.querySelector('.modal.open, .sheet.open, .popup.show, dialog[open]');
+    // 1. Agar koi modal / popup khula hai to pehle wahi band karo
+    var openModal = document.querySelector('.modal.show, .sheet.show, .popup.show, dialog[open], #createMenuModal.show, #qgIncomingFull.show');
     if (openModal) {
-      if (openModal.close) openModal.close();
-      openModal.classList.remove('open','show');
+      if (openModal.close) { try{ openModal.close(); }catch(e){} }
+      openModal.classList.remove('show','open');
       return;
     }
-    // 2. Call chal rahi ho to minimize
-    const callBox = document.getElementById('callOverlay') || document.querySelector('.call-screen.active');
-    if (callBox && !callBox.classList.contains('hidden')) {
-      callBox.classList.add('minimized');
+    // 2. Agar call chal rahi hai to Back se call katni nahi, minimize karni hai
+    var callOverlay = document.getElementById('callOverlay');
+    var mini = document.getElementById('qgMiniCall');
+    if (callOverlay && callOverlay.classList.contains('show')) {
+      callOverlay.classList.remove('show');
+      if (mini) mini.classList.add('show');
       return;
     }
-    // 3. Current screen - body class se pakdo, .screen.active se nahi
-    let current = 'feed';
-    if (document.body.classList.contains('in-chat')) current = 'chat';
-    else {
-      const active = document.querySelector('.screen.active, [data-screen].active, section.active, div.screen:not(.hidden)');
-      if (active) current = (active.id || active.getAttribute('data-screen') || 'feed').toLowerCase();
-      // Inbox ka alag check - kyunki inbox ka id alag ho sakta hai
-      if (document.getElementById('inboxScreen') && !document.getElementById('inboxScreen').classList.contains('hidden')) current = 'inbox';
-      if (document.getElementById('chatScreen') && !document.getElementById('chatScreen').classList.contains('hidden')) current = 'chat';
+    // 3. Current screen - .screen.active se pakdo (yehi teri file me use hota hai)
+    var active = document.querySelector('.screen.active');
+    var current = active ? (active.id || '') : '';
+    current = String(current).toLowerCase();
+
+    // Helper: us screen ke andar wala Back button click karo
+    function clickBackIn(screenId) {
+      var scr = document.getElementById(screenId);
+      if (!scr) return false;
+      // pehle onclick me closeChat / go('feed') / go('discover') wala button dhoondho
+      var btns = scr.querySelectorAll('button');
+      for (var i=0;i<btns.length;i++) {
+        var oc = btns[i].getAttribute('onclick') || '';
+        if (oc.indexOf('closeChat')!==-1 || oc.indexOf("go('feed')")!==-1 || oc.indexOf('go("feed")')!==-1) {
+          btns[i].click();
+          return true;
+        }
+      }
+      return false;
+    }
+    function goFeed() {
+      // pehle window.go try karo, nahi to feed wala button click karo
+      if (typeof window.go === 'function') { try{ window.go('feed'); return true; }catch(e){} }
+      if (typeof go === 'function') { try{ go('feed'); return true; }catch(e){} }
+      // bottom nav me feed tab dhoondho
+      var tabs = document.querySelectorAll('#nav button, .bottom button, .tab');
+      for (var i=0;i<tabs.length;i++) {
+        var oc = tabs[i].getAttribute('onclick') || '';
+        if (oc.indexOf("go('feed')")!==-1) { tabs[i].click(); return true; }
+      }
+      return clickBackIn('inbox') || clickBackIn('discover') || clickBackIn('profile');
     }
 
-    if (current.includes('chat')) { if (typeof go === 'function') go('inbox'); return; }
-    if (current.includes('inbox') || current.includes('search') || current.includes('reel') || current.includes('profile') || current.includes('explore')) {
-      if (typeof go === 'function') go('feed'); return;
+    // 4. Chat -> Inbox (closeChat wala arrow click karo)
+    if (current === 'chat') {
+      if (clickBackIn('chat')) return;
+      if (typeof window.closeChat === 'function') { window.closeChat(); return; }
+      if (typeof closeChat === 'function') { closeChat(); return; }
+      goFeed(); return;
     }
-    if (current.includes('feed') || current.includes('home')) {
-      const now = Date.now();
-      if (now - _qgLastBackPress < 2000) return; // double press pe bhi exit mat karo, ruk jao
+    // 5. Inbox / Discover(Search) / Reels / Profile / UserProfile / Notifications / Settings -> Feed
+    if (current === 'inbox' || current === 'discover' || current === 'reels' || current === 'profile' || current === 'userprofile' || current === 'notifications' || current === 'settings' || current === 'create') {
+      goFeed(); return;
+    }
+    // 6. Feed (Home) -> Double press pe exit, single pe toast
+    if (current === 'feed' || current === '' ) {
+      var now = Date.now();
+      if (now - _qgLastBackPress < 2000) {
+        // Double press - history back se native exit karne do (Java ne rok rakha hai, isliye history use karo)
+        // Agar history nahi hai to kuch mat karo, ruk jao - Launcher pe bhejna nahi hai
+        try { if (window.history && window.history.length > 1) { window.history.back(); } } catch(e){}
+        return;
+      }
       _qgLastBackPress = now;
-      if (typeof showToast === 'function') showToast('Press back again to exit');
+      try { if (typeof toast === 'function') toast('Press back again to exit'); } catch(e){}
       return;
     }
-    if (typeof go === 'function') go('feed');
+    // 7. Baaki koi bhi screen -> Feed
+    goFeed();
   } catch(e) {
-    if (typeof go === 'function') go('feed');
+    try { if (typeof window.go === 'function') window.go('feed'); } catch(e2){}
   }
 };
-  </script>
-  
+</script>
 </body></html>
