@@ -1523,6 +1523,7 @@ header{height:60px;padding:0 16px;background:rgba(0,0,0,.95)}
 // QG BACK FIX - index.html me isliye, kyunki ye 100% APK me jata hai
 let _qgLastBackPress = 0;
 window.handleQuickgramBackButton = function() {
+  alert('BACK AAYA');
   try {
     // 1. Modal khula ho to band karo
     const openModal = document.querySelector('.modal.open, .sheet.open, .popup.show, dialog[open]');
