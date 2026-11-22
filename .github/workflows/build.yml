@@ -111,13 +111,12 @@ jobs:
 
               if missing_tags:
                   injection = "\n    " + "\n    ".join(missing_tags) + "\n"
-                  if "<application" in xml_content:
-                      xml_content = xml_content.replace("<application", injection + "\n    <application", 1)
-                  elif "</manifest>" in xml_content:
-                      xml_content = xml_content.replace("</manifest>", injection + "</manifest>", 1)
-
-              if 'android:windowSoftInputMode=' not in xml_content and "<activity" in xml_content:
-                  xml_content = xml_content.replace("<activity", '<activity android:windowSoftInputMode="adjustResize"', 1)
+                  # QG FIX - Back ke liye ye line banne wale Manifest me bhi dalo
+                  if 'enableOnBackInvokedCallback' not in xml_content:
+                      xml_content = xml_content.replace('<application', '<application\n    android:enableOnBackInvokedCallback="false"', 1)
+    
+                  if 'android:windowSoftInputMode=' not in xml_content and "<activity" in xml_content:
+                      xml_content = xml_content.replace("<activity", '<activity android:windowSoftInputMode="adjustResize"', 1)
 
               with open(manifest_path, "w", encoding="utf-8") as f:
                   f.write(xml_content)
