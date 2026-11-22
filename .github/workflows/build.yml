@@ -141,9 +141,9 @@ jobs:
                           break
 
           custom_candidates = [
-              "android/app/src/main/java/com/quickmusicindia/quickgram/MainActivity.java",
-              "android/app/src/main/java/com/quickgram/app/MainActivity.java",
-              "MainActivity.java"
+             "MainActivity.java",
+             "android/app/src/main/java/com/quickmusicindia/quickgram/MainActivity.java",
+             "android/app/src/main/java/com/quickgram/app/MainActivity.java"
           ]
           custom_src = next((p for p in custom_candidates if os.path.isfile(p)), None)
 
