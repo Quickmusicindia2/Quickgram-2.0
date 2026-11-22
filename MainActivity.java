@@ -25,15 +25,15 @@ public class MainActivity extends BridgeActivity {
         requestRuntimePermissions();
         setupWebViewPermissions();
 
-        // QG FIX - Back ka asli fix: OnBackPressedDispatcher (Android 13+ / Capacitor 6+ me purana onBackPressed() call hi nahi hota)
-        // Isliye Back yahan se JS ke handleQuickgramBackButton() ko bhejenge - Chat -> Inbox, Inbox -> Home, Home double -> Exit
+        // QG FIX - Back ka asli fix: OnBackPressedDispatcher
+        // Purana onBackPressed() Android 13+ me call hi nahi hota tha
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
                 WebView webView = getBridge() != null ? getBridge().getWebView() : null;
                 if (webView != null) {
                     runOnUiThread(() -> webView.evaluateJavascript(
-                        "if (typeof window.handleQuickgramBackButton === 'function') { window.handleQuickgramBackButton(); } else { window.history.back(); }",
+                        "if (typeof window.handleQuickgramBackButton === 'function') { window.handleQuickgramBackButton(); }",
                         null
                     ));
                 }
@@ -85,19 +85,16 @@ public class MainActivity extends BridgeActivity {
     private void setupWebViewPermissions() {
         WebView webView = getBridge() != null ? getBridge().getWebView() : null;
         if (webView == null) return;
-
         webView.getSettings().setJavaScriptEnabled(true);
         webView.getSettings().setDomStorageEnabled(true);
         webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
         webView.getSettings().setGeolocationEnabled(true);
-
         webView.addJavascriptInterface(new Object() {
             @JavascriptInterface
             public void requestAll() {
                 runOnUiThread(() -> requestRuntimePermissions());
             }
         }, "QuickgramPermissions");
-
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
@@ -106,7 +103,6 @@ public class MainActivity extends BridgeActivity {
                     request.grant(request.getResources());
                 });
             }
-
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
                 requestRuntimePermissions();
@@ -114,7 +110,4 @@ public class MainActivity extends BridgeActivity {
             }
         });
     }
-
-    // NOTE: Purana onBackPressed() HATA DIYA - uski wajah se hi Back Launcher pe ja raha tha.
-    // Ab Back sirf upar wale OnBackPressedDispatcher se chalega.
 }
