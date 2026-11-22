@@ -1519,32 +1519,4 @@ header{height:60px;padding:0 16px;background:rgba(0,0,0,.95)}
 })();
 </script>
 
-<!-- QG FIX: Duplicate back script HATA DIYA - sirf app.js wala handleQuickgramBackButton chalega, warna 2 baar back lagta tha -->
-
-<script>
-// QG ENFORCER - har 500ms me check: Call UI sirf sahi jagah dikhe, baaki har jagah se hatao
-setInterval(()=>{
-  const cur = document.querySelector('.screen.active')?.id || 'feed';
-  const banner = document.getElementById('incomingCallBanner');
-  const full = document.getElementById('qgIncomingFull');
-  const mini = document.getElementById('qgMiniCall');
-  const overlay = document.getElementById('callOverlay');
-  if(full && full.classList.contains('show')) full.classList.remove('show');
-  if(banner && banner.classList.contains('show') && cur !== 'chat'){ banner.classList.remove('show'); }
-  if(banner && banner.classList.contains('show') && cur === 'chat'){
-    const pending = window._pendingIncomingCall;
-    const openId = window.qgActiveChatId;
-    if(pending && pending.chatId && openId && pending.chatId !== openId){ banner.classList.remove('show'); }
-  }
-  if(mini && mini.classList.contains('show')){
-    const overlayShowing = overlay && overlay.classList.contains('show');
-    const hasActive = !!window.qgActiveCallId;
-    if(overlayShowing || !hasActive){ mini.classList.remove('show'); }
-  }
-  if(banner && banner.classList.contains('show')){
-    const p = window._pendingIncomingCall;
-    if(p && p.startedAtMs && (Date.now() - p.startedAtMs > 120000)){ banner.classList.remove('show'); window._pendingIncomingCall = null; }
-  }
-}, 500);
-</script>
 </body></html>
