@@ -4745,3 +4745,66 @@ window.openStoryMore = () => {
       </div>`;
   $('storyMoreModal').classList.add('show');
 };
+
+// QG BACK FIX - Java isi ko bulati hai
+let _qgLastBackPress = 0;
+window.handleQuickgramBackButton = function() {
+  // 1. Agar koi modal / popup khula hai to pehle wahi band karo
+  const openModal = document.querySelector('.modal.open, .sheet.open, .popup.show, dialog[open]');
+  if (openModal) {
+    if (openModal.close) openModal.close();
+    openModal.classList.remove('open', 'show');
+    return;
+  }
+
+  // 2. Agar call chal rahi hai to Back se call katni nahi, minimize karni hai
+  const callBox = document.getElementById('callOverlay') || document.querySelector('.call-screen.active');
+  if (callBox && !callBox.classList.contains('hidden')) {
+    callBox.classList.add('minimized');
+    return;
+  }
+
+  // 3. Current screen pata karo
+  const active = document.querySelector('.screen.active') || document.querySelector('[data-screen].active');
+  let current = '';
+  if (active) {
+    current = active.id || active.getAttribute('data-screen') || '';
+  }
+  // Agar active se na mile to body se
+  if (!current) {
+    if (document.body.classList.contains('in-chat')) current = 'chat';
+    else current = 'feed';
+  }
+  current = current.toLowerCase();
+
+  // 4. Chat -> Inbox
+  if (current.includes('chat')) {
+    if (typeof go === 'function') go('inbox');
+    return;
+  }
+
+  // 5. Inbox / Search / Reels / Profile -> Home (feed)
+  if (current.includes('inbox') || current.includes('search') || current.includes('reel') || current.includes('profile') || current.includes('explore')) {
+    if (typeof go === 'function') go('feed');
+    return;
+  }
+
+  // 6. Home (feed) -> Double press se exit
+  if (current.includes('feed') || current.includes('home') || current === '') {
+    const now = Date.now();
+    if (now - _qgLastBackPress < 2000) {
+      // 2 sec me 2 baar daba to exit - iske liye Java ko kuch nahi karna, bas wapas nahi jana
+      // Native exit ke liye hum ek event bhejte hain, agar na ho to kuch mat karo
+      if (window.QuickgramPermissions) { /* ignore */ }
+      // Agar exit chahiye to is line ko uncomment mat karna, Home pe rukna hi sahi hai
+      return;
+    }
+    _qgLastBackPress = now;
+    // Yahan toast dikh jayega agar toast function hai
+    if (typeof showToast === 'function') showToast('Press back again to exit');
+    return;
+  }
+
+  // 7. Baaki koi bhi screen -> Home
+  if (typeof go === 'function') go('feed');
+};
