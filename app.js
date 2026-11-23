@@ -55,6 +55,43 @@ if (configured) {
 }
 
 const $ = id => document.getElementById(id);
+
+window.openCreateAccountModal = function() {
+  const m = document.getElementById('createAccountModal');
+  if (m) {
+    m.classList.remove('hidden');
+    m.style.setProperty('display', 'flex', 'important');
+  }
+  const msg = document.getElementById('modalAuthMsg');
+  if (msg) msg.textContent = '';
+};
+
+window.closeCreateAccountModal = function() {
+  const m = document.getElementById('createAccountModal');
+  if (m) {
+    m.classList.add('hidden');
+    m.style.setProperty('display', 'none', 'important');
+  }
+};
+
+function bindAuthButtonsDirect() {
+  const toggleBtn = document.getElementById('authToggle');
+  if (toggleBtn && !toggleBtn.dataset.boundModal) {
+    toggleBtn.dataset.boundModal = '1';
+    toggleBtn.addEventListener('click', function(ev) {
+      ev.preventDefault();
+      window.openCreateAccountModal();
+    });
+  }
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bindAuthButtonsDirect);
+} else {
+  bindAuthButtonsDirect();
+}
+setTimeout(bindAuthButtonsDirect, 300);
+
 window.$ = $;
 
 function syncBottomNavVisibility(screenId) {
@@ -263,20 +300,32 @@ async function loadSavedSet() {
 
 let socialLoginInitialized = false;
 window.googleLogin = async () => {
-  $('authMsg').textContent = 'Opening Google Sign-In...';
+  const msgEl = document.getElementById('authMsg');
+  if (msgEl) msgEl.textContent = 'Opening Google Sign-In...';
   try {
-    if (!socialLoginInitialized) {
-      await SocialLogin.initialize({ google: { webClientId: WEB_CLIENT_ID } });
-      socialLoginInitialized = true;
+    const nativePlugin = window.Capacitor?.Plugins?.SocialLogin;
+    if (window.Capacitor?.isNativePlatform?.() && nativePlugin) {
+      if (!socialLoginInitialized) {
+        await nativePlugin.initialize({ google: { webClientId: WEB_CLIENT_ID } });
+        socialLoginInitialized = true;
+      }
+      const res = await nativePlugin.login({ provider: 'google', options: {} });
+      const idToken = res?.result?.idToken || res?.idToken;
+      if (!idToken) throw new Error('No ID token received from Google Sign-In');
+      const cred = GoogleAuthProvider.credential(idToken);
+      await signInWithCredential(auth, cred);
+      if (msgEl) msgEl.textContent = '';
+      return;
     }
-    const res = await SocialLogin.login({ provider: 'google', options: {} });
-    const idToken = res?.result?.idToken;
-    if (!idToken) throw new Error('No ID token received');
-    const cred = GoogleAuthProvider.credential(idToken);
-    await signInWithCredential(auth, cred);
-    $('authMsg').textContent = '';
+
+    // Fallback for browser or WebView where native SocialLogin plugin isn't attached
+    const { signInWithPopup } = await import("https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js");
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    await signInWithPopup(auth, provider);
+    if (msgEl) msgEl.textContent = '';
   } catch (e) {
-    $('authMsg').textContent = 'Google Sign-In error: ' + (e.message || JSON.stringify(e));
+    if (msgEl) msgEl.textContent = 'Google Sign-In error: ' + (e?.message || JSON.stringify(e));
   }
 };
 
