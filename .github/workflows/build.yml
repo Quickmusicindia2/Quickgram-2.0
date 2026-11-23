@@ -18,17 +18,12 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: npm install
-      - name: Prepare www directory (no dist)
+      - name: Build dist directory
         run: |
-          rm -rf dist
-          mkdir -p www
-          if [ -f "index.html" ]; then cp -f index.html www/index.html; fi
-          if [ -f "app.js" ]; then cp -f app.js www/app.js; fi
-          if [ -f "instagram-features.js" ]; then cp -f instagram-features.js www/instagram-features.js; fi
-          if [ -f "privacy-policy.html" ]; then cp -f privacy-policy.html www/privacy-policy.html; fi
-          if [ -f "terms.html" ]; then cp -f terms.html www/terms.html; fi
-          ls -la www
-      - name: Ensure complete Android platform with gradlew
+          npm run build
+          ls -la dist
+
+- name: Ensure complete Android platform with gradlew
         run: |
           if [ ! -f "android/gradlew" ]; then
             rm -rf android
