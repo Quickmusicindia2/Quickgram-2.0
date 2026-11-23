@@ -156,6 +156,19 @@ service cloud.firestore {
       allow update, delete: if signedIn() && resource.data.authorId == request.auth.uid;
     }
 
+    match /appConfig/{docId} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.token.email == "dangerking0d@gmail.com";
+    }
+
+    match /paymentSubmissions/{subId} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow read, update, delete: if signedIn() && (
+        resource.data.uid == request.auth.uid ||
+        request.auth.token.email == "dangerking0d@gmail.com"
+      );
+    }
+
     match /reports/{reportId} {
       allow create: if signedIn();
     }
