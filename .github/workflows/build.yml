@@ -22,8 +22,7 @@ jobs:
         run: |
           npm run build
           ls -la dist
-
-- name: Ensure complete Android platform with gradlew
+      - name: Ensure complete Android platform with gradlew
         run: |
           if [ ! -f "android/gradlew" ]; then
             rm -rf android
