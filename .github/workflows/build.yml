@@ -18,7 +18,15 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: npm install
-      - run: npm run build
+      - name: Prepare www directory (no dist)
+        run: |
+          rm -rf dist
+          mkdir -p www
+          cp -f index.html www/index.html
+          cp -f app.js www/app.js
+          if [ -f "instagram-features.js" ]; then cp -f instagram-features.js www/instagram-features.js; fi
+          if [ -f "privacy-policy.html" ]; then cp -f privacy-policy.html www/privacy-policy.html; fi
+          if [ -f "terms.html" ]; then cp -f terms.html www/terms.html; fi
       - name: Ensure complete Android platform with gradlew
         run: |
           if [ ! -f "android/gradlew" ]; then
@@ -69,6 +77,14 @@ jobs:
               make_splash(w, h).save(path)
           print("Custom Quickgram icons & splash screens generated!")
           EOF
+      - name: Sync root MainActivity.java and AndroidManifest.xml
+        run: |
+          if [ -f "AndroidManifest.xml" ]; then cp -f AndroidManifest.xml android/app/src/main/AndroidManifest.xml; fi
+          if [ -f "MainActivity.java" ]; then
+            PKG_DIR="android/app/src/main/java/com/quickmusicindia/quickgram"
+            mkdir -p "$PKG_DIR"
+            cp -f MainActivity.java "$PKG_DIR/MainActivity.java"
+          fi
       - run: npx cap sync android
       - name: Apply Custom AndroidManifest & MainActivity
         run: |
