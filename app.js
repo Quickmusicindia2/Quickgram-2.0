@@ -2098,11 +2098,40 @@ window.replyToFriendNote = async (uid, name, noteText) => {
 
 window.switchInboxTab = tab => {
   currentInboxTab = tab;
-  ['primary', 'groups', 'requests', 'general'].forEach(t => {
+  ['primary', 'groups', 'requests', 'channels'].forEach(t => {
     $('itab-' + t)?.classList.toggle('active', t === tab);
   });
   renderInboxThreads();
 };
+
+function renderInboxChannelsTab(q = '') {
+  const box = $('chatList');
+  if (!box) return;
+  let chList = [];
+  try { chList = JSON.parse(localStorage.getItem('qg_channels') || '[]'); } catch (_) { chList = []; }
+  if (!Array.isArray(chList)) chList = [];
+  if (q) {
+    chList = chList.filter(c => (c.name || '').toLowerCase().includes(q));
+  }
+  const createBtnHtml = `<div style="padding:10px 14px 4px"><button type="button" class="btn" onclick="if(typeof window.qgCreateChannel==='function'){window.qgCreateChannel();setTimeout(()=>renderInboxThreads(),60);}else{alert('Channel creator unavailable');}">+ Create Channel</button></div>`;
+  if (!chList.length) {
+    box.innerHTML = createBtnHtml + `<div style="text-align:center;padding:28px 20px"><b>No Channels Yet</b><p class="muted small">Tap "+ Create Channel" above to create a channel and share updates.</p></div>`;
+    return;
+  }
+  box.innerHTML = createBtnHtml + chList.map(c => {
+    const lastMsg = (c.msgs && c.msgs.length) ? c.msgs[c.msgs.length - 1].text : 'Tap to open channel';
+    return `<div class="row" style="cursor:pointer;justify-content:space-between;align-items:center;gap:10px" onclick="if(typeof window.qgOpenChannel==='function')window.qgOpenChannel('${esc(c.id)}')">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0">
+        <div class="avatar" style="display:grid;place-items:center;font-size:16px">📢</div>
+        <div style="min-width:0">
+          <b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.name || 'Channel')}</b>
+          <div class="muted small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(lastMsg)}</div>
+        </div>
+      </div>
+      <span class="muted">›</span>
+    </div>`;
+  }).join('');
+}
 
 window.toggleInboxSelectMode = () => {
   inboxSelectMode = !inboxSelectMode;
@@ -2159,6 +2188,11 @@ window.deleteMessageRequest = async chatId => {
 function renderInboxThreads() {
   const q = ($('inboxSearchInput')?.value || '').trim().toLowerCase();
 
+  if (currentInboxTab === 'channels') {
+    renderInboxChannelsTab(q);
+    return;
+  }
+
   if (currentInboxTab === 'requests') {
     const reqItems = q
       ? messageRequestThreads.filter(r => (r.name || '').toLowerCase().includes(q) || (r.lastMessage || '').toLowerCase().includes(q))
@@ -2190,9 +2224,8 @@ function renderInboxThreads() {
   let items = allInboxThreads.filter(t => {
     if (t.deleted) return false;
     const f = t.folder || 'primary';
-    if (currentInboxTab === 'groups') return t.isGroup;
-    if (currentInboxTab === 'general') return !t.isGroup && f === 'general';
-    return !t.isGroup && f === 'primary';
+    if (currentInboxTab === 'groups') return !!t.isGroup;
+    return f === 'primary' || !!t.isGroup;
   });
   if (q) items = items.filter(t => (t.name || '').toLowerCase().includes(q));
 
