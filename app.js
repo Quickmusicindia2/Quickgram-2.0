@@ -229,8 +229,11 @@ window.toggleAuth = () => {
 };
 
 window.authAction = async () => {
-  if (!configured) { $('authMsg').textContent = 'Firebase is not configured yet.'; return; }
-  let identifier = $('email').value.trim(), password = $('password').value;
+  const msgEl = $('authMsg');
+  if (!configured) { if (msgEl) msgEl.textContent = 'Firebase is not configured yet.'; return; }
+  let identifier = ($('email')?.value || '').trim();
+  let password = $('password')?.value || '';
+  if (!identifier) { if (msgEl) msgEl.textContent = 'Enter your email address or username.'; return; }
   if (password.length < 8) { $('authMsg').textContent = 'Use a password with at least 8 characters.'; return; }
   try {
     if (signup) {
@@ -258,7 +261,8 @@ window.authAction = async () => {
     } else {
       let loginEmail = identifier;
       if (!loginEmail.includes('@')) {
-        const qSnap = await getDocs(query(collection(db, 'users'), where('username', '==', loginEmail.toLowerCase()), limit(1)));
+        const cleanUname = loginEmail.replace(/^@+/, '').toLowerCase();
+        const qSnap = await getDocs(query(collection(db, 'users'), where('username', '==', cleanUname), limit(1)));
         if (qSnap.empty) throw Error('Username not found.');
         loginEmail = qSnap.docs[0].data().email;
         if (!loginEmail) throw Error('Please login using your registered email address.');
@@ -1525,9 +1529,6 @@ window.createPost = async () => {
     return;
   }
 
-  if (!user) return;
-  let caption = $('caption').value.trim();
-  let loc = $('postLocation').value.trim();
   if (!caption && !selectedImageData) { $('postMsg').textContent = 'Select a photo or write a caption.'; return; }
   $('publishBtn').disabled = true;
   $('postMsg').textContent = 'Sharing...';
