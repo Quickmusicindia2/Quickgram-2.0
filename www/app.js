@@ -1,4 +1,8 @@
-import { SocialLogin } from "@capgo/capacitor-social-login";
+const SocialLogin = window.Capacitor?.Plugins?.SocialLogin || {
+  initialize: async () => {},
+  login: async () => { throw new Error("Google SocialLogin plugin not available in this view."); },
+  logout: async () => {}
+};
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, GoogleAuthProvider, signInWithCredential, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, query, where, orderBy, limit, serverTimestamp, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
@@ -42,8 +46,8 @@ if (configured) {
       if (chatUnsub) { chatUnsub(); chatUnsub = null; }
       if (window._callListenerUnsub) { window._callListenerUnsub(); window._callListenerUnsub = null; }
       document.body.classList.remove('in-chat');
-      document.getElementById('nav').classList.add('hidden');
-      go('auth');
+      document.getElementById('nav')?.classList.add('hidden');
+      document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'auth'));
     }
   });
 } else {
@@ -4745,3 +4749,11 @@ window.openStoryMore = () => {
       </div>`;
   $('storyMoreModal').classList.add('show');
 };
+
+
+setTimeout(() => {
+  const anyActive = document.querySelector('.screen.active');
+  if (!anyActive && document.getElementById('auth')) {
+    document.getElementById('auth').classList.add('active');
+  }
+}, 400);
