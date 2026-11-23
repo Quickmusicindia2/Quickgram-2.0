@@ -14,11 +14,22 @@ function copyRootAssetsToDist() {
           fs.copyFileSync(src, path.join(outDir, file))
         }
       }
+      // Guarantee index.html loads ./app.js directly with relative path (no bare import "app.js" failure in Android WebView)
+      const distHtmlPath = path.join(outDir, 'index.html')
+      if (fs.existsSync(distHtmlPath)) {
+        let html = fs.readFileSync(distHtmlPath, 'utf-8')
+        html = html.replace(/<script\s+type="module"[^>]*src="[^"]*\/assets\/index-[^"]+\.js"[^>]*><\/script>/gi, '')
+        if (!html.includes('src="./app.js"') && !html.includes('src="app.js"')) {
+          html = html.replace('<script src="instagram-features.js"></script>', '<script type="module" src="./app.js"></script>\n<script src="./instagram-features.js"></script>')
+        }
+        fs.writeFileSync(distHtmlPath, html, 'utf-8')
+      }
     }
   }
 }
 
 export default defineConfig({
+  base: './',
   plugins: [copyRootAssetsToDist()],
   build: {
     outDir: 'dist',

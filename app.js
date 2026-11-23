@@ -233,8 +233,9 @@ window.authAction = async () => {
   if (!configured) { if (msgEl) msgEl.textContent = 'Firebase is not configured yet.'; return; }
   let identifier = ($('email')?.value || '').trim();
   let password = $('password')?.value || '';
-  if (!identifier) { if (msgEl) msgEl.textContent = 'Enter your email address or username.'; return; }
-  if (password.length < 8) { $('authMsg').textContent = 'Use a password with at least 8 characters.'; return; }
+  if (!identifier) { if (msgEl) msgEl.textContent = 'Please enter your email address or username.'; return; }
+  if (password.length < 8) { if (msgEl) msgEl.textContent = 'Use a password with at least 8 characters.'; return; }
+  if (msgEl) msgEl.textContent = 'Logging in...';
   try {
     if (signup) {
       let name = $('displayName').value.trim();
@@ -262,10 +263,17 @@ window.authAction = async () => {
       let loginEmail = identifier;
       if (!loginEmail.includes('@')) {
         const cleanUname = loginEmail.replace(/^@+/, '').toLowerCase();
-        const qSnap = await getDocs(query(collection(db, 'users'), where('username', '==', cleanUname), limit(1)));
-        if (qSnap.empty) throw Error('Username not found.');
-        loginEmail = qSnap.docs[0].data().email;
-        if (!loginEmail) throw Error('Please login using your registered email address.');
+        try {
+          const qSnap = await getDocs(query(collection(db, 'users'), where('username', '==', cleanUname), limit(1)));
+          if (qSnap.empty) throw Error('Username not found. Try logging in with your email address.');
+          loginEmail = qSnap.docs[0].data().email;
+          if (!loginEmail) throw Error('Please login using your registered email address.');
+        } catch (lookupErr) {
+          if (String(lookupErr?.code || lookupErr?.message || '').includes('permission')) {
+            throw Error('Username lookup blocked by Firestore rules. Please enter your registered Email address to log in.');
+          }
+          throw lookupErr;
+        }
       }
       await signInWithEmailAndPassword(auth, loginEmail, password);
     }
