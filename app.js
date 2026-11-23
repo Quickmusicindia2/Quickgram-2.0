@@ -2098,7 +2098,7 @@ window.replyToFriendNote = async (uid, name, noteText) => {
 
 window.switchInboxTab = tab => {
   currentInboxTab = tab;
-  ['primary', 'groups', 'requests', 'channels'].forEach(t => {
+  ['primary', 'general', 'channels', 'groups', 'requests'].forEach(t => {
     $('itab-' + t)?.classList.toggle('active', t === tab);
   });
   renderInboxThreads();
@@ -2225,6 +2225,7 @@ function renderInboxThreads() {
     if (t.deleted) return false;
     const f = t.folder || 'primary';
     if (currentInboxTab === 'groups') return !!t.isGroup;
+    if (currentInboxTab === 'general') return !t.isGroup && f === 'general';
     return f === 'primary' || !!t.isGroup;
   });
   if (q) items = items.filter(t => (t.name || '').toLowerCase().includes(q));
