@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "echo 'Using www/ directly'"
+    "build": "vite build"
   },
   "dependencies": {
     "@capacitor/core": "^6.2.0",

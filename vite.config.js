@@ -1,12 +1,11 @@
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  publicDir: 'www',
   build: {
-    outDir: 'www',
-    emptyOutDir: false,
+    outDir: 'dist',
+    emptyOutDir: true,
     rollupOptions: {
-      input: 'www/index.html',
+      input: 'index.html',
       external: [/^https?:\/\//]
     }
   }
