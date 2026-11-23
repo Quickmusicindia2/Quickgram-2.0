@@ -8,7 +8,7 @@ function copyRootAssetsToDist() {
     closeBundle() {
       const outDir = path.resolve('dist')
       fs.mkdirSync(outDir, { recursive: true })
-      for (const file of ['instagram-features.js', 'privacy-policy.html', 'terms.html']) {
+      for (const file of ['quickgram-features.js', 'privacy-policy.html', 'terms.html']) {
         const src = path.resolve(file)
         if (fs.existsSync(src)) {
           fs.copyFileSync(src, path.join(outDir, file))

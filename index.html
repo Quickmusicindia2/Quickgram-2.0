@@ -365,89 +365,6 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 .inc-call-btn{border:0;border-radius:999px;padding:10px 16px;font-weight:800;font-size:13px;color:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
 .inc-call-btn.decline{background:#ff3b30}
 .inc-call-btn.join{background:#34c759;color:#08160c}
-
-/* Rotating Neon Story Ring & Seen/Unseen Crystal Clear State */
-@keyframes neonRingRotate {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-.story-ring-wrap {
-  position: relative;
-  width: 74px;
-  height: 74px;
-  margin: 0 auto 4px;
-  display: grid;
-  place-items: center;
-}
-.story-ring-neon {
-  position: relative;
-  width: 74px;
-  height: 74px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  padding: 3px;
-}
-.story-ring-neon::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: conic-gradient(#00f5d4, #ff007f, #7b2cbf, #00bbf9, #38b000, #ff007f, #00f5d4);
-  animation: neonRingRotate 2.4s linear infinite;
-  box-shadow: 0 0 10px rgba(0, 245, 212, 0.55), 0 0 16px rgba(255, 0, 127, 0.45);
-  z-index: 0;
-}
-.story-ring-neon .story-inner-white {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  background: #ffffff;
-  padding: 2.5px;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-}
-.story-ring-neon .bubble {
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  background: #ffffff;
-  color: #000000;
-}
-.story-ring-seen {
-  position: relative;
-  width: 74px;
-  height: 74px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  padding: 3px;
-  background: #ffffff;
-}
-.story-ring-seen .story-inner-white {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  background: #ffffff;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-}
-.story-ring-seen .bubble {
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  background: #ffffff;
-  color: #000000;
-}
-#navProfileTab.active #navProfilePic {
-  border-width: 2.5px;
-  box-shadow: 0 0 0 1.5px currentColor;
-}
 </style></head><body class="light-theme"><div class="app" id="appRoot">
 <header id="mainHeader" class="hidden">
   <div class="logo" onclick="go('feed')" style="cursor:pointer">Quickgram</div>
@@ -568,8 +485,10 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
     <a id="myLink" class="small" style="color:#4da6ff;text-decoration:none;display:block;margin-top:3px;font-weight:600" target="_blank"></a>
   </div>
   <div class="ig-prof-btns">
-    <button type="button" class="btn2" style="flex:1" onclick="openEditProfile()">Edit profile</button>
-    <button type="button" class="btn2" style="flex:1" onclick="shareOwnProfile()">Share profile</button>
+    <button class="btn2" style="flex:1" onclick="openEditProfile()">Edit profile</button>
+    <button class="btn2" style="flex:1" onclick="openVerifiedPlansModal()">Get Verified</button>
+    <button class="btn2" style="flex:1" onclick="qgOpenArchive()">Archive</button>
+    <button class="btn2" style="flex:1" onclick="qgOpenInsights()">Insights</button>
   </div>
   <div id="myHighlightsBar" class="highlights-bar">
     <div class="hl-item" onclick="openHighlightCreator()">
@@ -734,7 +653,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   <button class="tab" onclick="go('reels')" title="Reels">▶</button>
   <button class="tab" onclick="go('inbox')" title="Messages">✉<span id="inboxBadge" class="badge hidden" style="top:8px;right:10px"></span></button>
   <button class="tab" onclick="go('discover')" title="Search">⌕</button>
-  <button id="navProfileTab" class="tab" onclick="go('profile')" title="Profile"><span id="navProfilePic" style="width:28px;height:28px;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-size:12px;font-weight:800;border:1.5px solid currentColor;background:transparent">◎</span></button>
+  <button class="tab" onclick="go('profile')" title="Profile">◎</button>
 </nav>
 </div>
 
@@ -1119,7 +1038,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   </div>
 </div>
 <script type="module" src="app.js"></script>
-<script src="instagram-features.js"></script>
+<script src="quickgram-features.js"></script>
 <div id="storyUploadToast" class="hidden" style="position:fixed;bottom:70px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:24px;font-size:13px;font-weight:600;z-index:40;border:1px solid #444;box-shadow:0 4px 12px rgba(0,0,0,0.5)">
   Adding to story • <span id="storyUploadProg">0%</span>
 </div>
