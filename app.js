@@ -880,15 +880,10 @@ window.openCreateStory = () => {
   selectedStoryMediaType = 'image';
   if ($('storyMediaInput')) $('storyMediaInput').value = '';
   if ($('storyTextInput')) $('storyTextInput').value = '';
-  try {
-    if (window.QuickgramPermissions && typeof window.QuickgramPermissions.requestAll === 'function') {
-      window.QuickgramPermissions.requestAll();
-    }
-  } catch (_) {}
-  $('createStoryModal')?.classList.add('show');
+  $('createStoryModal').classList.add('show');
   setTimeout(() => {
     try { $('storyMediaInput')?.click(); } catch (_) {}
-  }, 120);
+  }, 60);
 };
 
 window.handleStoryMediaSelect = async event => {
@@ -1050,19 +1045,27 @@ async function loadStories() {
 
     groupedStoryUsers = groups;
 
+    const seenKey = 'qg_seen_stories_' + user.uid;
+    let seenStoryIds = new Set();
+    try { seenStoryIds = new Set(JSON.parse(localStorage.getItem(seenKey) || '[]')); } catch (_) {}
+
     const items = groups.map((grp, gIdx) => {
       const isMe = grp.authorId === user.uid;
-      const hasStories = grp.stories && grp.stories.length > 0;
-      const ringStyle = (isMe && !hasStories) ? 'padding:0px;border-radius:50%;background:transparent;display:inline-block;margin-bottom:4px' : 'padding:2.5px;border-radius:50%;background:var(--grad);display:inline-block;margin-bottom:4px';
+      const storiesArr = grp.stories || [];
+      const hasStories = storiesArr.length > 0;
+      const hasUnseen = hasStories && storiesArr.some(s => !seenStoryIds.has(s.id));
+      const ringClass = hasUnseen ? 'story-ring-neon' : 'story-ring-seen';
       let clickAction = hasStories ? `viewUserStories(${gIdx})` : (isMe ? 'openCreateStory()' : `viewUserStories(${gIdx})`);
       let plusBadge = '';
       if (isMe) {
-        plusBadge = `<div onclick="event.stopPropagation();openCreateStory()" style="position:absolute;bottom:2px;right:2px;width:20px;height:20px;border-radius:50%;background:#0095f6;color:#fff;border:2px solid var(--bg);display:grid;place-items:center;font-weight:900;font-size:12px;line-height:1">+</div>`;
+        plusBadge = `<div onclick="event.stopPropagation();openCreateStory()" style="position:absolute;bottom:1px;right:1px;z-index:2;width:21px;height:21px;border-radius:50%;background:#0095f6;color:#fff;border:2px solid #ffffff;display:grid;place-items:center;font-weight:900;font-size:13px;line-height:1">+</div>`;
       }
       return `
       <div class="story" onclick="${clickAction}">
-        <div style="position:relative;display:inline-block">
-          <div style="${ringStyle}">${avatarHtml(grp.authorPhoto, grp.authorName, 'bubble')}</div>
+        <div class="story-ring-wrap">
+          <div class="${ringClass}">
+            <div class="story-inner-white">${avatarHtml(grp.authorPhoto, grp.authorName, 'bubble')}</div>
+          </div>
           ${plusBadge}
         </div>
         <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(isMe ? 'Your story' : grp.authorName)}</div>
@@ -1131,6 +1134,14 @@ function renderStoryViewer() {
 
   const st = activeStories[currentStoryIdx];
   if (!st) { closeStoryViewer(); return; }
+  if (st.id && user) {
+    try {
+      const seenKey = 'qg_seen_stories_' + user.uid;
+      const curSeen = new Set(JSON.parse(localStorage.getItem(seenKey) || '[]'));
+      curSeen.add(st.id);
+      localStorage.setItem(seenKey, JSON.stringify([...curSeen]));
+    } catch (_) {}
+  }
 
   $('storyProgRow').innerHTML = activeStories.map((_, i) => {
     const initWidth = i < currentStoryIdx ? '100%' : '0%';
@@ -1284,6 +1295,11 @@ async function loadProfile() {
   else { linkEl.textContent = ''; }
   if (photo) $('myAvatar').innerHTML = `<img src="${photo}" alt="Avatar">`;
   else $('myAvatar').textContent = (name || 'Q')[0].toUpperCase();
+  const navPic = $('navProfilePic');
+  if (navPic) {
+    if (photo) navPic.innerHTML = `<img src="${photo}" alt="Profile" style="width:100%;height:100%;object-fit:cover;display:block">`;
+    else navPic.textContent = (name || 'Q')[0].toUpperCase();
+  }
 
   let p = await getDocs(query(collection(db, 'posts'), where('authorId', '==', user.uid), limit(30)));
   const sortedPosts = p.docs.sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0));
