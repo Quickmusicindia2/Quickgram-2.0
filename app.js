@@ -880,10 +880,15 @@ window.openCreateStory = () => {
   selectedStoryMediaType = 'image';
   if ($('storyMediaInput')) $('storyMediaInput').value = '';
   if ($('storyTextInput')) $('storyTextInput').value = '';
-  $('createStoryModal').classList.add('show');
+  try {
+    if (window.QuickgramPermissions && typeof window.QuickgramPermissions.requestAll === 'function') {
+      window.QuickgramPermissions.requestAll();
+    }
+  } catch (_) {}
+  $('createStoryModal')?.classList.add('show');
   setTimeout(() => {
     try { $('storyMediaInput')?.click(); } catch (_) {}
-  }, 60);
+  }, 120);
 };
 
 window.handleStoryMediaSelect = async event => {
