@@ -312,17 +312,41 @@ window.googleLogin = async () => {
     const plugin =
       window.Capacitor?.Plugins?.SocialLogin ||
       window.Capacitor?.Plugins?.CapacitorSocialLogin ||
-      SocialLogin;
-    if (!socialLoginInitialized) {
-      await plugin.initialize({ google: { webClientId: WEB_CLIENT_ID } });
-      socialLoginInitialized = true;
+      null;
+
+    if (plugin && typeof plugin.login === 'function') {
+      try {
+        if (!socialLoginInitialized && typeof plugin.initialize === 'function') {
+          await plugin.initialize({ google: { webClientId: WEB_CLIENT_ID } });
+          socialLoginInitialized = true;
+        }
+        const res = await plugin.login({ provider: 'google', options: {} });
+        const idToken = res?.result?.idToken || res?.idToken || res?.data?.idToken;
+        if (idToken) {
+          const cred = GoogleAuthProvider.credential(idToken);
+          await signInWithCredential(auth, cred);
+          if (msgEl) msgEl.textContent = '';
+          return;
+        }
+      } catch (nativeErr) {
+        console.warn('Native SocialLogin attempt:', nativeErr);
+      }
     }
-    const res = await plugin.login({ provider: 'google', options: {} });
-    const idToken = res?.result?.idToken || res?.idToken || res?.data?.idToken;
-    if (!idToken) throw new Error('No ID token received');
-    const cred = GoogleAuthProvider.credential(idToken);
-    await signInWithCredential(auth, cred);
-    if (msgEl) msgEl.textContent = '';
+
+    const authMod = await import("https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js");
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    try {
+      await authMod.signInWithPopup(auth, provider);
+      if (msgEl) msgEl.textContent = '';
+    } catch (popupErr) {
+      const code = popupErr?.code || '';
+      if (code === 'auth/operation-not-supported-in-this-environment' || code === 'auth/popup-blocked' || code === 'auth/cancelled-popup-request') {
+        await authMod.signInWithRedirect(auth, provider);
+      } else {
+        throw popupErr;
+      }
+    }
   } catch (e) {
     if (msgEl) msgEl.textContent = 'Google Sign-In error: ' + (e?.message || JSON.stringify(e));
   }
