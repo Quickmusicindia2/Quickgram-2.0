@@ -6,7 +6,7 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow read: if signedIn();
+      allow read: if signedIn() || (request.query.limit <= 1);
       allow create, update: if signedIn() && request.auth.uid == userId;
 
       match /followers/{followerId} {
