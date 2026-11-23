@@ -4763,6 +4763,19 @@ function startLiveStreamsBannerListener() {
   }, () => {});
 }
 
+window.unfollowFromList = async uid => {
+  if (!user || !uid) return;
+  if (!confirm('Unfollow this user?')) return;
+  try {
+    await deleteDoc(doc(db, 'users', user.uid, 'following', uid));
+    await deleteDoc(doc(db, 'users', uid, 'followers', user.uid)).catch(() => {});
+    loadProfile();
+    await openMyList('following');
+  } catch (e) {
+    alert(e.message);
+  }
+};
+
 window.openMyList = async type => {
   $('userListTitle').textContent = type === 'followers' ? 'Followers' : 'Following';
   $('userListContent').innerHTML = '<div class="muted small" style="text-align:center;padding:16px">Loading...</div>';
@@ -4773,11 +4786,16 @@ window.openMyList = async type => {
       $('userListContent').innerHTML = `<div class="muted small" style="text-align:center;padding:20px">No ${type} yet.</div>`;
       return;
     }
+    const isFollowingList = type === 'following';
     const list = await Promise.all(snap.docs.map(async d => {
       const uSnap = await getDoc(doc(db, 'users', d.id));
       const ud = uSnap.data() || {};
-      return `<div class="row" style="cursor:pointer" onclick="$('userListModal').classList.remove('show');openUserProfile('${d.id}')">
-        <div style="display:flex;align-items:center;gap:10px">${avatarHtml(ud.photoURL, ud.displayName)}<div><b>${esc(ud.displayName || 'Member')}</b><div class="muted small">@${esc(ud.username || 'user')}</div></div></div>
+      const actionBtnHtml = isFollowingList
+        ? `<button type="button" class="btn2" style="padding:6px 12px;font-size:12px" onclick="event.stopPropagation();unfollowFromList('${d.id}')">Unfollow</button>`
+        : '';
+      return `<div class="row" style="cursor:pointer;justify-content:space-between;align-items:center;gap:10px" onclick="$('userListModal').classList.remove('show');openUserProfile('${d.id}')">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0">${avatarHtml(ud.photoURL, ud.displayName)}<div style="min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(ud.displayName || 'Member')}</b><div class="muted small">@${esc(ud.username || 'user')}</div></div></div>
+        ${actionBtnHtml}
       </div>`;
     }));
     $('userListContent').innerHTML = list.join('');
