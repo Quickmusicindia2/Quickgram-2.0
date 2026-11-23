@@ -1045,35 +1045,76 @@ async function loadStories() {
 
     groupedStoryUsers = groups;
 
-    const seenKey = 'qg_seen_stories_' + user.uid;
-    let seenStoryIds = new Set();
-    try { seenStoryIds = new Set(JSON.parse(localStorage.getItem(seenKey) || '[]')); } catch (_) {}
-
-    const items = groups.map((grp, gIdx) => {
-      const isMe = grp.authorId === user.uid;
-      const storiesArr = grp.stories || [];
-      const hasStories = storiesArr.length > 0;
-      const hasUnseen = hasStories && storiesArr.some(s => !seenStoryIds.has(s.id));
-      const ringClass = hasUnseen ? 'story-ring-neon' : 'story-ring-seen';
-      let clickAction = hasStories ? `viewUserStories(${gIdx})` : (isMe ? 'openCreateStory()' : `viewUserStories(${gIdx})`);
-      let plusBadge = '';
-      if (isMe) {
-        plusBadge = `<div onclick="event.stopPropagation();openCreateStory()" style="position:absolute;bottom:1px;right:1px;z-index:2;width:21px;height:21px;border-radius:50%;background:#0095f6;color:#fff;border:2px solid #ffffff;display:grid;place-items:center;font-weight:900;font-size:13px;line-height:1">+</div>`;
-      }
-      return `
-      <div class="story" onclick="${clickAction}">
-        <div class="story-ring-wrap">
-          <div class="${ringClass}">
-            <div class="story-inner-white">${avatarHtml(grp.authorPhoto, grp.authorName, 'bubble')}</div>
-          </div>
-          ${plusBadge}
-        </div>
-        <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(isMe ? 'Your story' : grp.authorName)}</div>
-      </div>`;
-    }).join('');
-
-    $('storiesBar').innerHTML = items;
+    renderStoriesBar();
   } catch (_) {}
+}
+
+function getStorySeenSet() {
+  if (!user) return new Set();
+  try {
+    return new Set(JSON.parse(localStorage.getItem('qg_seen_stories_' + user.uid) || '[]'));
+  } catch (_) {
+    return new Set();
+  }
+}
+
+function getStoryTrackingKeys(st) {
+  if (!st) return [];
+  const keys = [];
+  if (st.id) keys.push(String(st.id));
+  const ts = st.createdAt?.seconds ? String(st.createdAt.seconds) : (st.createdAt ? String(st.createdAt) : '');
+  const sig = `${st.authorId || ''}_${ts}_${(st.text || '').slice(0, 24)}_${st.mediaType || 'image'}`;
+  if (sig !== '__image') keys.push(sig);
+  return keys;
+}
+
+function isSingleStorySeen(st, seenSet) {
+  const keys = getStoryTrackingKeys(st);
+  if (!keys.length) return false;
+  return keys.some(k => seenSet.has(k));
+}
+
+function markSingleStorySeen(st) {
+  if (!st || !user) return;
+  const keys = getStoryTrackingKeys(st);
+  if (!keys.length) return;
+  try {
+    const seenKey = 'qg_seen_stories_' + user.uid;
+    const curSeen = getStorySeenSet();
+    keys.forEach(k => curSeen.add(k));
+    localStorage.setItem(seenKey, JSON.stringify([...curSeen]));
+  } catch (_) {}
+}
+
+function renderStoriesBar() {
+  const bar = $('storiesBar');
+  if (!bar || !user) return;
+  const seenStoryIds = getStorySeenSet();
+  const groups = Array.isArray(groupedStoryUsers) ? groupedStoryUsers : [];
+  if (!groups.length) return;
+
+  bar.innerHTML = groups.map((grp, gIdx) => {
+    const isMe = grp.authorId === user.uid;
+    const storiesArr = grp.stories || [];
+    const hasStories = storiesArr.length > 0;
+    const hasUnseen = hasStories && storiesArr.some(s => !isSingleStorySeen(s, seenStoryIds));
+    const ringClass = hasUnseen ? 'story-ring-neon' : 'story-ring-seen';
+    let clickAction = hasStories ? `viewUserStories(${gIdx})` : (isMe ? 'openCreateStory()' : `viewUserStories(${gIdx})`);
+    let plusBadge = '';
+    if (isMe) {
+      plusBadge = `<div onclick="event.stopPropagation();openCreateStory()" style="position:absolute;bottom:1px;right:1px;z-index:2;width:21px;height:21px;border-radius:50%;background:#0095f6;color:#fff;border:2px solid #ffffff;display:grid;place-items:center;font-weight:900;font-size:13px;line-height:1">+</div>`;
+    }
+    return `
+    <div class="story" onclick="${clickAction}">
+      <div class="story-ring-wrap">
+        <div class="${ringClass}">
+          <div class="story-inner-white">${avatarHtml(grp.authorPhoto, grp.authorName, 'bubble')}</div>
+        </div>
+        ${plusBadge}
+      </div>
+      <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(isMe ? 'Your story' : grp.authorName)}</div>
+    </div>`;
+  }).join('');
 }
 
 window.viewUserStories = gIdx => {
@@ -1134,14 +1175,8 @@ function renderStoryViewer() {
 
   const st = activeStories[currentStoryIdx];
   if (!st) { closeStoryViewer(); return; }
-  if (st.id && user) {
-    try {
-      const seenKey = 'qg_seen_stories_' + user.uid;
-      const curSeen = new Set(JSON.parse(localStorage.getItem(seenKey) || '[]'));
-      curSeen.add(st.id);
-      localStorage.setItem(seenKey, JSON.stringify([...curSeen]));
-    } catch (_) {}
-  }
+  markSingleStorySeen(st);
+  renderStoriesBar();
 
   $('storyProgRow').innerHTML = activeStories.map((_, i) => {
     const initWidth = i < currentStoryIdx ? '100%' : '0%';
@@ -1250,6 +1285,7 @@ window.closeStoryViewer = () => {
   if (storyTimer) { clearTimeout(storyTimer); storyTimer = null; }
   stopAllStoryMedia();
   $('storyViewer')?.classList.remove('show');
+  renderStoriesBar();
 };
 
 window.switchProfileTab = tab => {
@@ -3393,35 +3429,17 @@ function isCurrentUserAdmin() {
   return !!user && email === QUICKGRAM_ADMIN_EMAIL.toLowerCase();
 }
 
-let verifiedTierCache = new Map();
-
-function getAccountVerifiedTier(uData) {
-  if (!uData || !uData.isVerified) return '';
-  const exp = uData.verifiedUntil;
-  if (exp && exp !== 0 && exp !== 'lifetime' && Number(exp) <= Date.now()) {
-    return '';
-  }
-  if (uData.verifiedTier === 'creator_699' || String(uData.verifiedPlan || '').includes('699') || String(uData.verifiedPlan || '').includes('creator')) {
-    return 'creator_699';
-  }
-  return 'starter_99';
-}
-
 function isAccountBadgeActive(uData) {
-  return !!getAccountVerifiedTier(uData);
+  if (!uData || !uData.isVerified) return false;
+  const exp = uData.verifiedUntil;
+  if (!exp || exp === 0 || exp === 'lifetime') return true;
+  return Number(exp) > Date.now();
 }
 
-function verifiedBadgeHtml(activeOrTier, small = false) {
-  let tier = '';
-  if (typeof activeOrTier === 'string') {
-    tier = activeOrTier;
-  } else if (activeOrTier) {
-    tier = 'starter_99';
-  }
-  if (!tier) return '';
+function verifiedBadgeHtml(active, small = false) {
+  if (!active) return '';
   const extraCls = small ? 'qg-vbadge-sm' : '';
-  const proTag = tier === 'creator_699' ? `<span class="qg-creator-tag">PRO</span>` : '';
-  return `<span class="qg-vbadge ${extraCls}" title="${tier === 'creator_699' ? 'Creator Pro Verified' : 'Starter Verified'}">✓</span>${proTag}`;
+  return `<span class="qg-vbadge ${extraCls}" title="Verified">✓</span>`;
 }
 
 async function cacheUserVerification(uid, uData) {
@@ -3458,363 +3476,48 @@ window.openVerifiedPlansModal = async () => {
       if (s.exists()) d = s.data() || {};
     } catch (_) {}
   }
-  const activeTier = getAccountVerifiedTier(d);
-  const introAlreadyUsed = !!d.starterIntroUsed;
-  const starterPrice = introAlreadyUsed ? 300 : 99;
-  const starterPlanKey = introAlreadyUsed ? 'starter_300_renewal' : 'starter_99_intro';
-
-  const expText = activeTier
+  const isAct = isAccountBadgeActive(d);
+  const expText = isAct
     ? ((d.verifiedUntil && d.verifiedUntil !== 'lifetime')
-        ? `Active until ${new Date(Number(d.verifiedUntil)).toLocaleDateString()} (${activeTier === 'creator_699' ? 'Creator Pro ₹699' : (d.verifiedPlan === 'starter_300_renewal' ? 'Starter ₹300' : 'Starter ₹99 intro')})`
-        : `Active (${activeTier === 'creator_699' ? 'Creator Pro ₹699' : 'Starter'})`)
+        ? `Active until ${new Date(Number(d.verifiedUntil)).toLocaleDateString()} (${d.verifiedPlan || 'Plan'})`
+        : `Active (${d.verifiedPlan || 'Verified'})`)
     : 'Not verified yet';
 
-  const dismantleBtnHtml = activeTier
-    ? `<button type="button" class="btn btn-danger" style="margin-top:10px" onclick="dismantleVerifiedPlan()">Dismantle / Cancel Plan Anytime</button>`
-    : '';
-
   $('verifiedPlansBody').innerHTML = `
-    <div class="small muted" style="margin-bottom:12px">Current Status: <b>${esc(expText)}</b></div>
-
+    <div class="small muted" style="margin-bottom:12px">Status: <b>${esc(expText)}</b></div>
     <div class="qg-plan-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <div>
-          <span class="qg-plan-badge-starter">${introAlreadyUsed ? 'Renewal' : 'First 30 Days'}</span>
-          <b style="font-size:15px;margin-left:6px">Starter Verified</b>
-        </div>
-        <b style="font-size:16px;color:#0095f6">₹${starterPrice} <span class="xs muted">/ 30 days</span></b>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <b>Monthly Verified</b>
+        <b>₹99 / mo</b>
       </div>
-      <div class="xs muted" style="margin-top:4px">${introAlreadyUsed ? '30-day ₹99 intro completed • Continuation is ₹300 per 30 days • Cancel anytime' : '₹99 for first 30 days only • ₹300/30 days after 30 days if continued • Cancel anytime'}</div>
-      <ul class="qg-plan-features">
-        <li>✓ <b>Verified ✓ Badge</b> on Profile, Posts, Reels & Chat</li>
-        <li>✓ <b>Account Trust & Identity Shield</b> against fake accounts</li>
-        <li>✓ <b>Bio Link & Story Highlight Slot</b> for everyday creators</li>
-        <li>✓ <b>Cancel / Dismantle Anytime</b> if you don't want to continue</li>
-      </ul>
-      <button type="button" class="btn" onclick="activateVerifiedPlan('${starterPlanKey}', 30, 'starter_99')">${activeTier === 'starter_99' ? `Continue / Renew — ₹${starterPrice} (30 Days)` : `Get Starter — ₹${starterPrice} (30 Days)`}</button>
+      <div class="small muted" style="margin:4px 0 10px">Verified ✓ badge on profile, posts, reels & chat for 30 days.</div>
+      <button class="btn" onclick="activateVerifiedPlan('monthly_30d', 30)">Activate 30-Day Plan</button>
     </div>
-
-    <div class="qg-plan-card" style="border-color:#0095f6">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <div>
-          <span class="qg-plan-badge-pro">Best for Creators</span>
-          <b style="font-size:15px;margin-left:6px">Creator Pro Verified</b>
-        </div>
-        <b style="font-size:16px;color:#ff3040">₹699 <span class="xs muted">/ 365 days</span></b>
+    <div class="qg-plan-card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <b>Yearly Creator Verified</b>
+        <b>₹799 / yr</b>
       </div>
-      <div class="xs muted" style="margin-top:4px">Built for growing & big creators who want reach, tools & growth</div>
-      <ul class="qg-plan-features">
-        <li>🚀 <b>Verified ✓ + PRO Badge</b> across Feed, Reels & Search</li>
-        <li>📈 <b>Reels & Explore Reach Boost</b> for higher views & discovery</li>
-        <li>🗓️ <b>Unlimited Scheduled Posts & Drafts</b> for batch content</li>
-        <li>📊 <b>Full Insights & Analytics</b> (reach, engagement & best posting times)</li>
-        <li>📢 <b>Broadcast Channel & Pinned Highlights</b> for audience growth</li>
-        <li>⚡ <b>Early Creator Features & Priority Support</b></li>
-      </ul>
-      <button type="button" class="btn" style="background:linear-gradient(90deg,#0095f6,#833ab4)" onclick="activateVerifiedPlan('creator_699', 365, 'creator_699')">${activeTier === 'creator_699' ? 'Renew Creator Pro — ₹699' : 'Get Creator Pro — ₹699'}</button>
+      <div class="small muted" style="margin:4px 0 10px">Verified ✓ badge for 365 days with priority creator profile.</div>
+      <button class="btn" onclick="activateVerifiedPlan('yearly_365d', 365)">Activate Yearly Plan</button>
     </div>
-    ${dismantleBtnHtml}
   `;
   $('verifiedPlansModal')?.classList.add('show');
 };
 
-const DEFAULT_QUICKGRAM_UPI_ID = "vikram@upi";
-let pendingUpiScreenshotData = "";
-
-function getQuickgramUpiId() {
-  try {
-    return (localStorage.getItem("qg_upi_id") || DEFAULT_QUICKGRAM_UPI_ID).trim();
-  } catch (_) {
-    return DEFAULT_QUICKGRAM_UPI_ID;
-  }
-}
-
-function getQuickgramUpiQr() {
-  try {
-    return localStorage.getItem("qg_upi_qr") || "";
-  } catch (_) {
-    return "";
-  }
-}
-
-window.saveQuickgramUpiSettings = async () => {
-  if (!isCurrentUserAdmin()) {
-    alert(`Admin access is restricted to ${QUICKGRAM_ADMIN_EMAIL}.`);
-    return;
-  }
-  const upiVal = ($('qgAdminUpiInput')?.value || '').trim();
-  if (!upiVal || !upiVal.includes('@')) {
-    alert('Please enter a valid UPI ID (example: name@upi).');
-    return;
-  }
-  try {
-    localStorage.setItem("qg_upi_id", upiVal);
-    if (user) {
-      await setDoc(doc(db, 'appConfig', 'upi'), {
-        upiId: upiVal,
-        qrData: getQuickgramUpiQr() || '',
-        updatedAt: serverTimestamp()
-      }, { merge: true });
-    }
-    alert('UPI settings saved: ' + upiVal);
-  } catch (e) {
-    alert(e.message);
-  }
-};
-
-window.handleAdminQrUpload = event => {
-  const file = event.target.files?.[0];
-  if (!file) return;
-  compressImage(file, 700, 0.8, async dataUrl => {
-    try {
-      localStorage.setItem("qg_upi_qr", dataUrl);
-      const prev = $('qgAdminQrPreview');
-      if (prev) prev.innerHTML = `<img src="${dataUrl}" alt="QR Code" style="width:120px;height:120px;object-fit:contain;border-radius:8px;background:#fff;padding:4px">`;
-      if (user && isCurrentUserAdmin()) {
-        await setDoc(doc(db, 'appConfig', 'upi'), {
-          upiId: getQuickgramUpiId(),
-          qrData: dataUrl,
-          updatedAt: serverTimestamp()
-        }, { merge: true });
-      }
-      alert('QR Code updated!');
-    } catch (e) {
-      alert(e.message);
-    }
-  });
-};
-
-window.handleUtrScreenshotSelect = event => {
-  const file = event.target.files?.[0];
-  if (!file) return;
-  compressImage(file, 900, 0.78, dataUrl => {
-    pendingUpiScreenshotData = dataUrl;
-    const box = $('upiScreenshotPreview');
-    if (box) {
-      box.innerHTML = `<img src="${dataUrl}" alt="Payment Screenshot" style="max-width:100%;max-height:160px;border-radius:8px;border:1px solid var(--line)">`;
-    }
-  });
-};
-
-window.copyQuickgramUpiId = () => {
-  const upiId = getQuickgramUpiId();
-  navigator.clipboard?.writeText(upiId);
-  alert('UPI ID copied: ' + upiId);
-};
-
-window.openUpiPaymentForm = (planKey, days, tierKey, amountRupees, planTitle) => {
-  pendingUpiScreenshotData = "";
-  let upiId = getQuickgramUpiId();
-  let qrSrc = getQuickgramUpiQr();
-
-  const upiIntentUrl = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent('Quickgram')}&am=${encodeURIComponent(String(amountRupees))}&cu=INR&tn=${encodeURIComponent(planTitle)}`;
-
-  const qrBlockHtml = qrSrc
-    ? `<img src="${qrSrc}" alt="Quickgram UPI QR" style="width:168px;height:168px;object-fit:contain;background:#fff;padding:8px;border-radius:12px;border:1px solid var(--line);display:block;margin:8px auto">`
-    : `<div style="width:168px;height:168px;margin:8px auto;border-radius:12px;border:1px dashed var(--line);display:grid;place-items:center;text-align:center;padding:10px;background:#fff;color:#111" class="xs"><b>QR Code</b><br>Scan UPI ID:<br><b>${esc(upiId)}</b><br>Pay ₹${amountRupees}</div>`;
-
-  $('verifiedPlansBody').innerHTML = `
-    <div class="card" style="margin:0;padding:12px">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-        <b>${esc(planTitle)}</b>
-        <b style="color:#0095f6;font-size:16px">₹${amountRupees}</b>
-      </div>
-      <div class="small muted" style="margin-bottom:8px">1. Neeche diye gaye QR ya UPI ID par <b>₹${amountRupees}</b> pay karein.</div>
-      ${qrBlockHtml}
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:rgba(0,149,246,0.08);padding:8px 10px;border-radius:10px;margin:8px 0">
-        <div class="small">UPI ID: <b id="activeUpiIdText">${esc(upiId)}</b></div>
-        <button type="button" class="btn2" style="padding:5px 10px;font-size:12px" onclick="copyQuickgramUpiId()">Copy UPI</button>
-      </div>
-      <a href="${esc(upiIntentUrl)}" class="btn2" style="display:block;text-align:center;text-decoration:none;margin-bottom:10px">Pay ₹${amountRupees} via UPI App</a>
-
-      <div class="small muted" style="margin-bottom:4px">2. Payment ke baad <b>UTR / Reference Number</b> aur <b>Screenshot</b> submit karein:</div>
-      <input id="upiUtrInput" class="field" placeholder="Enter 12-digit UTR / Ref Number *" style="margin-bottom:8px">
-      <input id="upiRefNoteInput" class="field" placeholder="Optional: Sender Name / Bank Ref / Note" style="margin-bottom:8px">
-      <label class="btn2" style="display:block;text-align:center;margin-bottom:8px;cursor:pointer">
-        📷 Upload Payment Screenshot
-        <input type="file" accept="image/*" class="hidden" onchange="handleUtrScreenshotSelect(event)">
-      </label>
-      <div id="upiScreenshotPreview" style="text-align:center;margin-bottom:8px"></div>
-
-      <button type="button" id="submitUpiProofBtn" class="btn" onclick="submitUpiPaymentProof('${esc(planKey)}', ${Number(days)}, '${esc(tierKey)}', ${Number(amountRupees)}, '${esc(planTitle)}')">Submit UTR & Screenshot</button>
-      <button type="button" class="btn2" style="width:100%;margin-top:8px" onclick="openVerifiedPlansModal()">← Back to Plans</button>
-    </div>
-  `;
-
-  if (user) {
-    getDoc(doc(db, 'appConfig', 'upi')).then(snap => {
-      if (snap.exists()) {
-        const cfg = snap.data() || {};
-        if (cfg.upiId) {
-          try { localStorage.setItem("qg_upi_id", cfg.upiId); } catch (_) {}
-          const el = $('activeUpiIdText');
-          if (el) el.textContent = cfg.upiId;
-        }
-        if (cfg.qrData) {
-          try { localStorage.setItem("qg_upi_qr", cfg.qrData); } catch (_) {}
-        }
-      }
-    }).catch(() => {});
-  }
-};
-
-window.submitUpiPaymentProof = async (planKey, days, tierKey, amountRupees, planTitle) => {
+window.activateVerifiedPlan = async (planKey, days) => {
   if (!user) return;
-  const utrVal = ($('upiUtrInput')?.value || '').trim();
-  const refNote = ($('upiRefNoteInput')?.value || '').trim();
-  if (!utrVal || utrVal.length < 6) {
-    alert('Please enter a valid UTR / Reference number.');
-    return;
-  }
-  const btn = $('submitUpiProofBtn');
-  if (btn) btn.disabled = true;
-
   try {
-    const isCreatorPro = tierKey === 'creator_699';
-    const isIntro99 = !isCreatorPro && planKey === 'starter_99_intro';
-
-    await addDoc(collection(db, 'paymentSubmissions'), {
-      uid: user.uid,
-      userName: user.displayName || '',
-      userEmail: user.email || '',
-      upiIdUsed: getQuickgramUpiId(),
-      planKey,
-      days: Number(days),
-      tierKey,
-      amountRupees: Number(amountRupees),
-      planTitle,
-      utrNumber: utrVal,
-      referenceNote: refNote,
-      screenshotData: pendingUpiScreenshotData || '',
-      status: 'pending',
-      createdAt: serverTimestamp()
-    });
-
+    const untilMs = Date.now() + Number(days) * 24 * 60 * 60 * 1000;
     await updateDoc(doc(db, 'users', user.uid), {
-      lastPaymentUtr: utrVal,
-      lastPaymentRefNote: refNote,
-      lastPaymentAmount: Number(amountRupees),
-      lastPaymentStatus: 'pending_verification',
-      starterIntroUsed: isIntro99 ? true : (planKey === 'starter_300_renewal' ? true : false)
+      isVerified: true,
+      verifiedUntil: untilMs,
+      verifiedPlan: planKey
     });
-
-    pendingUpiScreenshotData = "";
-    $('verifiedPlansModal')?.classList.remove('show');
-    alert('✓ UTR & Screenshot submitted! Verification ke baad aapka plan activate ho jayega.');
-  } catch (e) {
-    alert(e.message);
-  } finally {
-    if (btn) btn.disabled = false;
-  }
-};
-
-window.activateVerifiedPlan = async (planKey, days, tierKey = 'starter_99') => {
-  if (!user) return;
-  const isCreatorPro = tierKey === 'creator_699';
-  const isIntro99 = !isCreatorPro && planKey === 'starter_99_intro';
-  const amountRupees = isCreatorPro ? 699 : (isIntro99 ? 99 : 300);
-  const planTitle = isCreatorPro ? 'Creator Pro Verified (365 Days)' : (isIntro99 ? 'Starter Verified — First 30 Days' : 'Starter Verified — 30 Days Renewal');
-
-  if (isCurrentUserAdmin()) {
-    try {
-      const untilMs = Date.now() + Number(days) * 24 * 60 * 60 * 1000;
-      await updateDoc(doc(db, 'users', user.uid), {
-        isVerified: true,
-        verifiedTier: tierKey,
-        verifiedUntil: untilMs,
-        verifiedPlan: planKey,
-        starterIntroUsed: isIntro99 ? true : (planKey === 'starter_300_renewal' ? true : false),
-        creatorReachBoost: isCreatorPro,
-        unlimitedScheduling: isCreatorPro,
-        proInsightsEnabled: isCreatorPro
-      });
-      verifiedUsersCache.set(user.uid, true);
-      verifiedTierCache.set(user.uid, tierKey);
-      $('verifiedPlansModal')?.classList.remove('show');
-      await loadProfile();
-      alert('✓ Admin plan activated!');
-      return;
-    } catch (e) {
-      alert(e.message);
-      return;
-    }
-  }
-
-  openUpiPaymentForm(planKey, days, tierKey, amountRupees, planTitle);
-};
-
-window.dismantleVerifiedPlan = async () => {
-  if (!user) return;
-  if (!confirm('Dismantle / cancel your Verified plan now?')) return;
-  try {
-    await updateDoc(doc(db, 'users', user.uid), {
-      isVerified: false,
-      verifiedTier: '',
-      verifiedUntil: 0,
-      verifiedPlan: '',
-      creatorReachBoost: false,
-      unlimitedScheduling: false,
-      proInsightsEnabled: false
-    });
-    verifiedUsersCache.set(user.uid, false);
-    verifiedTierCache.set(user.uid, '');
+    verifiedUsersCache.set(user.uid, true);
     $('verifiedPlansModal')?.classList.remove('show');
     await loadProfile();
-    alert('Verified plan dismantled/cancelled.');
-  } catch (e) {
-    alert(e.message);
-  }
-};
-
-
-window.renderAdminPendingUtrSubmissions = async () => {
-  if (!isCurrentUserAdmin()) return;
-  const box = $('adminPendingUtrBox');
-  if (!box) return;
-  try {
-    const snap = await getDocs(query(collection(db, 'paymentSubmissions'), where('status', '==', 'pending'), limit(20)));
-    if (snap.empty) {
-      box.innerHTML = '<div class="xs muted">No pending UTR submissions.</div>';
-      return;
-    }
-    box.innerHTML = `<div class="small" style="margin-bottom:6px"><b>Pending UTR / Screenshot Submissions (${snap.size})</b></div>` + snap.docs.map(d => {
-      const p = d.data() || {};
-      const imgHtml = p.screenshotData ? `<div style="margin:6px 0"><img src="${p.screenshotData}" alt="Proof" style="max-width:100%;max-height:140px;border-radius:8px"></div>` : '';
-      return `
-        <div class="card" style="margin:0 0 8px;padding:10px">
-          <div class="small"><b>${esc(p.userName || p.uid)}</b> • ₹${esc(p.amountRupees)} (${esc(p.planTitle || p.planKey)})</div>
-          <div class="xs muted">UTR / Ref: <b>${esc(p.utrNumber)}</b> ${p.referenceNote ? '• Note: ' + esc(p.referenceNote) : ''}</div>
-          ${imgHtml}
-          <button type="button" class="btn" style="padding:7px 12px;font-size:12px" onclick="approveUtrSubmission('${d.id}', '${esc(p.uid)}', '${esc(p.planKey)}', ${Number(p.days || 30)}, '${esc(p.tierKey || 'starter_99')}')">Approve & Activate Plan</button>
-        </div>
-      `;
-    }).join('');
-  } catch (_) {}
-};
-
-window.approveUtrSubmission = async (subId, targetUid, planKey, days, tierKey) => {
-  if (!isCurrentUserAdmin() || !targetUid) return;
-  try {
-    const isCreatorPro = tierKey === 'creator_699';
-    const isIntro99 = !isCreatorPro && planKey === 'starter_99_intro';
-    const untilMs = Date.now() + Number(days || 30) * 24 * 60 * 60 * 1000;
-    await updateDoc(doc(db, 'users', targetUid), {
-      isVerified: true,
-      verifiedTier: tierKey,
-      verifiedUntil: untilMs,
-      verifiedPlan: planKey,
-      starterIntroUsed: isIntro99 ? true : (planKey === 'starter_300_renewal' ? true : false),
-      creatorReachBoost: isCreatorPro,
-      unlimitedScheduling: isCreatorPro,
-      proInsightsEnabled: isCreatorPro,
-      lastPaymentStatus: 'approved'
-    });
-    await updateDoc(doc(db, 'paymentSubmissions', subId), { status: 'approved' });
-    verifiedUsersCache.set(targetUid, true);
-    verifiedTierCache.set(targetUid, tierKey);
-    alert('✓ Plan approved & activated!');
-    await renderAdminPendingUtrSubmissions();
-    await renderAdminVerificationUsers();
+    alert('✓ Verification plan activated!');
   } catch (e) {
     alert(e.message);
   }
@@ -3825,27 +3528,11 @@ window.openAdminVerificationPanel = async (searchQ = '') => {
     alert(`Admin access is restricted to ${QUICKGRAM_ADMIN_EMAIL}.`);
     return;
   }
-  const curUpi = getQuickgramUpiId();
-  const curQr = getQuickgramUpiQr();
   $('adminVerificationBody').innerHTML = `
     <div class="small muted" style="margin-bottom:8px">Admin: <b>${esc(QUICKGRAM_ADMIN_EMAIL)}</b></div>
-    <div class="card" style="margin:0 0 10px;padding:10px">
-      <b class="small">My UPI ID & QR Code</b>
-      <div style="display:flex;gap:6px;margin-top:6px">
-        <input id="qgAdminUpiInput" class="field" style="margin:0;flex:1" value="${esc(curUpi)}" placeholder="yourname@upi">
-        <button type="button" class="btn" style="width:auto;padding:8px 12px" onclick="saveQuickgramUpiSettings()">Save UPI</button>
-      </div>
-      <label class="btn2" style="display:block;text-align:center;margin-top:8px;cursor:pointer">
-        📷 Upload / Change QR Code Image
-        <input type="file" accept="image/*" class="hidden" onchange="handleAdminQrUpload(event)">
-      </label>
-      <div id="qgAdminQrPreview" style="text-align:center;margin-top:6px">${curQr ? `<img src="${curQr}" alt="QR" style="width:110px;height:110px;object-fit:contain;background:#fff;padding:4px;border-radius:8px">` : ''}</div>
-    </div>
-    <div id="adminPendingUtrBox" style="margin-bottom:10px"></div>
     <input id="adminUserSearchInp" class="field" value="${esc(searchQ)}" placeholder="Search user by name, @username, or UID..." oninput="renderAdminVerificationUsers(this.value)">
-    <div id="adminVerificationUsersList" style="max-height:42vh;overflow-y:auto"></div>
+    <div id="adminVerificationUsersList" style="max-height:48vh;overflow-y:auto"></div>
   `;
-  renderAdminPendingUtrSubmissions();
   $('adminVerificationModal')?.classList.add('show');
   await renderAdminVerificationUsers(searchQ);
 };
