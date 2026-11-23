@@ -7,9 +7,9 @@ const SocialLogin =
     },
     logout: async () => {}
   };
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, GoogleAuthProvider, signInWithCredential, onAuthStateChanged, signOut, getRedirectResult } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
-import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, query, where, orderBy, limit, serverTimestamp, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { initializeApp } from "firebase/app";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, GoogleAuthProvider, signInWithCredential, signInWithPopup, onAuthStateChanged, signOut, getRedirectResult } from "firebase/auth";
+import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, query, where, orderBy, limit, serverTimestamp, updateDoc, deleteDoc, onSnapshot } from "firebase/firestore";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDL3otcaTjCGQ0JQAieCHIpXHkf6fNggBU",
@@ -52,6 +52,7 @@ if (configured) {
       if (window._callListenerUnsub) { window._callListenerUnsub(); window._callListenerUnsub = null; }
       document.body.classList.remove('in-chat');
       document.getElementById('nav')?.classList.add('hidden');
+      document.getElementById('mainHeader')?.classList.add('hidden');
       document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'auth'));
     }
   });
@@ -353,10 +354,9 @@ window.googleLogin = async () => {
       if (msgEl) msgEl.textContent = 'Google Login native plugin nahi mila. Email + Password se login karo, ya build me SocialLogin plugin sync karo.';
       return;
     }
-    const authMod2 = await import("https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js");
     const provider2 = new GoogleAuthProvider();
     provider2.setCustomParameters({ prompt: 'select_account' });
-    await authMod2.signInWithPopup(auth, provider2);
+    await signInWithPopup(auth, provider2);
     if (msgEl) msgEl.textContent = '';
   } catch (e) {
     if (msgEl) msgEl.textContent = 'Google Sign-In error: ' + (e?.message || JSON.stringify(e));

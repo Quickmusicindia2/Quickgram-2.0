@@ -366,7 +366,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 .inc-call-btn.decline{background:#ff3b30}
 .inc-call-btn.join{background:#34c759;color:#08160c}
 </style></head><body class="light-theme"><div class="app" id="appRoot">
-<header id="mainHeader">
+<header id="mainHeader" class="hidden">
   <div class="logo" onclick="go('feed')" style="cursor:pointer">Quickgram</div>
   <div class="h-icons">
     <button class="h-btn" onclick="$('createMenuModal').classList.add('show')" title="Create">＋</button>
@@ -381,7 +381,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 </div>
 <input id="email" class="field" type="text" placeholder="Email address or Username">
 <input id="password" class="field" type="password" autocomplete="current-password" placeholder="Password">
-<button id="authSubmitBtn" class="btn" onclick="authAction()">Log in</button><div style="margin:14px 0;color:#737373;font-size:12px">OR</div><button type="button" class="btn2" style="width:100%;padding:11px 14px;background:#ffffff;color:#1f1f1f;border:1px solid #dadce0;border-radius:10px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 1px 3px rgba(0,0,0,0.08);cursor:pointer" onclick="googleLogin()"><svg viewBox="0 0 24 24" style="width:20px;height:20px;flex-shrink:0"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.54-1.14 2.85-2.4 3.72v3.05h3.88c2.27-2.09 3.565-5.17 3.565-8.21z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/></svg><span>Continue with Google</span></button><p id="authMsg" class="muted small" style="margin-top:10px"></p><div style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px"><button style="background:none;border:0;color:var(--blue);font-weight:600" onclick="openCreateAccountModal()" id="authToggle">Don't have an account? Create an account.</button></div></div></section>
+<button id="authSubmitBtn" type="button" class="btn" onclick="authAction()">Log in</button><div style="margin:14px 0;color:#737373;font-size:12px">OR</div><button type="button" class="btn2" style="width:100%;padding:11px 14px;background:#ffffff;color:#1f1f1f;border:1px solid #dadce0;border-radius:10px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 1px 3px rgba(0,0,0,0.08);cursor:pointer" onclick="googleLogin()"><svg viewBox="0 0 24 24" style="width:20px;height:20px;flex-shrink:0"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.54-1.14 2.85-2.4 3.72v3.05h3.88c2.27-2.09 3.565-5.17 3.565-8.21z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/></svg><span>Continue with Google</span></button><p id="authMsg" class="muted small" style="margin-top:10px"></p><div style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px"><button type="button" style="background:none;border:0;color:var(--blue);font-weight:600" onclick="openCreateAccountModal()" id="authToggle">Don't have an account? Create an account.</button></div></div></section>
 <div id="createAccountModal" class="hidden" style="position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.65);display:flex;align-items:center;justify-content:center;padding:18px">
   <div class="card" style="width:100%;max-width:400px;padding:22px;text-align:center;position:relative;background:#fff;color:#111;border-radius:16px;box-shadow:0 12px 32px rgba(0,0,0,0.35)">
     <button type="button" onclick="closeCreateAccountModal()" style="position:absolute;top:12px;right:14px;background:none;border:0;font-size:20px;font-weight:700;color:#555;cursor:pointer">✕</button>
@@ -1037,8 +1037,8 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
     <div id="storyMoreBody"></div>
   </div>
 </div>
-<script type="module" src="./app.js"></script>
-<script src="./instagram-features.js"></script>
+<script type="module" src="app.js"></script>
+<script src="instagram-features.js"></script>
 <div id="storyUploadToast" class="hidden" style="position:fixed;bottom:70px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:24px;font-size:13px;font-weight:600;z-index:40;border:1px solid #444;box-shadow:0 4px 12px rgba(0,0,0,0.5)">
   Adding to story • <span id="storyUploadProg">0%</span>
 </div>
@@ -1139,4 +1139,22 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 })();
 </script>
 
+<script>
+window.openCreateAccountModal = window.openCreateAccountModal || function() {
+  var m = document.getElementById('createAccountModal');
+  if (m) { m.classList.remove('hidden'); m.style.setProperty('display', 'flex', 'important'); }
+  var msg = document.getElementById('modalAuthMsg');
+  if (msg) msg.textContent = '';
+};
+window.closeCreateAccountModal = window.closeCreateAccountModal || function() {
+  var m = document.getElementById('createAccountModal');
+  if (m) { m.classList.add('hidden'); m.style.setProperty('display', 'none', 'important'); }
+};
+window.addEventListener('error', function(ev) {
+  var msg = document.getElementById('authMsg');
+  if (msg && !msg.textContent && ev && ev.message) {
+    msg.textContent = 'App error: ' + ev.message;
+  }
+});
+</script>
 </body></html>
