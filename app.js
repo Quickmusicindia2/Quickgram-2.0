@@ -1,8 +1,12 @@
-const SocialLogin = window.Capacitor?.Plugins?.SocialLogin || {
-  initialize: async () => {},
-  login: async () => { throw new Error("Google SocialLogin plugin not available in this view."); },
-  logout: async () => {}
-};
+const SocialLogin =
+  window.Capacitor?.Plugins?.SocialLogin ||
+  window.Capacitor?.Plugins?.CapacitorSocialLogin || {
+    initialize: async () => {},
+    login: async () => {
+      throw new Error("Google SocialLogin native plugin not ready. Please reopen the app or check Google Play Services.");
+    },
+    logout: async () => {}
+  };
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, GoogleAuthProvider, signInWithCredential, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, query, where, orderBy, limit, serverTimestamp, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
@@ -303,26 +307,19 @@ window.googleLogin = async () => {
   const msgEl = document.getElementById('authMsg');
   if (msgEl) msgEl.textContent = 'Opening Google Sign-In...';
   try {
-    const nativePlugin = window.Capacitor?.Plugins?.SocialLogin;
-    if (window.Capacitor?.isNativePlatform?.() && nativePlugin) {
-      if (!socialLoginInitialized) {
-        await nativePlugin.initialize({ google: { webClientId: WEB_CLIENT_ID } });
-        socialLoginInitialized = true;
-      }
-      const res = await nativePlugin.login({ provider: 'google', options: {} });
-      const idToken = res?.result?.idToken || res?.idToken;
-      if (!idToken) throw new Error('No ID token received from Google Sign-In');
-      const cred = GoogleAuthProvider.credential(idToken);
-      await signInWithCredential(auth, cred);
-      if (msgEl) msgEl.textContent = '';
-      return;
+    const plugin =
+      window.Capacitor?.Plugins?.SocialLogin ||
+      window.Capacitor?.Plugins?.CapacitorSocialLogin ||
+      SocialLogin;
+    if (!socialLoginInitialized) {
+      await plugin.initialize({ google: { webClientId: WEB_CLIENT_ID } });
+      socialLoginInitialized = true;
     }
-
-    // Fallback for browser or WebView where native SocialLogin plugin isn't attached
-    const { signInWithPopup } = await import("https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js");
-    const provider = new GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: 'select_account' });
-    await signInWithPopup(auth, provider);
+    const res = await plugin.login({ provider: 'google', options: {} });
+    const idToken = res?.result?.idToken || res?.idToken || res?.data?.idToken;
+    if (!idToken) throw new Error('No ID token received');
+    const cred = GoogleAuthProvider.credential(idToken);
+    await signInWithCredential(auth, cred);
     if (msgEl) msgEl.textContent = '';
   } catch (e) {
     if (msgEl) msgEl.textContent = 'Google Sign-In error: ' + (e?.message || JSON.stringify(e));
