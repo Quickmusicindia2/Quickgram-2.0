@@ -8,7 +8,7 @@ const SocialLogin =
     logout: async () => {}
   };
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, GoogleAuthProvider, signInWithCredential, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, GoogleAuthProvider, signInWithCredential, onAuthStateChanged, signOut, getRedirectResult } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, query, where, orderBy, limit, serverTimestamp, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -35,6 +35,7 @@ if (configured) {
   auth = getAuth(app);
   db = getFirestore(app);
 
+  try { getRedirectResult(auth).then(function(res){}).catch(function(){}); } catch(e){}
   onAuthStateChanged(auth, async u => {
     user = u;
     if (u) {
@@ -333,20 +334,18 @@ window.googleLogin = async () => {
       }
     }
 
-    const authMod = await import("https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js");
-    const provider = new GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: 'select_account' });
-    try {
-      await authMod.signInWithPopup(auth, provider);
-      if (msgEl) msgEl.textContent = '';
-    } catch (popupErr) {
-      const code = popupErr?.code || '';
-      if (code === 'auth/operation-not-supported-in-this-environment' || code === 'auth/popup-blocked' || code === 'auth/cancelled-popup-request') {
-        await authMod.signInWithRedirect(auth, provider);
-      } else {
-        throw popupErr;
-      }
+    // QG LOGIN FIX (isi file me): Capacitor APP (dist) me popup/redirect kaam nahi karta - browser me le jata hai aur wapas nahi aata, isliye Login atka lagta tha.
+    var isNative = false;
+    try { isNative = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor); } catch(e) { isNative = !!window.Capacitor; }
+    if (isNative) {
+      if (msgEl) msgEl.textContent = 'Google Login native plugin nahi mila. Email + Password se login karo, ya build me SocialLogin plugin sync karo.';
+      return;
     }
+    const authMod2 = await import("https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js");
+    const provider2 = new GoogleAuthProvider();
+    provider2.setCustomParameters({ prompt: 'select_account' });
+    await authMod2.signInWithPopup(auth, provider2);
+    if (msgEl) msgEl.textContent = '';
   } catch (e) {
     if (msgEl) msgEl.textContent = 'Google Sign-In error: ' + (e?.message || JSON.stringify(e));
   }
