@@ -442,6 +442,33 @@ let selectedStoryFilterName = 'Normal';
 let selectedStoryMusic = '';
 let selectedStoryMention = '';
 let storyAiLabelEnabled = false;
+let storyAudienceMode = 'followers';
+
+function getCloseFriendsSet() {
+  try {
+    const arr = JSON.parse(localStorage.getItem('qg_close_friends') || '[]');
+    return new Set((Array.isArray(arr) ? arr : []).map(x => typeof x === 'string' ? x : x?.uid).filter(Boolean));
+  } catch (_) {
+    return new Set();
+  }
+}
+
+window.toggleStoryAudienceMode = () => {
+  storyAudienceMode = (storyAudienceMode === 'close_friends') ? 'followers' : 'close_friends';
+  const btn = $('seAudienceBtn');
+  if (btn) {
+    if (storyAudienceMode === 'close_friends') {
+      btn.textContent = '💚 Close Friends';
+      btn.classList.add('active');
+    } else {
+      btn.textContent = '🌍 Followers';
+      btn.classList.remove('active');
+    }
+  }
+  if (typeof window.qgToast === 'function') {
+    window.qgToast(storyAudienceMode === 'close_friends' ? 'Audience: Close Friends 💚' : 'Audience: All Followers 🌍');
+  }
+};
 
 const STORY_FILTERS = [
   { name: 'Normal', css: 'none' },
@@ -637,6 +664,11 @@ window.openStoryEditor = (mode, payloadData = '') => {
   selectedStoryMusic = '';
   selectedStoryMention = '';
   storyAiLabelEnabled = false;
+  storyAudienceMode = 'followers';
+  if ($('seAudienceBtn')) {
+    $('seAudienceBtn').textContent = '🌍 Followers';
+    $('seAudienceBtn').classList.remove('active');
+  }
   if ($('seAiLabelStatus')) $('seAiLabelStatus').textContent = 'OFF';
   if ($('storyCustomMusicInput')) $('storyCustomMusicInput').value = '';
   if ($('storyMentionInput')) $('storyMentionInput').value = '';
@@ -755,6 +787,7 @@ window.publishStory = async () => {
       music: selectedStoryMusic || '',
       mention: selectedStoryMention || '',
       aiLabeled: !!storyAiLabelEnabled,
+      audience: storyAudienceMode || 'followers',
       text: combinedText,
       expiresAt: Date.now() + 24 * 60 * 60 * 1000,
       createdAt: serverTimestamp()
@@ -795,9 +828,15 @@ async function loadStories() {
     for (let i = 0; i < ids.length; i += 10) {
       const batch = ids.slice(i, i + 10);
       const snap = await getDocs(query(collection(db, 'stories'), where('authorId', 'in', batch), limit(50)));
+      const cfSet = getCloseFriendsSet();
       snap.docs.forEach(d => {
         const data = d.data();
-        if ((data.expiresAt || 0) > now) list.push({ id: d.id, ...data });
+        if ((data.expiresAt || 0) <= now) return;
+        const isClose = data.audience === 'close_friends';
+        const isAuthor = data.authorId === user.uid;
+        // Author always sees their own story; others see it if not restricted to close_friends, or if in close friends list
+        if (isClose && !isAuthor && !cfSet.has(data.authorId)) return;
+        list.push({ id: d.id, ...data });
       });
     }
     list.sort((a, b) => (a.expiresAt || 0) - (b.expiresAt || 0));
@@ -924,7 +963,8 @@ function renderStoryViewer() {
     return `<div class="story-prog-seg"><div ${fillId} class="story-prog-fill" style="width:${initWidth};transition:none"></div></div>`;
   }).join('');
 
-  $('svName').textContent = st.authorName || 'Member';
+  const cfTag = st.audience === 'close_friends' ? ' <span style="color:#25D366;font-size:12px">💚</span>' : '';
+  $('svName').innerHTML = `${esc(st.authorName || 'Member')}${cfTag}`;
   $('svTime').textContent = formatStoryAge(st.createdAt);
   $('svAvatar').innerHTML = st.authorPhoto ? `<img src="${st.authorPhoto}" alt="Avatar">` : esc((st.authorName || 'Q')[0].toUpperCase());
 
@@ -1260,7 +1300,73 @@ function postHtml(id, p, isLiked) {
   </article>`;
 }
 
+
+let isCreatePostScheduled = false;
+
+window.toggleCreatePostSchedule = () => {
+  isCreatePostScheduled = !isCreatePostScheduled;
+  const btn = $('schedulePostToggleBtn');
+  const box = $('schedulePostFields');
+  if (btn) {
+    btn.textContent = isCreatePostScheduled ? 'Schedule: ON' : 'Schedule: OFF';
+    btn.classList.toggle('active-state', isCreatePostScheduled);
+  }
+  if (box) {
+    box.classList.toggle('hidden', !isCreatePostScheduled);
+  }
+  if (isCreatePostScheduled && $('schedulePostTimeInput') && !$('schedulePostTimeInput').value) {
+    const dt = new Date(Date.now() + 3600 * 1000);
+    const pad = n => String(n).padStart(2, '0');
+    $('schedulePostTimeInput').value = `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+  }
+};
+
 window.createPost = async () => {
+  if (!user) return;
+  let caption = $('caption').value.trim();
+  let loc = $('postLocation').value.trim();
+  if (!caption && !selectedImageData) { $('postMsg').textContent = 'Select a photo or write a caption.'; return; }
+
+  if (isCreatePostScheduled) {
+    const whenVal = $('schedulePostTimeInput')?.value || '';
+    if (!whenVal) { $('postMsg').textContent = 'Select date and time to schedule the post.'; return; }
+    $('publishBtn').disabled = true;
+    $('postMsg').textContent = 'Scheduling post...';
+    try {
+      const me = await getDoc(doc(db, 'users', user.uid));
+      const md = me.data() || {};
+      const item = {
+        id: 'sched_' + Date.now(),
+        authorId: user.uid,
+        authorName: md.displayName || user.displayName || 'Member',
+        authorPhoto: md.photoURL || user.photoURL || '',
+        caption,
+        location: loc,
+        imageData: selectedImageData || '',
+        when: whenVal.replace('T', ' '),
+        scheduledAt: new Date(whenVal).getTime() || (Date.now() + 3600 * 1000),
+        createdAt: Date.now()
+      };
+      let existing = [];
+      try { existing = JSON.parse(localStorage.getItem('qg_scheduled') || '[]'); } catch (_) {}
+      existing.unshift(item);
+      localStorage.setItem('qg_scheduled', JSON.stringify(existing));
+
+      $('caption').value = '';
+      $('postLocation').value = '';
+      clearPhoto();
+      if (isCreatePostScheduled) window.toggleCreatePostSchedule();
+      $('postMsg').textContent = '';
+      if (typeof window.qgToast === 'function') window.qgToast('Post scheduled for ' + item.when);
+      go('feed');
+    } catch (e) {
+      $('postMsg').textContent = e.message;
+    } finally {
+      $('publishBtn').disabled = false;
+    }
+    return;
+  }
+
   if (!user) return;
   let caption = $('caption').value.trim();
   let loc = $('postLocation').value.trim();
@@ -2139,6 +2245,72 @@ function attachHoldToMessageEl(el, msgId, isMe, currentLiked) {
   }
 }
 
+
+let chatVanishMode = false;
+let vanishSeenMsgIds = new Set();
+
+window.toggleChatVanishMode = (forceState = null) => {
+  chatVanishMode = (typeof forceState === 'boolean') ? forceState : !chatVanishMode;
+  const banner = $('vanishModeBanner');
+  if (banner) banner.classList.toggle('hidden', !chatVanishMode);
+  const msgInp = $('messageText');
+  if (msgInp) {
+    msgInp.placeholder = chatVanishMode ? '👻 Vanish message...' : 'Message...';
+  }
+  if (typeof window.qgToast === 'function') {
+    window.qgToast(chatVanishMode ? '👻 Vanish Mode ON' : 'Vanish Mode OFF');
+  }
+};
+
+async function cleanupVanishSeenMessages() {
+  if (!chatVanishMode || !activeChatId || !vanishSeenMsgIds.size) {
+    vanishSeenMsgIds.clear();
+    return;
+  }
+  const ids = [...vanishSeenMsgIds];
+  vanishSeenMsgIds.clear();
+  for (const mid of ids) {
+    try {
+      await deleteDoc(doc(db, 'chats', activeChatId, 'messages', mid));
+    } catch (_) {}
+  }
+}
+
+(function attachChatSwipeUpForVanish() {
+  let startY = 0;
+  let startTime = 0;
+  let tracking = false;
+
+  document.addEventListener('touchstart', e => {
+    const chatSec = $('chat');
+    if (!chatSec || !chatSec.classList.contains('active')) return;
+    if (!e.touches || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    // Start near bottom area of chat screen
+    if (t.clientY > window.innerHeight * 0.62) {
+      startY = t.clientY;
+      startTime = Date.now();
+      tracking = true;
+    } else {
+      tracking = false;
+    }
+  }, { passive: true });
+
+  document.addEventListener('touchend', e => {
+    if (!tracking) return;
+    tracking = false;
+    const chatSec = $('chat');
+    if (!chatSec || !chatSec.classList.contains('active')) return;
+    const t = e.changedTouches?.[0];
+    if (!t) return;
+    const dy = startY - t.clientY;
+    const dt = Date.now() - startTime;
+    if (dy > 110 && dt < 700) {
+      window.toggleChatVanishMode();
+    }
+  }, { passive: true });
+})();
+
 function bindMessagesStream(chatId) {
   if (chatUnsub) chatUnsub();
   messagesCacheMap.clear();
@@ -2154,6 +2326,9 @@ function bindMessagesStream(chatId) {
 
       if (m.senderId !== user.uid && !m.seen) {
         updateDoc(doc(db, 'chats', chatId, 'messages', d.id), { seen: true }).catch(() => {});
+        if (chatVanishMode) vanishSeenMsgIds.add(d.id);
+      } else if (chatVanishMode && m.seen) {
+        vanishSeenMsgIds.add(d.id);
       }
 
       if (Array.isArray(m.hiddenFor) && m.hiddenFor.includes(user.uid)) return;
@@ -2212,6 +2387,10 @@ window.openGroupChat = (groupId, groupName, members = []) => {
 };
 
 window.closeChat = () => {
+  cleanupVanishSeenMessages();
+  chatVanishMode = false;
+  $('vanishModeBanner')?.classList.add('hidden');
+  if ($('messageText')) $('messageText').placeholder = 'Message...';
   if (chatUnsub) { chatUnsub(); chatUnsub = null; }
   $('chatExtrasDrawer')?.classList.add('hidden');
   go('inbox');

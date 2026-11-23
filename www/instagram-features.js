@@ -78,41 +78,6 @@
   window.qgAddMusicSticker = ()=>{ toast('Music Sticker 🎵 - Story me gaana add karo'); };
   window.qgCarouselInfo = ()=>{ toast('Carousel: Create me 10 photos tak select karo - swipe wali post banegi'); };
 
-  // ---------- 9. INJECT INSTAGRAM MENU INTO SETTINGS / PROFILE ----------
-  function injectMenu(){
-    // Add a floating Instagram Menu button if not exists
-    if($('qgFullMenuBtn')) return;
-    const b=document.createElement('button');
-    b.id='qgFullMenuBtn'; b.textContent='☰ All Features';
-    b.style.cssText='position:fixed;bottom:66px;right:12px;background:#fff;color:#000;border:0;padding:9px 14px;border-radius:20px;font-size:12px;font-weight:800;z-index:60;box-shadow:0 4px 16px rgba(0,0,0,.5)';
-    b.onclick=()=>openSheet('Instagram - All Features ✨', `
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-        <button class="btn2" onclick="qgOpenArchive()">📦 Archive</button>
-        <button class="btn2" onclick="qgOpenCloseFriends()">💚 Close Friends</button>
-        <button class="btn2" onclick="qgOpenCollections()">📁 Collections</button>
-        <button class="btn2" onclick="qgOpenChannels()">📢 Channels</button>
-        <button class="btn2" onclick="qgOpenInsights()">📊 Insights</button>
-        <button class="btn2" onclick="qgOpenScheduled()">🗓️ Scheduled</button>
-        <button class="btn2" onclick="qgOpenShop()">🛍️ Shop</button>
-        <button class="btn2" onclick="qgOpenGuides()">📖 Guides</button>
-        <button class="btn2" onclick="qgShowQR()">📷 QR / Nametag</button>
-        <button class="btn2" onclick="qgShareToThreads()">🧵 Threads</button>
-        <button class="btn2" onclick="qgCollabPost()">🤝 Collab Post</button>
-        <button class="btn2" onclick="qgRemixReel()">🎬 Remix</button>
-        <button class="btn2" onclick="qgAddPoll()">📊 Poll Sticker</button>
-        <button class="btn2" onclick="qgAddQuiz()">❓ Quiz Sticker</button>
-        <button class="btn2" onclick="qgAddMusicSticker()">🎵 Music Sticker</button>
-        <button class="btn2" onclick="qgToggleVanish()">👻 Vanish Mode</button>
-        <button class="btn2" onclick="qgTranslate()">🌐 Translate</button>
-        <button class="btn2" onclick="qgRestrictUser()">🚫 Restrict</button>
-        <button class="btn2" onclick="qgCarouselInfo()">🖼️ Carousel (10 Photos)</button>
-        <button class="btn2" onclick="qgSchedulePost()">⏰ Schedule Post</button>
-      </div>
-      <p class="muted small" style="margin-top:12px;text-align:center">Ye sab features ab tere app me live hain.<br>Settings / Profile se bhi khulenge.</p>
-    `);
-    document.body.appendChild(b);
-  }
-  document.addEventListener('DOMContentLoaded', injectMenu);
-  setTimeout(injectMenu, 1200); setTimeout(injectMenu, 3000);
+  // Features are placed natively inside Settings & Profile instead of a floating button
   console.log('Quickgram Full Instagram Addon loaded ✅');
 })();

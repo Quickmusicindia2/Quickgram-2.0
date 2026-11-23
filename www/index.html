@@ -422,6 +422,18 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
     </div>
     <textarea id="caption" class="field" rows="3" maxlength="500" placeholder="Write a caption..."></textarea>
     <input id="postLocation" class="field" maxlength="40" placeholder="📍 Add location (e.g. Jaipur, India)">
+    <div class="card" style="margin:0 0 12px;padding:12px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+        <div>
+          <b style="font-size:13px">Schedule post</b>
+          <div class="xs muted">Publish later or share right now</div>
+        </div>
+        <button type="button" id="schedulePostToggleBtn" class="btn2" onclick="toggleCreatePostSchedule()">Schedule: OFF</button>
+      </div>
+      <div id="schedulePostFields" class="hidden" style="margin-top:10px">
+        <input type="datetime-local" id="schedulePostTimeInput" class="field" style="margin:0">
+      </div>
+    </div>
     <p id="postMsg" class="muted small"></p>
   </div>
 </section>
@@ -456,7 +468,8 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   <div class="ig-prof-btns">
     <button class="btn2" style="flex:1" onclick="openEditProfile()">Edit profile</button>
     <button class="btn2" style="flex:1" onclick="openVerifiedPlansModal()">Get Verified</button>
-    <button class="btn2" style="flex:1" onclick="shareOwnProfile()">Share</button>
+    <button class="btn2" style="flex:1" onclick="qgOpenArchive()">Archive</button>
+    <button class="btn2" style="flex:1" onclick="qgOpenInsights()">Insights</button>
   </div>
   <div id="myHighlightsBar" class="highlights-bar">
     <div class="hl-item" onclick="openHighlightCreator()">
@@ -551,6 +564,10 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
       <button class="chat-ico-btn" onclick="openChatDetailsModal()" title="Chat settings">ⓘ</button>
     </div>
   </div>
+  <div id="vanishModeBanner" class="hidden" style="background:#1a1026;color:#e0c3ff;border-bottom:1px solid #382254;padding:7px 14px;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:space-between">
+    <span>👻 Vanish Mode ON • Seen messages disappear when chat closes</span>
+    <button type="button" class="btn2" style="padding:3px 10px;font-size:11px" onclick="toggleChatVanishMode(false)">Turn Off</button>
+  </div>
 
   <div id="messages" class="msg-wrap"></div>
 
@@ -595,6 +612,16 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
     <div class="row"><span>Privacy Policy</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/privacy-policy.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
     <div class="row"><span>Terms of Service</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/terms.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
     <div class="row"><span>Report a problem</span><button class="btn2" onclick="reportPrompt()">Report</button></div>
+    <div class="row"><span>Archive</span><button class="btn2" onclick="qgOpenArchive()">Open</button></div>
+    <div class="row"><span>Close Friends 💚</span><button class="btn2" onclick="qgOpenCloseFriends()">Manage</button></div>
+    <div class="row"><span>Saved Collections 📁</span><button class="btn2" onclick="qgOpenCollections()">View</button></div>
+    <div class="row"><span>Broadcast Channels 📢</span><button class="btn2" onclick="qgOpenChannels()">Open</button></div>
+    <div class="row"><span>Insights 📊</span><button class="btn2" onclick="qgOpenInsights()">View</button></div>
+    <div class="row"><span>Scheduled Posts 🗓️</span><button class="btn2" onclick="qgOpenScheduled()">View</button></div>
+    <div class="row"><span>Shop 🛍️</span><button class="btn2" onclick="qgOpenShop()">Open</button></div>
+    <div class="row"><span>Guides 📖</span><button class="btn2" onclick="qgOpenGuides()">View</button></div>
+    <div class="row"><span>QR / Nametag 📷</span><button class="btn2" onclick="qgShowQR()">Show</button></div>
+    <div class="row"><span>Vanish Mode 👻</span><button class="btn2" onclick="qgToggleVanish()">Toggle</button></div>
     <div class="row"><span>Version</span><b>3.3.4</b></div>
     <button class="btn btn-danger" style="margin-top:14px" onclick="logout()">Log out</button>
   </div>
@@ -894,6 +921,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 
   <div class="se-bottom-bar">
     <button class="se-tool-btn" onclick="openHighlightCreator(buildCurrentStoryDraft())">⭐ Highlight</button>
+    <button id="seAudienceBtn" type="button" class="se-tool-btn" onclick="toggleStoryAudienceMode()">🌍 Followers</button>
     <button id="publishStoryBtn" class="se-share-btn" onclick="publishStory()">Your story →</button>
   </div>
 </div>
