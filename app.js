@@ -179,12 +179,14 @@ window.submitCreateAccountModal = async () => {
 
   try {
     if (msgEl) msgEl.textContent = 'Creating account...';
-    const unameSnap = await getDocs(query(collection(db, 'users'), where('username', '==', uname), limit(1)));
-    if (!unameSnap.empty) {
-      if (msgEl) msgEl.textContent = 'Username @' + uname + ' is already taken. Choose another.';
-      return;
-    }
     const cred = await createUserWithEmailAndPassword(auth, emailVal, passVal);
+    try {
+      const unameSnap = await getDocs(query(collection(db, 'users'), where('username', '==', uname), limit(1)));
+      if (!unameSnap.empty && unameSnap.docs[0].id !== cred.user.uid) {
+        if (msgEl) msgEl.textContent = 'Username @' + uname + ' is already taken. Choose another.';
+        return;
+      }
+    } catch (_) {}
     await setDoc(doc(db, 'users', cred.user.uid), {
       displayName: name,
       username: uname,
