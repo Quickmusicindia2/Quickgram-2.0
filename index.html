@@ -448,6 +448,57 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   border-width: 2.5px;
   box-shadow: 0 0 0 1.5px currentColor;
 }
+
+/* Quickgram Verified Plans (₹99 Starter vs ₹799 Creator Pro) */
+.qg-plan-badge-pro {
+  display: inline-block;
+  background: linear-gradient(90deg, #0095f6, #833ab4, #fd1d1d);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+.qg-plan-badge-starter {
+  display: inline-block;
+  background: rgba(0, 149, 246, 0.16);
+  color: #0095f6;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  letter-spacing: 0.3px;
+}
+.qg-plan-features {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+}
+.qg-plan-features li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.35;
+}
+.qg-creator-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: linear-gradient(90deg, #833ab4, #fd1d1d, #fcb045);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  margin-left: 5px;
+  vertical-align: middle;
+}
 </style></head><body class="light-theme"><div class="app" id="appRoot">
 <header id="mainHeader" class="hidden">
   <div class="logo" onclick="go('feed')" style="cursor:pointer">Quickgram</div>
