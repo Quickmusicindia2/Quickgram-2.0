@@ -61,6 +61,31 @@ jobs:
               cp MainActivity.java "$MAIN_ACT"
             fi
           fi
+      - name: Fix App Logo - Use QuickGram Icon Every Build
+        run: |
+          echo "========== LOGO FIX =========="
+          if [ ! -f "assets/icon.png" ]; then echo "assets/icon.png nahi mila - logo fix skip"; else
+            echo "assets/icon.png mil gaya - ab har mipmap me wahi logo lagayenge"
+            python3 - << 'PY'
+          from PIL import Image
+          import os
+          src="assets/icon.png"
+          im=Image.open(src).convert("RGBA")
+          # sizes: (folder, size)
+          sizes=[("mipmap-mdpi",48),("mipmap-hdpi",72),("mipmap-xhdpi",96),("mipmap-xxhdpi",144),("mipmap-xxxhdpi",192)]
+          for folder, sz in sizes:
+            for base in ["android/app/src/main/res", "android/app/src/main/res"]:
+              p=os.path.join(base, folder)
+              os.makedirs(p, exist_ok=True)
+              out=im.resize((sz,sz), Image.LANCZOS)
+              out.save(os.path.join(p,"ic_launcher.png"))
+              out.save(os.path.join(p,"ic_launcher_round.png"))
+              # foreground for adaptive icon
+              out.save(os.path.join(p,"ic_launcher_foreground.png"))
+          print("Logo applied to all mipmap folders")
+          PY
+            ls -l android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png || true
+          fi
       # ===== FINAL FIX - Secret wali chabi hi use hogi, nayi nahi banegi =====
       - name: Restore Keystore From Secret And Force It Everywhere
         run: |
