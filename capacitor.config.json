@@ -1,5 +1,12 @@
 {
   "appId": "com.quickmusicindia.quickgram",
   "appName": "Quickgram",
-  "webDir": "dist"
+  "webDir": "dist",
+  "plugins": {
+    "GoogleAuth": {
+      "scopes": ["profile", "email"],
+      "serverClientId": "1093661213076-tamc8b00krg3eq1esrn2kavn1673iqmo.apps.googleusercontent.com",
+      "forceCodeForRefreshToken": true
+    }
+  }
 }

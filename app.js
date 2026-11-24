@@ -1,16 +1,5 @@
 import { Capacitor } from "@capacitor/core";
-import { SocialLogin as CapSocialLogin } from "@capgo/capacitor-social-login";
-
-const SocialLogin =
-  CapSocialLogin ||
-  window.Capacitor?.Plugins?.SocialLogin ||
-  window.Capacitor?.Plugins?.CapacitorSocialLogin || {
-    initialize: async () => {},
-    login: async () => {
-      throw new Error("Google SocialLogin native plugin not ready. Please reopen the app or check Google Play Services.");
-    },
-    logout: async () => {}
-  };
+import { GoogleAuth } from "@codetrix-studio/capacitor-google-auth";
 import { initializeApp } from "firebase/app";
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, GoogleAuthProvider, signInWithCredential, signInWithPopup, onAuthStateChanged, signOut, getRedirectResult } from "firebase/auth";
 import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, query, where, orderBy, limit, serverTimestamp, updateDoc, deleteDoc, onSnapshot } from "firebase/firestore";
@@ -304,27 +293,23 @@ async function loadSavedSet() {
   } catch (_) { savedSet = new Set(); }
 }
 
-let socialLoginInitialized = false;
+let googleAuthInitialized = false;
 
-async function ensureSocialLoginInitialized() {
-  if (socialLoginInitialized) return true;
-  const isNative = Capacitor?.isNativePlatform ? Capacitor.isNativePlatform() : !!window.Capacitor;
-  if (!isNative) return false;
-  const plugin = SocialLogin || window.Capacitor?.Plugins?.SocialLogin || window.Capacitor?.Plugins?.CapacitorSocialLogin;
-  if (!plugin || typeof plugin.initialize !== 'function') return false;
-  await plugin.initialize({
-    google: {
-      webClientId: WEB_CLIENT_ID,
-      mode: 'online'
-    }
-  });
-  socialLoginInitialized = true;
-  return true;
+function initNativeGoogleAuth() {
+  if (googleAuthInitialized) return;
+  try {
+    GoogleAuth.initialize({
+      clientId: WEB_CLIENT_ID,
+      scopes: ['profile', 'email'],
+      grantOfflineAccess: true
+    });
+    googleAuthInitialized = true;
+  } catch (_) {}
 }
 
 try {
   if (Capacitor?.isNativePlatform && Capacitor.isNativePlatform()) {
-    ensureSocialLoginInitialized().catch(() => {});
+    initNativeGoogleAuth();
   }
 } catch (_) {}
 
@@ -332,32 +317,15 @@ window.googleLogin = async () => {
   const msgEl = document.getElementById('authMsg');
   if (msgEl) msgEl.textContent = 'Opening Google Sign-In...';
   try {
-    const isNative = Capacitor?.isNativePlatform ? Capacitor.isNativePlatform() : !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : true));
+    const isNative = Capacitor?.isNativePlatform ? Capacitor.isNativePlatform() : !!window.Capacitor;
 
     if (isNative) {
-      const plugin = SocialLogin || window.Capacitor?.Plugins?.SocialLogin || window.Capacitor?.Plugins?.CapacitorSocialLogin;
-      if (!plugin || typeof plugin.login !== 'function') {
-        if (msgEl) msgEl.textContent = 'Google Login native plugin nahi mila. Build me SocialLogin plugin sync karo.';
-        return;
-      }
-      await ensureSocialLoginInitialized();
-      const res = await plugin.login({ provider: 'google', options: {} });
-      const idToken =
-        res?.result?.idToken ||
-        res?.result?.id_token ||
-        res?.idToken ||
-        res?.id_token ||
-        res?.data?.idToken ||
-        res?.data?.id_token ||
-        null;
-      const accessToken =
-        res?.result?.accessToken?.token ||
-        (typeof res?.result?.accessToken === 'string' ? res.result.accessToken : null) ||
-        res?.accessToken?.token ||
-        (typeof res?.accessToken === 'string' ? res.accessToken : null) ||
-        null;
+      initNativeGoogleAuth();
+      const gUser = await GoogleAuth.signIn();
+      const idToken = gUser?.authentication?.idToken || gUser?.idToken || null;
+      const accessToken = gUser?.authentication?.accessToken || gUser?.accessToken || null;
       if (!idToken && !accessToken) {
-        if (msgEl) msgEl.textContent = 'Google se token nahi mila. Dobara try karo. Response: ' + JSON.stringify(res || {}).slice(0, 200);
+        if (msgEl) msgEl.textContent = 'Google se token nahi mila. Dobara try karo.';
         return;
       }
       const cred = GoogleAuthProvider.credential(idToken, accessToken);
@@ -365,18 +333,15 @@ window.googleLogin = async () => {
       if (msgEl) msgEl.textContent = '';
       return;
     }
+
     const provider2 = new GoogleAuthProvider();
     provider2.setCustomParameters({ prompt: 'select_account' });
     await signInWithPopup(auth, provider2);
     if (msgEl) msgEl.textContent = '';
   } catch (e) {
     console.warn('Google login failed:', e);
-    const errTxt = String(e?.message || JSON.stringify(e) || '');
-    if (errTxt.toLowerCase().includes('cancel')) {
-      if (msgEl) msgEl.textContent = 'Google Sign-In cancelled/blocked (' + errTxt + '). Verify APK SHA-1 in Google Cloud & Firebase + Test Users if app is in Testing mode.';
-    } else {
-      if (msgEl) msgEl.textContent = 'Google Sign-In error: ' + errTxt;
-    }
+    const errTxt = String(e?.message || e?.error || JSON.stringify(e) || '');
+    if (msgEl) msgEl.textContent = 'Google Sign-In error: ' + errTxt;
   }
 };
 
@@ -538,7 +503,7 @@ window.go = id => {
 };
 
 window.logout = async () => {
-  try { await SocialLogin.logout({ provider: 'google' }); } catch (_) {}
+  try { await GoogleAuth.signOut(); } catch (_) {}
   await signOut(auth);
 };
 
