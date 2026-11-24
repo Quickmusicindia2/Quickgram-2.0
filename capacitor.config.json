@@ -5,6 +5,8 @@
   "plugins": {
     "GoogleAuth": {
       "scopes": ["profile", "email"],
+      "clientId": "1093661213076-tamc8b00krg3eq1esrn2kavn1673iqmo.apps.googleusercontent.com",
+      "androidClientId": "1093661213076-tamc8b00krg3eq1esrn2kavn1673iqmo.apps.googleusercontent.com",
       "serverClientId": "1093661213076-tamc8b00krg3eq1esrn2kavn1673iqmo.apps.googleusercontent.com",
       "forceCodeForRefreshToken": true
     }

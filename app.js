@@ -340,8 +340,9 @@ window.googleLogin = async () => {
     if (msgEl) msgEl.textContent = '';
   } catch (e) {
     console.warn('Google login failed:', e);
+    const errCode = e?.code ? ' [code: ' + e.code + ']' : '';
     const errTxt = String(e?.message || e?.error || JSON.stringify(e) || '');
-    if (msgEl) msgEl.textContent = 'Google Sign-In error: ' + errTxt;
+    if (msgEl) msgEl.textContent = 'Google Sign-In error: ' + errTxt + errCode;
   }
 };
 
