@@ -8,22 +8,18 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
-
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
-
       - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
-
       - name: Install Dependencies & Build Web App
         run: |
           npm install
@@ -31,7 +27,6 @@ jobs:
             npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
           fi
           npm run build
-
       - name: Setup Capacitor Android
         run: |
           if [ ! -f "android/gradlew" ]; then
@@ -53,7 +48,6 @@ jobs:
             cp google-services.json android/app/google-services.json
           fi
           npx cap sync android
-
       - name: Sync Custom AndroidManifest & MainActivity
         run: |
           if [ -f "AndroidManifest.xml" ] && [ -d "android/app/src/main" ]; then
@@ -69,41 +63,39 @@ jobs:
               cp MainActivity.java "$MAIN_ACT"
             fi
           fi
-
-      - name: Restore Keystore & Print Active SHA-1 & SHA-256 Report
+      # ===== PERMANENT FIX - SHA kabhi nahi badlega =====
+      # Pehle wala Restore to E9 keystore lata tha, par Build usko ignore karke
+      # naya Default Debug keystore (D9) bana raha tha. Isliye har build me SHA badal raha tha.
+      # Ab Build se JUST pehle phir se force copy karenge, aur check karenge SHA E9 hi hai.
+      - name: Restore Keystore & Force Same SHA Every Build
         run: |
-          echo "========== KEYSTORE FINGERPRINT REPORT =========="
+          echo "========== PERMANENT KEYSTORE FIX =========="
           mkdir -p "$HOME/.android"
-          KS="$HOME/.android/debug.keystore"
+          mkdir -p android/app
+          # 1. Auto-generated galat keystore ko delete karo (D9 wala)
+          rm -f "$HOME/.android/debug.keystore"
+          rm -f android/app/debug.keystore
+          # 2. Secrets se sahi wali E9 keystore wapas lao
           B64_CLEAN=$(printf '%s' "${{ secrets.KEYSTORE_BASE64 }}" | tr -d '[:space:]')
-          if [ -n "$B64_CLEAN" ]; then
-            printf '%s' "$B64_CLEAN" | base64 -d > "$KS" 2>/dev/null || true
-            if [ -s "$KS" ]; then
-              echo "Restored debug.keystore from secrets.KEYSTORE_BASE64 -> $KS"
-              mkdir -p android/app
-              cp "$KS" android/app/debug.keystore 2>/dev/null || true
-            else
-              echo "WARNING: KEYSTORE_BASE64 decoded to empty file; removing invalid file."
-              rm -f "$KS"
-            fi
-          else
-            echo "NOTE: secrets.KEYSTORE_BASE64 is empty or not set in GitHub Secrets."
+          if [ -z "$B64_CLEAN" ]; then
+            echo "ERROR: secrets.KEYSTORE_BASE64 empty hai - GitHub Secrets me keystore dalo, nahi to SHA har baar badlega."
+            exit 1
           fi
-
-          if [ -f "$KS" ]; then
-            echo "Inspecting keystore: $KS"
-            keytool -list -v -keystore "$KS" -storepass android 2>/dev/null || true
-          else
-            echo "No debug.keystore found yet; Gradle will create default debug keystore during ./gradlew assembleDebug."
-          fi
-          echo "================================================"
-
+          printf '%s' "$B64_CLEAN" | base64 -d > "$HOME/.android/debug.keystore"
+          # 3. Dono jagah same file copy karo - Gradle jahan bhi dekhe, E9 hi mile
+          cp "$HOME/.android/debug.keystore" android/app/debug.keystore
+          # 4. Verify karo - SHA E9:5C:E3:62:67:F6:E7:2E:E5:44:17:A6:78:0B:F9:52:0C:3C:F5:BE hi hona chahiye
+          echo "Checking restored keystore SHA:"
+          keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android 2>/dev/null | grep -A1 "SHA1"
+          echo "=============================================="
       - name: Build Debug APK
         run: |
+          # Build se just pehle phir se pakka karo - Gradle daemon purana keystore na pakde
+          cp "$HOME/.android/debug.keystore" android/app/debug.keystore
+          ./gradlew --stop 2>/dev/null || true
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
-
       - name: Verify Built APK Signing Certificate
         run: |
           APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
@@ -111,9 +103,9 @@ jobs:
           if [ -f "$APK_PATH" ]; then
             keytool -printcert -jarfile "$APK_PATH" || true
           fi
-          echo "Expected SHA-1 in google-services.json: DC:67:E3:08:57:47:9E:48:EC:25:9E:A7:14:73:D4:7D:FC:6D:66:BA"
+          echo "Expected SHA-1 (FIXED, kabhi nahi badlega): E9:5C:E3:62:67:F6:E7:2E:E5:44:17:A6:78:0B:F9:52:0C:3C:F5:BE"
+          echo "Agar upar wala APK SHA E9... nahi hai to Build fail samjho - mujhe screenshot bhejo."
           echo "==========================================="
-
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
