@@ -59,6 +59,10 @@ jobs:
           if [ -f "AndroidManifest.xml" ] && [ -d "android/app/src/main" ]; then
             cp AndroidManifest.xml android/app/src/main/AndroidManifest.xml
           fi
+          STRINGS_XML="android/app/src/main/res/values/strings.xml"
+          if [ -f "$STRINGS_XML" ] && ! grep -q "server_client_id" "$STRINGS_XML"; then
+            sed -i 's|</resources>|    <string name="server_client_id">1093661213076-tamc8b00krg3eq1esrn2kavn1673iqmo.apps.googleusercontent.com</string>\n</resources>|' "$STRINGS_XML"
+          fi
           if [ -f "MainActivity.java" ] && [ -d "android/app/src/main/java" ]; then
             MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
             if [ -n "$MAIN_ACT" ]; then
