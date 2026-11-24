@@ -32,11 +32,6 @@ jobs:
           fi
           npm run build
 
-      - name: Install SocialLogin Plugin for Google Login
-        run: |
-          npm install @capgo/capacitor-social-login
-          npx cap sync android
-
       - name: Setup Capacitor Android
         run: |
           if [ ! -f "android/gradlew" ]; then
@@ -71,18 +66,26 @@ jobs:
             fi
           fi
 
-      # Fingerprint lock: Secret KEYSTORE_BASE64 se locked Keystore restore karo
-      # Taaki har build me SHA-1 / SHA-256 same rahe, naya-naya na bane
-      - name: Restore Locked Keystore for Same Fingerprint
+      - name: Print Active SHA-1 & SHA-256 Fingerprints Report
         run: |
-          mkdir -p ~/.android
-          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
-            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > ~/.android/debug.keystore
-            echo "Locked keystore restored - fingerprint same rahega"
-            ls -lh ~/.android/debug.keystore
-          else
-            echo "WARNING: KEYSTORE_BASE64 secret nahi mila - GitHub naya keystore bana dega, fingerprint badal jayega!"
+          echo "========== KEYSTORE FINGERPRINT REPORT =========="
+          KS="$HOME/.android/debug.keystore"
+          if [ ! -f "$KS" ] && [ -f "android/app/debug.keystore" ]; then
+            KS="android/app/debug.keystore"
           fi
+          if [ -f "$KS" ]; then
+            echo "Keystore file: $KS"
+            keytool -list -v -keystore "$KS" -storepass android -alias androiddebugkey 2>/dev/null || keytool -list -v -keystore "$KS" -storepass android 2>/dev/null || true
+          else
+            echo "No existing debug.keystore found yet; Gradle will generate default debug keystore during build."
+            mkdir -p "$HOME/.android"
+            keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" 2>/dev/null || true
+            if [ -f "$HOME/.android/debug.keystore" ]; then
+              echo "Generated debug keystore fingerprints:"
+              keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey 2>/dev/null || true
+            fi
+          fi
+          echo "================================================"
 
       - name: Build Debug APK
         run: |
