@@ -14,7 +14,8 @@ const firebaseConfig = {
   measurementId: "G-2530N7MDBD"
 };
 
-const WEB_CLIENT_ID = "1093661213076-tamc8b00krg3eq1esrn2kavn1673iqmo.apps.googleusercontent.com";
+const WEB_CLIENT_ID = "1093661213076-tssqa0a18ehi4c3j8rv9rah1o8m54dfs.apps.googleusercontent.com";
+const ANDROID_CLIENT_ID = "1093661213076-44k7v4aqk5skjdql980anv72pepl4fh6.apps.googleusercontent.com";
 const configured = !Object.values(firebaseConfig).some(v => String(v).includes("PASTE_"));
 
 let app, auth, db, user = null, signup = false, commentPost = null;
@@ -295,16 +296,23 @@ async function loadSavedSet() {
 
 let googleAuthInitialized = false;
 
+// FIXED: GoogleAuth.initialize me Web Client ID hi jata hai (serverClientId).
+// Android wala ID capacitor.config.json ke androidClientId me jata hai.
+// Dono ko mix karne se hi [code: 10] aata tha.
 function initNativeGoogleAuth() {
   if (googleAuthInitialized) return;
   try {
     GoogleAuth.initialize({
       clientId: WEB_CLIENT_ID,
+      serverClientId: WEB_CLIENT_ID,
+      androidClientId: ANDROID_CLIENT_ID,
       scopes: ['profile', 'email'],
       grantOfflineAccess: true
     });
     googleAuthInitialized = true;
-  } catch (_) {}
+  } catch (e) {
+    console.warn('GoogleAuth init failed:', e);
+  }
 }
 
 try {
@@ -342,7 +350,11 @@ window.googleLogin = async () => {
     console.warn('Google login failed:', e);
     const errCode = e?.code ? ' [code: ' + e.code + ']' : '';
     const errTxt = String(e?.message || e?.error || JSON.stringify(e) || '');
-    if (msgEl) msgEl.textContent = 'Google Sign-In error: ' + errTxt + errCode;
+    let friendly = 'Google Sign-In error: ' + errTxt + errCode;
+    if (String(errTxt + errCode).includes('10')) {
+      friendly = 'Google Sign-In error [code: 10] - SHA-1 / Android OAuth Client mismatch hai. capacitor.config.json me androidClientId check karo.';
+    }
+    if (msgEl) msgEl.textContent = friendly;
   }
 };
 
