@@ -34,12 +34,13 @@ jobs:
 
       - name: Setup Capacitor Android
         run: |
-          rm -rf android
-          npx cap add android
+          if [ ! -f "android/gradlew" ]; then
+            rm -rf android
+            npx cap add android
+          fi
           npx cap sync android
-          ls -la android
 
-      - name: Sync Custom AndroidManifest & MainActivity
+      - name: Sync Custom AndroidManifest, MainActivity & Resources
         run: |
           if [ -f "AndroidManifest.xml" ]; then
             cp AndroidManifest.xml android/app/src/main/AndroidManifest.xml
@@ -47,6 +48,9 @@ jobs:
           MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
           if [ -f "MainActivity.java" ] && [ -n "$MAIN_ACT" ]; then
             cp MainActivity.java "$MAIN_ACT"
+          fi
+          if [ -d "res" ]; then
+            cp -r res/* android/app/src/main/res/ 2>/dev/null || true
           fi
 
       - name: Build Debug APK
