@@ -18,6 +18,17 @@ const WEB_CLIENT_ID = "1093661213076-tssqa0a18ehi4c3j8rv9rah1o8m54dfs.apps.googl
 const ANDROID_CLIENT_ID = "1093661213076-44k7v4aqk5skjdql980anv72pepl4fh6.apps.googleusercontent.com";
 const configured = !Object.values(firebaseConfig).some(v => String(v).includes("PASTE_"));
 
+// QuickGram - Cloudflare Upload - Original Quality + Fast
+const CLOUDFLARE_WORKER_URL = "https://quickgram-upload.dangerking0d.workers.dev";
+async function uploadToCloudflare(file, fileName) {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("name", fileName);
+  const res = await fetch(CLOUDFLARE_WORKER_URL, { method: "POST", body: form });
+  const data = await res.json();
+  return data.url;
+}
+
 let app, auth, db, user = null, signup = false, commentPost = null;
 let selectedImageData = '', selectedAvatarData = '', selectedStoryData = '';
 let activeChatId = null, chatUnsub = null;
