@@ -30,6 +30,9 @@ jobs:
           if [ ! -d "node_modules/@capacitor/android" ]; then
             npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
           fi
+          if [ ! -d "node_modules/@capgo/capacitor-social-login" ]; then
+            npm install --no-save @capgo/capacitor-social-login || true
+          fi
           npm run build
 
       - name: Setup Capacitor Android
