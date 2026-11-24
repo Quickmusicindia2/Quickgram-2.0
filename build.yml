@@ -36,7 +36,7 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Sync Custom AndroidManifest, MainActivity & Resources
+      - name: Sync Custom AndroidManifest & MainActivity
         run: |
           if [ -f "AndroidManifest.xml" ]; then
             cp AndroidManifest.xml android/app/src/main/AndroidManifest.xml
@@ -45,16 +45,10 @@ jobs:
           if [ -f "MainActivity.java" ] && [ -n "$MAIN_ACT" ]; then
             cp MainActivity.java "$MAIN_ACT"
           fi
-          if [ -d "res" ]; then
-            cp -r res/* android/app/src/main/res/ 2>/dev/null || true
-          fi
 
       - name: Build Debug APK
         run: |
           cd android
-          if [ ! -f "gradlew" ]; then
-            gradle wrapper || true
-          fi
           chmod +x gradlew
           ./gradlew assembleDebug
 
