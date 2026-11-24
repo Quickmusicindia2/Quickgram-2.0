@@ -1,4 +1,6 @@
 name: Build Android APK
+# NOTE: google-services.json main branch me pehle se hai, isliye uske liye Secret ki zaroorat nahi.
+# Secret (Base64) sirf Keystore / Fingerprint lock ke liye hai taaki har build me SHA-1 / SHA-256 same rahe.
 
 on:
   push:
@@ -23,21 +25,6 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-
-      # google-services.json repo me pehle se hai, to Secret optional hai
-      # Agar Secret hai to usi ko use karo, warna repo wali file hi use hogi
-      - name: Restore google-services.json from Secret if present (optional)
-        run: |
-          if [ -n "${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}" ]; then
-            echo "${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}" | base64 -d > google-services.json
-            echo "google-services.json restored from secret"
-          elif [ -f "google-services.json" ]; then
-            echo "Using google-services.json from repo (already present)"
-          else
-            echo "ERROR: google-services.json kahin nahi mila!"
-            exit 1
-          fi
-          ls -lh google-services.json
 
       - name: Install Dependencies & Build Web App
         run: |
