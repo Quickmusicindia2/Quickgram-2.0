@@ -1,4 +1,8 @@
+import { Capacitor } from "@capacitor/core";
+import { SocialLogin as CapSocialLogin } from "@capgo/capacitor-social-login";
+
 const SocialLogin =
+  CapSocialLogin ||
   window.Capacitor?.Plugins?.SocialLogin ||
   window.Capacitor?.Plugins?.CapacitorSocialLogin || {
     initialize: async () => {},
@@ -132,24 +136,6 @@ if (window.visualViewport) {
   window.visualViewport.addEventListener('scroll', onViewportChange);
 }
 
-
-window.openCreateAccountModal = () => {
-  const m = document.getElementById('createAccountModal');
-  if (m) {
-    m.classList.remove('hidden');
-    m.style.display = 'flex';
-  }
-  const msg = document.getElementById('modalAuthMsg');
-  if (msg) msg.textContent = '';
-};
-
-window.closeCreateAccountModal = () => {
-  const m = document.getElementById('createAccountModal');
-  if (m) {
-    m.classList.add('hidden');
-    m.style.display = 'none';
-  }
-};
 
 window.submitCreateAccountModal = async () => {
   const msgEl = document.getElementById('modalAuthMsg');
@@ -319,47 +305,78 @@ async function loadSavedSet() {
 }
 
 let socialLoginInitialized = false;
+
+async function ensureSocialLoginInitialized() {
+  if (socialLoginInitialized) return true;
+  const isNative = Capacitor?.isNativePlatform ? Capacitor.isNativePlatform() : !!window.Capacitor;
+  if (!isNative) return false;
+  const plugin = SocialLogin || window.Capacitor?.Plugins?.SocialLogin || window.Capacitor?.Plugins?.CapacitorSocialLogin;
+  if (!plugin || typeof plugin.initialize !== 'function') return false;
+  await plugin.initialize({
+    google: {
+      webClientId: WEB_CLIENT_ID,
+      mode: 'online'
+    }
+  });
+  socialLoginInitialized = true;
+  return true;
+}
+
+try {
+  if (Capacitor?.isNativePlatform && Capacitor.isNativePlatform()) {
+    ensureSocialLoginInitialized().catch(() => {});
+  }
+} catch (_) {}
+
 window.googleLogin = async () => {
   const msgEl = document.getElementById('authMsg');
   if (msgEl) msgEl.textContent = 'Opening Google Sign-In...';
   try {
-    const plugin =
-      window.Capacitor?.Plugins?.SocialLogin ||
-      window.Capacitor?.Plugins?.CapacitorSocialLogin ||
-      null;
-    var isNative = false;
-    try { isNative = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor); } catch(e) { isNative = !!window.Capacitor; }
+    const isNative = Capacitor?.isNativePlatform ? Capacitor.isNativePlatform() : !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : true));
 
     if (isNative) {
-      // Native app me popup kaam nahi karega, sirf native plugin chalega
+      const plugin = SocialLogin || window.Capacitor?.Plugins?.SocialLogin || window.Capacitor?.Plugins?.CapacitorSocialLogin;
       if (!plugin || typeof plugin.login !== 'function') {
         if (msgEl) msgEl.textContent = 'Google Login native plugin nahi mila. Build me SocialLogin plugin sync karo.';
         return;
       }
-      // Plugin mila to asli error chhupao mat - wahi dikhao (SHA-1 / webClientId / Play Services)
-      if (!socialLoginInitialized && typeof plugin.initialize === 'function') {
-        await plugin.initialize({ google: { webClientId: WEB_CLIENT_ID } });
-        socialLoginInitialized = true;
-      }
+      await ensureSocialLoginInitialized();
       const res = await plugin.login({ provider: 'google', options: {} });
-      const idToken = res?.result?.idToken || res?.result?.id_token || res?.idToken || res?.id_token || res?.data?.idToken || res?.data?.id_token || res?.result?.accessToken;
-      if (!idToken) {
-        if (msgEl) msgEl.textContent = 'Google se token nahi mila. Dobara try karo. Response: ' + JSON.stringify(res || {}).slice(0,200);
+      const idToken =
+        res?.result?.idToken ||
+        res?.result?.id_token ||
+        res?.idToken ||
+        res?.id_token ||
+        res?.data?.idToken ||
+        res?.data?.id_token ||
+        null;
+      const accessToken =
+        res?.result?.accessToken?.token ||
+        (typeof res?.result?.accessToken === 'string' ? res.result.accessToken : null) ||
+        res?.accessToken?.token ||
+        (typeof res?.accessToken === 'string' ? res.accessToken : null) ||
+        null;
+      if (!idToken && !accessToken) {
+        if (msgEl) msgEl.textContent = 'Google se token nahi mila. Dobara try karo. Response: ' + JSON.stringify(res || {}).slice(0, 200);
         return;
       }
-      const cred = GoogleAuthProvider.credential(idToken);
+      const cred = GoogleAuthProvider.credential(idToken, accessToken);
       await signInWithCredential(auth, cred);
       if (msgEl) msgEl.textContent = '';
       return;
     }
-    // Web / browser me popup wala flow
     const provider2 = new GoogleAuthProvider();
     provider2.setCustomParameters({ prompt: 'select_account' });
     await signInWithPopup(auth, provider2);
     if (msgEl) msgEl.textContent = '';
   } catch (e) {
     console.warn('Google login failed:', e);
-    if (msgEl) msgEl.textContent = 'Google Sign-In error: ' + (e?.message || JSON.stringify(e));
+    const errTxt = String(e?.message || JSON.stringify(e) || '');
+    if (errTxt.toLowerCase().includes('cancel')) {
+      if (msgEl) msgEl.textContent = 'Google Sign-In cancelled/blocked (' + errTxt + '). Verify APK SHA-1 in Google Cloud & Firebase + Test Users if app is in Testing mode.';
+    } else {
+      if (msgEl) msgEl.textContent = 'Google Sign-In error: ' + errTxt;
+    }
   }
 };
 
@@ -411,6 +428,16 @@ window.handleQuickgramBackButton = () => {
   window._qgLastBackAt = nowTs;
 
   // 1. Close topmost open modal/overlay first
+  const createAccM = $('createAccountModal');
+  if (createAccM && !createAccM.classList.contains('hidden')) {
+    window.closeCreateAccountModal();
+    return;
+  }
+  const qgSheetM = $('qgSheet');
+  if (qgSheetM && qgSheetM.classList.contains('show')) {
+    qgSheetM.classList.remove('show');
+    return;
+  }
   if ($('qgIncomingFull')?.classList.contains('show')) {
     $('qgIncomingFull').classList.remove('show');
     return;
@@ -2876,7 +2903,7 @@ let incomingRingActiveId = null;
 function startIncomingCallListener() {
   if (!user) return;
   if (window._callListenerUnsub) window._callListenerUnsub();
-  const q = query(collection(db, 'calls'), limit(25));
+  const q = query(collection(db, 'calls'), where('participants', 'array-contains', user.uid), limit(25));
   window._callListenerUnsub = onSnapshot(q, snap => {
     const now = Date.now();
     const ringing = snap.docs
