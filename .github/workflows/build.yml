@@ -34,17 +34,25 @@ jobs:
 
       - name: Setup Capacitor Android
         run: |
-          if [ ! -d "android" ]; then
-            npx cap add android || true
-          fi
-          if [ ! -f "android/gradlew" ] && [ -z "$(ls -A android 2>/dev/null)" ]; then
-            npx cap add android || true
+          if [ ! -f "android/gradlew" ]; then
+            rm -rf /tmp/qg_android_app_bak
+            if [ -d "android/app" ]; then
+              mkdir -p /tmp/qg_android_app_bak
+              cp -r android/app/* /tmp/qg_android_app_bak/ 2>/dev/null || true
+            fi
+            rm -rf android
+            npx cap add android
+            if [ -d "/tmp/qg_android_app_bak" ]; then
+              mkdir -p android/app
+              cp -rn /tmp/qg_android_app_bak/* android/app/ 2>/dev/null || true
+              rm -rf /tmp/qg_android_app_bak
+            fi
           fi
           if [ -f "google-services.json" ]; then
             mkdir -p android/app
             cp google-services.json android/app/google-services.json
           fi
-          npx cap sync android || true
+          npx cap sync android
 
       - name: Sync Custom AndroidManifest & MainActivity
         run: |
@@ -60,35 +68,7 @@ jobs:
 
       - name: Build Debug APK
         run: |
-          mkdir -p android
           cd android
-          if [ ! -f "gradlew" ]; then
-            if command -v gradle >/dev/null 2>&1; then
-              gradle wrapper --gradle-version 8.7 || true
-            fi
-          fi
-          if [ ! -f "gradlew" ]; then
-            mkdir -p gradle/wrapper
-            printf 'distributionBase=GRADLE_USER_HOME
-distributionPath=wrapper/dists
-distributionUrl=https\://services.gradle.org/distributions/gradle-8.7-bin.zip
-networkTimeout=10000
-validateDistributionUrl=true
-zipStoreBase=GRADLE_USER_HOME
-zipStorePath=wrapper/dists
-' > gradle/wrapper/gradle-wrapper.properties
-            printf '#!/bin/sh
-set -e
-GRADLE_VER="8.7"
-GRADLE_DIR="$HOME/.gradle-cli/gradle-${GRADLE_VER}"
-if [ ! -x "$GRADLE_DIR/bin/gradle" ]; then
-  mkdir -p "$HOME/.gradle-cli"
-  curl -fsSL "https://services.gradle.org/distributions/gradle-${GRADLE_VER}-bin.zip" -o "$HOME/.gradle-cli/gradle.zip"
-  unzip -qo "$HOME/.gradle-cli/gradle.zip" -d "$HOME/.gradle-cli"
-fi
-exec "$GRADLE_DIR/bin/gradle" "$@"
-' > gradlew
-          fi
           chmod +x gradlew
           ./gradlew assembleDebug
 
