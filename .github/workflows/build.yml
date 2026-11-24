@@ -44,7 +44,7 @@ jobs:
             npx cap add android
             if [ -d "/tmp/qg_android_app_bak" ]; then
               mkdir -p android/app
-              cp -rn /tmp/qg_android_app_bak/* android/app/ 2>/dev/null || true
+              cp -rf /tmp/qg_android_app_bak/* android/app/ 2>/dev/null || true
               rm -rf /tmp/qg_android_app_bak
             fi
           fi
@@ -99,6 +99,16 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
+
+      - name: Verify Built APK Signing Certificate
+        run: |
+          APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
+          echo "========== BUILT APK CERT REPORT =========="
+          if [ -f "$APK_PATH" ]; then
+            keytool -printcert -jarfile "$APK_PATH" || true
+          fi
+          echo "Expected SHA-1 in google-services.json: DC:67:E3:08:57:47:9E:48:EC:25:9E:A7:14:73:D4:7D:FC:6D:66:BA"
+          echo "==========================================="
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
