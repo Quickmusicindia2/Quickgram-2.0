@@ -27,20 +27,16 @@ jobs:
       - name: Install Dependencies & Build Web App
         run: |
           npm install
-          if ! node -e "require('@capacitor/android')" 2>/dev/null; then
-            npm install --no-save @capacitor/core @capacitor/android
-          fi
           npm run build
 
       - name: Setup Capacitor Android
         run: |
-          if [ ! -f "android/gradlew" ]; then
-            rm -rf android
+          if [ ! -d "android" ]; then
             npx cap add android
           fi
           npx cap sync android
 
-      - name: Sync Custom AndroidManifest, MainActivity & Resources
+      - name: Sync Custom AndroidManifest & MainActivity
         run: |
           if [ -f "AndroidManifest.xml" ]; then
             cp AndroidManifest.xml android/app/src/main/AndroidManifest.xml
@@ -49,16 +45,10 @@ jobs:
           if [ -f "MainActivity.java" ] && [ -n "$MAIN_ACT" ]; then
             cp MainActivity.java "$MAIN_ACT"
           fi
-          if [ -d "res" ]; then
-            cp -r res/* android/app/src/main/res/ 2>/dev/null || true
-          fi
 
       - name: Build Debug APK
         run: |
           cd android
-          if [ ! -f "gradlew" ]; then
-            gradle wrapper --gradle-version 8.7
-          fi
           chmod +x gradlew
           ./gradlew assembleDebug
 
