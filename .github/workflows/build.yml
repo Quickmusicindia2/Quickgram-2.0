@@ -32,9 +32,6 @@ jobs:
       - name: Setup Capacitor Android
         run: |
           if [ ! -d "android" ]; then
-            if ! node -e "require('@capacitor/android')" 2>/dev/null; then
-              npm install --no-save @capacitor/core @capacitor/android
-            fi
             npx cap add android
           fi
           if [ -f "google-services.json" ]; then
@@ -57,28 +54,9 @@ jobs:
 
       - name: Build Debug APK
         run: |
-          mkdir -p android
           cd android
           if [ ! -f "gradlew" ]; then
-            if command -v gradle >/dev/null 2>&1; then
-              gradle wrapper --gradle-version 8.7 || true
-            fi
-          fi
-          if [ ! -f "gradlew" ]; then
-            mkdir -p gradle/wrapper
-            cat << 'EOF' > gradle/wrapper/gradle-wrapper.properties
-distributionBase=GRADLE_USER_HOME
-distributionPath=wrapper/dists
-distributionUrl=https\://services.gradle.org/distributions/gradle-8.7-bin.zip
-networkTimeout=10000
-validateDistributionUrl=true
-zipStoreBase=GRADLE_USER_HOME
-zipStorePath=wrapper/dists
-EOF
-            cat << 'EOF' > gradlew
-#!/bin/sh
-exec gradle "$@"
-EOF
+            gradle wrapper || true
           fi
           chmod +x gradlew
           ./gradlew assembleDebug
