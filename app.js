@@ -341,7 +341,7 @@ window.googleLogin = async () => {
         await plugin.initialize({ google: { webClientId: WEB_CLIENT_ID } });
         socialLoginInitialized = true;
       }
-      const res = await plugin.login({ provider: 'google', options: { scopes: ['email', 'profile'] } });
+      const res = await plugin.login({ provider: 'google', options: {} });
       const idToken = res?.result?.idToken || res?.result?.id_token || res?.idToken || res?.id_token || res?.data?.idToken || res?.data?.id_token || res?.result?.accessToken;
       if (!idToken) {
         if (msgEl) msgEl.textContent = 'Google se token nahi mila. Dobara try karo. Response: ' + JSON.stringify(res || {}).slice(0,200);
