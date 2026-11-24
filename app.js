@@ -29,6 +29,19 @@ async function uploadToCloudflare(file, fileName) {
   return data.url;
 }
 
+// Cloudflare helper - DataURL -> File -> R2. Fail hone par original DataURL wapas dega, app nahi tootega.
+async function uploadDataUrlToCloudflare(dataUrl, fileName) {
+  try {
+    if (!dataUrl || !dataUrl.startsWith('data:')) return dataUrl || '';
+    const blob = await (await fetch(dataUrl)).blob();
+    const ext = (blob.type && blob.type.split('/')[1]) ? blob.type.split('/')[1].split(';')[0] : 'jpg';
+    const safeName = fileName || ("file-" + Date.now() + "." + ext);
+    const file = new File([blob], safeName, { type: blob.type || "application/octet-stream" });
+    const url = await uploadToCloudflare(file, safeName);
+    return url || dataUrl;
+  } catch (e) { return dataUrl; }
+}
+
 let app, auth, db, user = null, signup = false, commentPost = null;
 let selectedImageData = '', selectedAvatarData = '', selectedStoryData = '';
 let activeChatId = null, chatUnsub = null;
@@ -962,13 +975,15 @@ window.publishStory = async () => {
     const me = await getDoc(doc(db, 'users', user.uid));
     const md = me.data() || {};
     if (prog) prog.textContent = '80%';
+    const storyImageUrl = (selectedStoryMediaType === 'image' && selectedStoryData) ? await uploadDataUrlToCloudflare(selectedStoryData, "story-" + Date.now() + ".jpg") : '';
+    const storyVideoUrl = (selectedStoryMediaType === 'video' && selectedStoryVideoData) ? await uploadDataUrlToCloudflare(selectedStoryVideoData, "story-" + Date.now() + ".mp4") : '';
     await addDoc(collection(db, 'stories'), {
       authorId: user.uid,
       authorName: md.displayName || user.displayName || 'Member',
       authorPhoto: md.photoURL || user.photoURL || '',
       mediaType: selectedStoryMediaType,
-      imageData: selectedStoryMediaType === 'image' ? (selectedStoryData || '') : '',
-      videoData: selectedStoryMediaType === 'video' ? (selectedStoryVideoData || '') : '',
+      imageData: selectedStoryMediaType === 'image' ? (storyImageUrl || selectedStoryData || '') : '',
+      videoData: selectedStoryMediaType === 'video' ? (storyVideoUrl || selectedStoryVideoData || '') : '',
       filterCss: selectedStoryFilterCss || 'none',
       music: selectedStoryMusic || '',
       mention: selectedStoryMention || '',
@@ -1578,6 +1593,7 @@ window.createPost = async () => {
     try {
       const me = await getDoc(doc(db, 'users', user.uid));
       const md = me.data() || {};
+      const scheduledImageUrl = selectedImageData ? await uploadDataUrlToCloudflare(selectedImageData, "post-" + Date.now() + ".jpg") : '';
       const item = {
         id: 'sched_' + Date.now(),
         authorId: user.uid,
@@ -1585,7 +1601,7 @@ window.createPost = async () => {
         authorPhoto: md.photoURL || user.photoURL || '',
         caption,
         location: loc,
-        imageData: selectedImageData || '',
+        imageData: scheduledImageUrl || selectedImageData || '',
         when: whenVal.replace('T', ' '),
         scheduledAt: new Date(whenVal).getTime() || (Date.now() + 3600 * 1000),
         createdAt: Date.now()
@@ -1616,13 +1632,14 @@ window.createPost = async () => {
   try {
     let me = await getDoc(doc(db, 'users', user.uid));
     const md = me.data() || {};
+    const postImageUrl = selectedImageData ? await uploadDataUrlToCloudflare(selectedImageData, "post-" + Date.now() + ".jpg") : '';
     await addDoc(collection(db, 'posts'), {
       authorId: user.uid,
       authorName: md.displayName || user.displayName || 'Member',
       authorPhoto: md.photoURL || user.photoURL || '',
       caption,
       location: loc,
-      imageData: selectedImageData || '',
+      imageData: postImageUrl || selectedImageData || '',
       likeCount: 0,
       createdAt: serverTimestamp()
     });
@@ -4456,11 +4473,12 @@ window.publishReel = async () => {
     const me = await getDoc(doc(db, 'users', user.uid));
     const md = me.data() || {};
     const finalAudioId = selectedReelAudioId || ('audio_' + audio.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 32));
+    const reelMediaUrl = selectedReelData ? await uploadDataUrlToCloudflare(selectedReelData, "reel-" + Date.now() + (selectedReelType === 'video' ? ".mp4" : ".jpg")) : '';
     await addDoc(collection(db, 'reels'), {
       authorId: user.uid,
       authorName: md.displayName || user.displayName || 'Member',
       authorPhoto: md.photoURL || user.photoURL || '',
-      mediaData: selectedReelData,
+      mediaData: reelMediaUrl || selectedReelData,
       mediaType: selectedReelType,
       caption,
       audio,
