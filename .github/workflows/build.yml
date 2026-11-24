@@ -66,24 +66,31 @@ jobs:
             fi
           fi
 
-      - name: Print Active SHA-1 & SHA-256 Fingerprints Report
+      - name: Restore Keystore & Print Active SHA-1 & SHA-256 Report
         run: |
           echo "========== KEYSTORE FINGERPRINT REPORT =========="
+          mkdir -p "$HOME/.android"
           KS="$HOME/.android/debug.keystore"
-          if [ ! -f "$KS" ] && [ -f "android/app/debug.keystore" ]; then
-            KS="android/app/debug.keystore"
-          fi
-          if [ -f "$KS" ]; then
-            echo "Keystore file: $KS"
-            keytool -list -v -keystore "$KS" -storepass android -alias androiddebugkey 2>/dev/null || keytool -list -v -keystore "$KS" -storepass android 2>/dev/null || true
-          else
-            echo "No existing debug.keystore found yet; Gradle will generate default debug keystore during build."
-            mkdir -p "$HOME/.android"
-            keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" 2>/dev/null || true
-            if [ -f "$HOME/.android/debug.keystore" ]; then
-              echo "Generated debug keystore fingerprints:"
-              keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey 2>/dev/null || true
+          B64_CLEAN=$(printf '%s' "${{ secrets.KEYSTORE_BASE64 }}" | tr -d '[:space:]')
+          if [ -n "$B64_CLEAN" ]; then
+            printf '%s' "$B64_CLEAN" | base64 -d > "$KS" 2>/dev/null || true
+            if [ -s "$KS" ]; then
+              echo "Restored debug.keystore from secrets.KEYSTORE_BASE64 -> $KS"
+              mkdir -p android/app
+              cp "$KS" android/app/debug.keystore 2>/dev/null || true
+            else
+              echo "WARNING: KEYSTORE_BASE64 decoded to empty file; removing invalid file."
+              rm -f "$KS"
             fi
+          else
+            echo "NOTE: secrets.KEYSTORE_BASE64 is empty or not set in GitHub Secrets."
+          fi
+
+          if [ -f "$KS" ]; then
+            echo "Inspecting keystore: $KS"
+            keytool -list -v -keystore "$KS" -storepass android 2>/dev/null || true
+          else
+            echo "No debug.keystore found yet; Gradle will create default debug keystore during ./gradlew assembleDebug."
           fi
           echo "================================================"
 
