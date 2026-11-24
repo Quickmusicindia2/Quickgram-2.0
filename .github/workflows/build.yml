@@ -1,6 +1,4 @@
 name: Build Android APK
-# NOTE: google-services.json main branch me pehle se hai, isliye uske liye Secret ki zaroorat nahi.
-# Secret (Base64) sirf Keystore / Fingerprint lock ke liye hai taaki har build me SHA-1 / SHA-256 same rahe.
 
 on:
   push:
@@ -71,6 +69,19 @@ jobs:
             if [ -n "$MAIN_ACT" ]; then
               cp MainActivity.java "$MAIN_ACT"
             fi
+          fi
+
+      # Fingerprint lock: Secret KEYSTORE_BASE64 se locked Keystore restore karo
+      # Taaki har build me SHA-1 / SHA-256 same rahe, naya-naya na bane
+      - name: Restore Locked Keystore for Same Fingerprint
+        run: |
+          mkdir -p ~/.android
+          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > ~/.android/debug.keystore
+            echo "Locked keystore restored - fingerprint same rahega"
+            ls -lh ~/.android/debug.keystore
+          else
+            echo "WARNING: KEYSTORE_BASE64 secret nahi mila - GitHub naya keystore bana dega, fingerprint badal jayega!"
           fi
 
       - name: Build Debug APK
