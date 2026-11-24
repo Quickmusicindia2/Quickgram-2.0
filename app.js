@@ -5226,6 +5226,7 @@ let activeCropType = null;
 let rawCropImage = null;
 let cropCanvas, cropCtx;
 let cropScale = 1, cropOffsetX = 0, cropOffsetY = 0;
+let cropSize = 1080; // Post = 1080 HD, Avatar = 600. Pehle 300 tha isliye photo fat rahi thi.
 let isDragging = false, startX = 0, startY = 0;
 
 window.initCropper = (dataUrl, type) => {
@@ -5234,11 +5235,14 @@ window.initCropper = (dataUrl, type) => {
   rawCropImage.onload = () => {
     cropCanvas = document.getElementById('cropCanvas');
     cropCtx = cropCanvas.getContext('2d');
-    cropCanvas.width = 300;
-    cropCanvas.height = 300;
-    cropScale = Math.max(300 / rawCropImage.width, 300 / rawCropImage.height);
-    cropOffsetX = (300 - rawCropImage.width * cropScale) / 2;
-    cropOffsetY = (300 - rawCropImage.height * cropScale) / 2;
+    cropSize = (type === 'post' ? 1080 : 600);
+    cropCanvas.width = cropSize;
+    cropCanvas.height = cropSize;
+    cropCanvas.style.width = '300px';
+    cropCanvas.style.height = '300px';
+    cropScale = Math.max(cropSize / rawCropImage.width, cropSize / rawCropImage.height);
+    cropOffsetX = (cropSize - rawCropImage.width * cropScale) / 2;
+    cropOffsetY = (cropSize - rawCropImage.height * cropScale) / 2;
     drawCrop();
     document.getElementById('cropModal').classList.add('show');
   };
@@ -5247,15 +5251,15 @@ window.initCropper = (dataUrl, type) => {
 
 function drawCrop() {
   if (!cropCtx || !rawCropImage) return;
-  cropCtx.clearRect(0, 0, 300, 300);
+  cropCtx.clearRect(0, 0, cropSize, cropSize);
   cropCtx.save();
   cropCtx.translate(cropOffsetX, cropOffsetY);
   cropCtx.scale(cropScale, cropScale);
   cropCtx.drawImage(rawCropImage, 0, 0);
   cropCtx.restore();
   cropCtx.strokeStyle = '#0095f6';
-  cropCtx.lineWidth = 2;
-  cropCtx.strokeRect(10, 10, 280, 280);
+  cropCtx.lineWidth = Math.max(2, cropSize / 150);
+  cropCtx.strokeRect(cropSize * 0.033, cropSize * 0.033, cropSize * 0.933, cropSize * 0.933);
 }
 
 window.cancelCrop = () => {
@@ -5264,7 +5268,16 @@ window.cancelCrop = () => {
 };
 
 window.applyCrop = () => {
-  const croppedDataUrl = cropCanvas.toDataURL('image/jpeg', 0.85);
+  // FIX: Blue box sirf preview ke liye tha, save wali photo me nahi aana chahiye.
+  // Isliye alag saaf canvas pe sirf photo banake save karenge, blue box nahi.
+  const exportCanvas = document.createElement('canvas');
+  exportCanvas.width = cropSize;
+  exportCanvas.height = cropSize;
+  const eCtx = exportCanvas.getContext('2d');
+  eCtx.translate(cropOffsetX, cropOffsetY);
+  eCtx.scale(cropScale, cropScale);
+  eCtx.drawImage(rawCropImage, 0, 0);
+  const croppedDataUrl = exportCanvas.toDataURL('image/jpeg', activeCropType === 'post' ? 0.92 : 0.90);
   document.getElementById('cropModal').classList.remove('show');
   if (activeCropType === 'post') {
     selectedImageData = croppedDataUrl;
