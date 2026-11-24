@@ -328,23 +328,42 @@ window.googleLogin = async () => {
       window.Capacitor?.Plugins?.CapacitorSocialLogin ||
       null;
 
+    var isNative = false;
+    try {
+      isNative = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function'
+        ? window.Capacitor.isNativePlatform()
+        : window.Capacitor);
+    } catch (_) {
+      isNative = !!window.Capacitor;
+    }
+
     if (plugin && typeof plugin.login === 'function') {
-      try {
-        if (!socialLoginInitialized && typeof plugin.initialize === 'function') {
-          await plugin.initialize({ google: { webClientId: WEB_CLIENT_ID } });
-          socialLoginInitialized = true;
-        }
-        const res = await plugin.login({ provider: 'google', options: {} });
-        const idToken = res?.result?.idToken || res?.idToken || res?.data?.idToken;
-        if (idToken) {
-          const cred = GoogleAuthProvider.credential(idToken);
-          await signInWithCredential(auth, cred);
-          if (msgEl) msgEl.textContent = '';
-          return;
-        }
-      } catch (nativeErr) {
-        console.warn('Native SocialLogin attempt:', nativeErr);
+      if (!socialLoginInitialized && typeof plugin.initialize === 'function') {
+        await plugin.initialize({ google: { webClientId: WEB_CLIENT_ID } });
+        socialLoginInitialized = true;
       }
+      const res = await plugin.login({ provider: 'google', options: {} });
+      const idToken =
+        res?.result?.idToken ||
+        res?.idToken ||
+        res?.data?.idToken ||
+        res?.result?.authentication?.idToken ||
+        res?.authentication?.idToken ||
+        '';
+      if (!idToken) {
+        throw new Error('No Google ID token returned.');
+      }
+      const cred = GoogleAuthProvider.credential(idToken);
+      await signInWithCredential(auth, cred);
+      if (msgEl) msgEl.textContent = '';
+      return;
+    }
+
+    if (isNative) {
+      if (msgEl) {
+        msgEl.textContent = 'Google Sign-In native plugin is not ready in this build. Please sign in with Email & Password or sync the Google plugin.';
+      }
+      return;
     }
 
     const provider2 = new GoogleAuthProvider();
@@ -352,10 +371,11 @@ window.googleLogin = async () => {
     await signInWithPopup(auth, provider2);
     if (msgEl) msgEl.textContent = '';
   } catch (e) {
-    if (msgEl) msgEl.textContent = 'Google Sign-In error: ' + (e?.message || JSON.stringify(e));
+    if (msgEl) {
+      msgEl.textContent = 'Google Sign-In error: ' + (e?.message || JSON.stringify(e));
+    }
   }
 };
-
 window.stopAllReelsAudio = () => {
   document.querySelectorAll('#reelsList video').forEach(v => {
     try { v.pause(); v.muted = true; } catch (_) {}
