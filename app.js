@@ -1502,17 +1502,57 @@ async function loadFeed() {
       docs.push(...snap.docs);
     }
     docs = docs.filter(d => !hiddenPostsSet.has(d.id));
-    docs.sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0));
+    // Instagram jaisa MIX Feed - Post + Reel ek hi Feed me, time ke hisaab se sorted
+    let reelDocs = [];
+    try {
+      const reelSnap = await getDocs(query(collection(db, 'reels'), limit(30)));
+      reelDocs = reelSnap.docs.filter(d => !blockedSet.has(d.data().authorId) && ids.includes(d.data().authorId));
+    } catch (_) {}
+    const mixed = [
+      ...docs.map(d => ({ kind: 'post', id: d.id, data: d.data(), ts: d.data().createdAt?.seconds || 0 })),
+      ...reelDocs.map(d => ({ kind: 'reel', id: d.id, data: d.data(), ts: d.data().createdAt?.seconds || 0 }))
+    ].sort((a, b) => b.ts - a.ts);
     // Background me purani bhari photo ko Cloudflare pe shift karo - feed rukegi nahi
     setTimeout(() => { docs.forEach(d => migrateOldPostToCloudflare(d.id, d.data())); }, 1500);
-    const authorIds = [...new Set(docs.map(d => d.data().authorId).filter(Boolean))];
+    const authorIds = [...new Set(mixed.map(m => m.data.authorId).filter(Boolean))];
     await Promise.all(authorIds.map(aid => checkUserVerifiedById(aid)));
-    const htmlList = await Promise.all(docs.map(async s => {
-      const likeSnap = await getDoc(doc(db, 'posts', s.id, 'likes', user.uid));
-      return postHtml(s.id, s.data(), likeSnap.exists());
+    const htmlList = await Promise.all(mixed.map(async m => {
+      if (m.kind === 'reel') {
+        const likeSnap = await getDoc(doc(db, 'reels', m.id, 'likes', user.uid));
+        return feedReelHtml(m.id, m.data, likeSnap.exists());
+      }
+      const likeSnap = await getDoc(doc(db, 'posts', m.id, 'likes', user.uid));
+      return postHtml(m.id, m.data, likeSnap.exists());
     }));
     $('feedList').innerHTML = htmlList.join('') || '<div style="text-align:center;padding:40px 20px"><h3>Welcome to Quickgram</h3><p class="muted small">Tap ＋ below to share your first photo or ⌕ to discover people!</p></div>';
   } catch (e) { $('feedList').innerHTML = `<div class="card muted">Feed error: ${esc(e.message)}</div>`; }
+}
+
+// Feed me Reel ka card - Instagram jaisa, photo wali post jaisa hi dikhega, video khud chalega
+function feedReelHtml(id, r, isLiked) {
+  const isSaved = savedSet.has('reel_' + id);
+  const mediaHtml = r.mediaType === 'video'
+    ? `<video src="${r.mediaData}" autoplay muted loop playsinline preload="metadata" onclick="this.muted=!this.muted; if(this.paused) this.play(); else this.pause();" style="width:100%;display:block;background:#000"></video><div class="xs muted" style="text-align:center;padding:4px">🎬 Reel • Tap to unmute / pause</div>`
+    : `<img src="${r.mediaData}" alt="Reel">`;
+  const locHtml = '';
+  return `<article class="post" id="feed-reel-${id}">
+    <div class="posthead">
+      <div style="display:flex;align-items:center;gap:10px;cursor:pointer" class="grow" onclick="openUserProfile('${r.authorId}')">
+        ${avatarHtml(r.authorPhoto, r.authorName)}
+        <div class="grow"><b style="font-size:13px">${esc(r.authorName || 'Member')}${verifiedBadgeHtml(!!verifiedUsersCache.get(r.authorId), true)}</b><div class="xs muted">🎬 Reel • ${esc(r.audio || 'Original Audio')}</div></div>
+      </div>
+      <button class="h-btn" style="font-size:20px;font-weight:700" onclick="go('reels')">⋮</button>
+    </div>
+    <div class="postimg" ondblclick="triggerHeartBurst(this);likeReel('${id}', true)">${mediaHtml}</div>
+    <div class="actions">
+      <button onclick="likeReel('${id}')">${isLiked ? '❤️' : '♡'}</button>
+      <button onclick="openReelComments('${id}')">💬</button>
+      <button onclick="sharePost('${id}')">↗</button>
+      <button style="margin-left:auto;opacity:${isSaved ? '1' : '0.45'}" onclick="toggleSaveReel('${id}')">🔖</button>
+    </div>
+    <div class="caption" style="font-weight:700;font-size:13px">${r.likeCount || 0} likes</div>
+    ${r.caption ? `<div class="caption"><b>${esc(r.authorName || 'Member')}</b> ${esc(r.caption)}</div>` : ''}
+  </article>`;
 }
 
 async function loadExplore() {
@@ -5245,45 +5285,113 @@ window.openMyList = async type => {
   }
 };
 
-// Photo Cropper Logic
+// Photo Cropper Logic - Instagram jaisa: Default Original (poori photo), chaaho to 1:1 ya 4:5 kaat sakte ho
 let activeCropType = null;
 let rawCropImage = null;
 let cropCanvas, cropCtx;
 let cropScale = 1, cropOffsetX = 0, cropOffsetY = 0;
-let cropSize = 1080; // Post = 1080 HD, Avatar = 600. Pehle 300 tha isliye photo fat rahi thi.
+let cropSize = 1080;
+let cropW = 1080, cropH = 1080;
+let cropAspectMode = 'original'; // post ke liye default 'original', avatar ke liye 'square'
 let isDragging = false, startX = 0, startY = 0;
+
+function computeCropSize() {
+  const iw = rawCropImage.width || 1080, ih = rawCropImage.height || 1080;
+  if (activeCropType === 'avatar') { cropW = 600; cropH = 600; cropSize = 600; return; }
+  if (cropAspectMode === 'square') { cropW = 1080; cropH = 1080; }
+  else if (cropAspectMode === 'portrait') { cropW = 864; cropH = 1080; }
+  else { // original - poori photo, lambi / chaudi jaisi hai waisi hi, bas 1080 tak
+    const s = Math.min(1, 1080 / Math.max(iw, ih));
+    cropW = Math.max(1, Math.round(iw * s));
+    cropH = Math.max(1, Math.round(ih * s));
+  }
+  cropSize = Math.max(cropW, cropH);
+}
+
+function ensureCropAspectButtons() {
+  if (activeCropType !== 'post') return;
+  const modal = document.getElementById('cropModal');
+  if (!modal || document.getElementById('qgCropAspectBar')) return;
+  const bar = document.createElement('div');
+  bar.id = 'qgCropAspectBar';
+  bar.style.cssText = 'display:flex;gap:8px;justify-content:center;margin:8px 0 10px;';
+  const mk = (label, mode) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.type = 'button';
+    b.dataset.mode = mode;
+    b.style.cssText = 'padding:7px 14px;border-radius:20px;border:1px solid #dbdbdb;background:#fff;font-size:13px;font-weight:600;cursor:pointer;';
+    b.onclick = () => window.setCropAspect(mode);
+    return b;
+  };
+  bar.appendChild(mk('Original', 'original'));
+  bar.appendChild(mk('1:1', 'square'));
+  bar.appendChild(mk('4:5', 'portrait'));
+  const canvas = document.getElementById('cropCanvas');
+  if (canvas && canvas.parentNode) canvas.parentNode.insertBefore(bar, canvas);
+  else modal.appendChild(bar);
+  updateCropAspectButtons();
+}
+
+function updateCropAspectButtons() {
+  document.querySelectorAll('#qgCropAspectBar button').forEach(b => {
+    const on = b.dataset.mode === cropAspectMode;
+    b.style.background = on ? '#0095f6' : '#fff';
+    b.style.color = on ? '#fff' : '#000';
+    b.style.borderColor = on ? '#0095f6' : '#dbdbdb';
+  });
+}
+
+window.setCropAspect = (mode) => {
+  if (!rawCropImage) return;
+  cropAspectMode = mode;
+  computeCropSize();
+  cropCanvas.width = cropW; cropCanvas.height = cropH;
+  const dispW = 300, dispH = Math.max(120, Math.round(300 * cropH / Math.max(cropW, 1)));
+  cropCanvas.style.width = dispW + 'px'; cropCanvas.style.height = dispH + 'px';
+  cropScale = Math.max(cropW / rawCropImage.width, cropH / rawCropImage.height);
+  cropOffsetX = (cropW - rawCropImage.width * cropScale) / 2;
+  cropOffsetY = (cropH - rawCropImage.height * cropScale) / 2;
+  updateCropAspectButtons();
+  drawCrop();
+};
 
 window.initCropper = (dataUrl, type) => {
   activeCropType = type;
+  cropAspectMode = (type === 'post' ? 'original' : 'square');
   rawCropImage = new Image();
   rawCropImage.onload = () => {
     cropCanvas = document.getElementById('cropCanvas');
     cropCtx = cropCanvas.getContext('2d');
-    cropSize = (type === 'post' ? 1080 : 600);
-    cropCanvas.width = cropSize;
-    cropCanvas.height = cropSize;
-    cropCanvas.style.width = '300px';
-    cropCanvas.style.height = '300px';
-    cropScale = Math.max(cropSize / rawCropImage.width, cropSize / rawCropImage.height);
-    cropOffsetX = (cropSize - rawCropImage.width * cropScale) / 2;
-    cropOffsetY = (cropSize - rawCropImage.height * cropScale) / 2;
+    computeCropSize();
+    cropCanvas.width = cropW;
+    cropCanvas.height = cropH;
+    const dispW = 300, dispH = Math.max(120, Math.round(300 * cropH / Math.max(cropW, 1)));
+    cropCanvas.style.width = dispW + 'px';
+    cropCanvas.style.height = dispH + 'px';
+    cropScale = Math.max(cropW / rawCropImage.width, cropH / rawCropImage.height);
+    cropOffsetX = (cropW - rawCropImage.width * cropScale) / 2;
+    cropOffsetY = (cropH - rawCropImage.height * cropScale) / 2;
     drawCrop();
     document.getElementById('cropModal').classList.add('show');
+    ensureCropAspectButtons();
+    updateCropAspectButtons();
   };
   rawCropImage.src = dataUrl;
 };
 
 function drawCrop() {
   if (!cropCtx || !rawCropImage) return;
-  cropCtx.clearRect(0, 0, cropSize, cropSize);
+  cropCtx.clearRect(0, 0, cropW, cropH);
   cropCtx.save();
   cropCtx.translate(cropOffsetX, cropOffsetY);
   cropCtx.scale(cropScale, cropScale);
   cropCtx.drawImage(rawCropImage, 0, 0);
   cropCtx.restore();
+  if (cropAspectMode === 'original' && activeCropType === 'post') return;
   cropCtx.strokeStyle = '#0095f6';
-  cropCtx.lineWidth = Math.max(2, cropSize / 150);
-  cropCtx.strokeRect(cropSize * 0.033, cropSize * 0.033, cropSize * 0.933, cropSize * 0.933);
+  cropCtx.lineWidth = Math.max(2, Math.max(cropW, cropH) / 150);
+  cropCtx.strokeRect(cropW * 0.033, cropH * 0.033, cropW * 0.933, cropH * 0.933);
 }
 
 window.cancelCrop = () => {
@@ -5293,10 +5401,9 @@ window.cancelCrop = () => {
 
 window.applyCrop = () => {
   // FIX: Blue box sirf preview ke liye tha, save wali photo me nahi aana chahiye.
-  // Isliye alag saaf canvas pe sirf photo banake save karenge, blue box nahi.
   const exportCanvas = document.createElement('canvas');
-  exportCanvas.width = cropSize;
-  exportCanvas.height = cropSize;
+  exportCanvas.width = cropW;
+  exportCanvas.height = cropH;
   const eCtx = exportCanvas.getContext('2d');
   eCtx.translate(cropOffsetX, cropOffsetY);
   eCtx.scale(cropScale, cropScale);
