@@ -44,6 +44,67 @@ async function uploadDataUrlToCloudflare(dataUrl, fileName) {
 
 // Firestore Halka Karne Wala - Purani bhari photo ko Cloudflare pe shift karega, post DELETE nahi hogi.
 // Sirf apni post ko shift karega, dusre ki post ko haath nahi lagayega.
+// Instagram jaisa Feed - Full Screen + Mic Button + Auto Play/Pause
+function ensureFeedInstagramCSS() {
+  if (document.getElementById('qgFeedInstaCSS')) return;
+  const st = document.createElement('style');
+  st.id = 'qgFeedInstaCSS';
+  st.textContent = `
+    #feedList .post { margin: 0 0 12px; border-bottom: 1px solid #eee; }
+    #feedList .postimg { background: #000; margin: 0; line-height: 0; }
+    #feedList .postimg img, #feedList .postimg video { width: 100% !important; display: block; object-fit: cover; background: #000; }
+    #feedList .postimg video { aspect-ratio: 4/5; max-height: 80vh; }
+    .qg-feed-video-wrap { position: relative; line-height: 0; background: #000; }
+    .qg-reel-end-overlay button { font-size: 14px; }
+    .qg-mic-btn { position: absolute; right: 12px; bottom: 12px; width: 36px; height: 36px; border-radius: 50%; border: none; background: rgba(0,0,0,0.6); color: #fff; font-size: 18px; cursor: pointer; z-index: 5; display: grid; place-items: center; }
+    .qg-feed-loading { text-align: center; padding: 40px 20px; color: #888; }
+  `;
+  document.head.appendChild(st);
+}
+window.qgToggleFeedMic = (btn, vidId) => {
+  const v = document.getElementById(vidId);
+  if (!v) return;
+  v.muted = !v.muted;
+  btn.textContent = v.muted ? '🔇' : '🔊';
+};
+// Feed wali Reel pe tap -> Reels wale Feed me kholo, usi Reel pe
+window.qgOpenReelFromFeed = (reelId) => {
+  go('reels');
+  setTimeout(() => {
+    const el = document.querySelector(`[data-reelid="${reelId}"]`);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 400);
+};
+// Reel khatam hone pe - Watch Again / More Reels wala overlay dikhao (Instagram jaisa)
+window.qgShowReelEndOverlay = (reelId, vidId) => {
+  const wrap = document.getElementById('wrap-' + vidId);
+  if (!wrap) return;
+  let ov = wrap.querySelector('.qg-reel-end-overlay');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.className = 'qg-reel-end-overlay';
+    ov.style.cssText = 'position:absolute;inset:0;background:rgba(0,0,0,0.55);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:6;';
+    ov.innerHTML = `<button onclick="event.stopPropagation();document.getElementById('${vidId}').play();this.parentNode.style.display='none';" style="background:#fff;color:#000;border:none;padding:10px 18px;border-radius:20px;font-weight:700;cursor:pointer">▶ Watch Again</button><button onclick="event.stopPropagation();qgOpenReelFromFeed('${reelId}')" style="background:#0095f6;color:#fff;border:none;padding:10px 18px;border-radius:20px;font-weight:700;cursor:pointer">▶ Watch More Reels</button>`;
+    wrap.appendChild(ov);
+  }
+  ov.style.display = 'flex';
+};
+
+function qgSetupFeedVideoObserver() {
+  const vids = document.querySelectorAll('#feedList video');
+  if (!('IntersectionObserver' in window) || !vids.length) return;
+  try { if (window._qgFeedObserver) window._qgFeedObserver.disconnect(); } catch (_) {}
+  const obs = new IntersectionObserver((entries) => {
+    entries.forEach(en => {
+      const v = en.target;
+      if (en.isIntersecting) { v.play().catch(() => {}); }
+      else { v.pause(); }
+    });
+  }, { threshold: 0.5 });
+  vids.forEach(v => obs.observe(v));
+  window._qgFeedObserver = obs;
+}
+
 async function migrateOldPostToCloudflare(postId, postData) {
   try {
     if (!postData || postData.authorId !== user?.uid) return;
@@ -1492,6 +1553,7 @@ window.openSinglePost = async postId => {
 
 async function loadFeed() {
   if (!user) return;
+  ensureFeedInstagramCSS();
   try {
     let following = await getDocs(collection(db, 'users', user.uid, 'following'));
     let ids = [user.uid, ...following.docs.map(x => x.id)].filter(id => !blockedSet.has(id));
@@ -1525,15 +1587,17 @@ async function loadFeed() {
       return postHtml(m.id, m.data, likeSnap.exists());
     }));
     $('feedList').innerHTML = htmlList.join('') || '<div style="text-align:center;padding:40px 20px"><h3>Welcome to Quickgram</h3><p class="muted small">Tap ＋ below to share your first photo or ⌕ to discover people!</p></div>';
+    setTimeout(qgSetupFeedVideoObserver, 200);
   } catch (e) { $('feedList').innerHTML = `<div class="card muted">Feed error: ${esc(e.message)}</div>`; }
 }
 
 // Feed me Reel ka card - Instagram jaisa, photo wali post jaisa hi dikhega, video khud chalega
 function feedReelHtml(id, r, isLiked) {
   const isSaved = savedSet.has('reel_' + id);
+  const vidId = 'feedvid-' + id;
   const mediaHtml = r.mediaType === 'video'
-    ? `<video src="${r.mediaData}" autoplay muted loop playsinline preload="metadata" onclick="this.muted=!this.muted; if(this.paused) this.play(); else this.pause();" style="width:100%;display:block;background:#000"></video><div class="xs muted" style="text-align:center;padding:4px">🎬 Reel • Tap to unmute / pause</div>`
-    : `<img src="${r.mediaData}" alt="Reel">`;
+    ? `<div class="qg-feed-video-wrap" id="wrap-${vidId}" onclick="qgOpenReelFromFeed('${id}')"><video id="${vidId}" src="${r.mediaData}" autoplay muted playsinline preload="metadata" onended="qgShowReelEndOverlay('${id}','${vidId}')"></video><button class="qg-mic-btn" onclick="event.stopPropagation();qgToggleFeedMic(this,'${vidId}')">🔇</button><div class="xs muted" style="position:absolute;left:12px;bottom:12px;color:#fff;background:rgba(0,0,0,0.5);padding:4px 8px;border-radius:12px">Tap to open in Reels</div></div>`
+    : `<img src="${r.mediaData}" alt="Reel" onclick="qgOpenReelFromFeed('${id}')">`;
   const locHtml = '';
   return `<article class="post" id="feed-reel-${id}">
     <div class="posthead">
