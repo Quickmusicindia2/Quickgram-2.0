@@ -132,7 +132,13 @@ if (configured) {
   db = getFirestore(app);
 
   try { getRedirectResult(auth).then(function(res){}).catch(function(){}); } catch(e){}
+  // LOGIN FLASH FIX: Jab tak Firebase ye na bataye ki user logged in hai ya nahi,
+  // tab tak Login screen mat dikhao. Splash dikhao.
+  window._qgAuthDecided = false;
   onAuthStateChanged(auth, async u => {
+    window._qgAuthDecided = true;
+    var _sp = document.getElementById('qg-splash');
+    if(_sp) _sp.remove();
     user = u;
     if (u) {
       await ensureUser();
@@ -5797,12 +5803,36 @@ window.openStoryMore = () => {
 };
 
 
-setTimeout(() => {
-  const anyActive = document.querySelector('.screen.active');
-  if (!anyActive && document.getElementById('auth')) {
-    document.getElementById('auth').classList.add('active');
+// LOGIN FLASH FIX: Ye wala setTimeout hi Login jhalak ka asli kaaran tha.
+// Ye 400ms me bina check kiye hi 'auth' screen ko active kar deta tha,
+// isliye pehle se logged in hone par bhi Login dikh jata tha.
+// Ab ye Login nahi dikhayega - sirf Q wala Splash dikhayega, jab tak Firebase check na ho jaye.
+(function(){
+  // Sabhi screen pehle se chhupao, taaki Login jhalak na dikhe
+  try{
+    document.querySelectorAll('.screen').forEach(function(s){ s.classList.remove('active'); });
+    var _nav = document.getElementById('nav'); if(_nav) _nav.classList.add('hidden');
+    var _mh = document.getElementById('mainHeader'); if(_mh) _mh.classList.add('hidden');
+  }catch(e){}
+  // Q wala Splash banao
+  if(!document.getElementById('qg-splash')){
+    var _s = document.createElement('div');
+    _s.id = 'qg-splash';
+    _s.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#fff;display:flex;align-items:center;justify-content:center;flex-direction:column;';
+    _s.innerHTML = '<div style="font-family:cursive;font-size:48px;font-weight:bold;background:linear-gradient(45deg,#833ab4,#fd1d1d,#fcb045);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">Quickgram</div><div style="margin-top:12px;width:28px;height:28px;border:3px solid #eee;border-top:3px solid #fd1d1d;border-radius:50%;animation:qgspin 0.8s linear infinite;"></div><style>@keyframes qgspin{to{transform:rotate(360deg)}}</style>';
+    document.body.appendChild(_s);
   }
-}, 400);
+  // Safety: Agar 4 sec me bhi Firebase se jawab na aaye, tabhi Login dikhao, usse pehle nahi
+  setTimeout(function(){
+    if(!window._qgAuthDecided){
+      var _sp2 = document.getElementById('qg-splash'); if(_sp2) _sp2.remove();
+      var _auth = document.getElementById('auth');
+      if(_auth && !document.querySelector('.screen.active')){
+        _auth.classList.add('active');
+      }
+    }
+  }, 4000);
+})();
 
 setTimeout(() => {
   const m = document.getElementById('createAccountModal');
