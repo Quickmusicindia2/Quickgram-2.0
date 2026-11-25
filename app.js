@@ -926,7 +926,7 @@ window.handleStoryMediaSelect = async event => {
       alert('Video error: ' + e.message);
     }
   } else {
-    compressImage(file, 900, 0.78, dataUrl => {
+    compressImage(file, 1080, 0.92, dataUrl => {
       openStoryEditor('image', dataUrl);
     });
   }
@@ -4361,7 +4361,7 @@ function compressVideoToDataUrl(file, maxDurSec = 30) {
     vid.muted = false;
     vid.onloadedmetadata = () => {
       const dur = Math.min(vid.duration || 10, maxDurSec);
-      const scale = Math.min(1, 360 / Math.max(vid.videoWidth || 360, 1));
+      const scale = Math.min(1, 720 / Math.max(vid.videoWidth || 720, 1));
       const canvas = document.createElement('canvas');
       canvas.width = Math.round((vid.videoWidth || 360) * scale);
       canvas.height = Math.round((vid.videoHeight || 640) * scale);
@@ -4381,7 +4381,7 @@ function compressVideoToDataUrl(file, maxDurSec = 30) {
         }
       } catch (_) {}
 
-      const targetBits = Math.min(260000, Math.floor((640 * 1024 * 8) / Math.max(dur, 1)));
+      const targetBits = Math.min(1200000, Math.floor((1536 * 1024 * 8) / Math.max(dur, 1)));
       const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus') ? 'video/webm;codecs=vp8,opus' : 'video/webm';
       const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: targetBits });
       const chunks = [];
@@ -4453,7 +4453,7 @@ window.handleReelMediaSelect = async event => {
     tempVid.src = URL.createObjectURL(file);
   } else {
     $('reelMediaStatus').textContent = 'Optimizing photo...';
-    compressImage(file, 900, 0.74, dataUrl => {
+    compressImage(file, 1080, 0.92, dataUrl => {
       selectedReelData = dataUrl;
       selectedReelType = 'image';
       $('reelMediaStatus').textContent = '✅ Reel photo ready!';
