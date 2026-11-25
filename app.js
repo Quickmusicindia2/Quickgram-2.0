@@ -42,6 +42,23 @@ async function uploadDataUrlToCloudflare(dataUrl, fileName) {
   } catch (e) { return dataUrl; }
 }
 
+// Firestore Halka Karne Wala - Purani bhari photo ko Cloudflare pe shift karega, post DELETE nahi hogi.
+// Sirf apni post ko shift karega, dusre ki post ko haath nahi lagayega.
+async function migrateOldPostToCloudflare(postId, postData) {
+  try {
+    if (!postData || postData.authorId !== user?.uid) return;
+    const img = postData.imageData || '';
+    if (!img || !img.startsWith('data:')) return;
+    const doneKey = 'qg_migrated_' + postId;
+    if (localStorage.getItem(doneKey)) return;
+    localStorage.setItem(doneKey, '1');
+    const url = await uploadDataUrlToCloudflare(img, "migrated-" + postId + ".jpg");
+    if (url && url !== img && url.startsWith('http')) {
+      await updateDoc(doc(db, 'posts', postId), { imageData: url });
+    }
+  } catch (e) {}
+}
+
 let app, auth, db, user = null, signup = false, commentPost = null;
 let selectedImageData = '', selectedAvatarData = '', selectedStoryData = '';
 let activeChatId = null, chatUnsub = null;
@@ -1481,6 +1498,8 @@ async function loadFeed() {
     }
     docs = docs.filter(d => !hiddenPostsSet.has(d.id));
     docs.sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0));
+    // Background me purani bhari photo ko Cloudflare pe shift karo - feed rukegi nahi
+    setTimeout(() => { docs.forEach(d => migrateOldPostToCloudflare(d.id, d.data())); }, 1500);
     const authorIds = [...new Set(docs.map(d => d.data().authorId).filter(Boolean))];
     await Promise.all(authorIds.map(aid => checkUserVerifiedById(aid)));
     const htmlList = await Promise.all(docs.map(async s => {
