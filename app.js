@@ -32,7 +32,7 @@ async function uploadToCloudflare(file, fileName) {
 // Cloudflare helper - DataURL -> File -> R2. Fail hone par original DataURL wapas dega, app nahi tootega.
 async function uploadDataUrlToCloudflare(dataUrl, fileName) {
   try {
-    if (!dataUrl || !dataUrl.startsWith('data:')) return dataUrl || '';
+    if (!dataUrl || !(dataUrl.startsWith('data:') || dataUrl.startsWith('blob:'))) return dataUrl || '';
     const blob = await (await fetch(dataUrl)).blob();
     const ext = (blob.type && blob.type.split('/')[1]) ? blob.type.split('/')[1].split(';')[0] : 'jpg';
     const safeName = fileName || ("file-" + Date.now() + "." + ext);
@@ -936,12 +936,17 @@ window.handleStoryMediaSelect = async event => {
   const file = event.target.files?.[0];
   if (!file) return;
   if (file.type.startsWith('video/')) {
-    try {
-      const vidUrl = await compressVideoToDataUrl(file, 30);
-      openStoryEditor('video', vidUrl);
-    } catch (e) {
-      alert('Video error: ' + e.message);
-    }
+    // FIX: Atakne ki wajah - pehle poora video compress hota tha, tab editor khulta tha.
+    // Ab editor turant khulega, compress background me hoga. Gana / atakna band.
+    const instantUrl = URL.createObjectURL(file);
+    openStoryEditor('video', instantUrl);
+    compressVideoToDataUrl(file, 30).then(compressedUrl => {
+      // Agar user abhi bhi isi story editor me hai to hi badlo, nahi to purana video mat bigado
+      if (selectedStoryMediaType === 'video' && selectedStoryVideoData === instantUrl) {
+        selectedStoryVideoData = compressedUrl;
+        if (typeof refreshStoryEditorCanvas === 'function') refreshStoryEditorCanvas();
+      }
+    }).catch(() => {});
   } else {
     compressImage(file, 1080, 0.92, dataUrl => {
       openStoryEditor('image', dataUrl);
