@@ -3850,6 +3850,28 @@ window.copyQuickgramUpiId = () => {
   alert('UPI ID copied: ' + upiId);
 };
 
+window.payViaUpiApp = (upiUrl) => {
+  // WebView me normal <a href> kaam nahi karta, isliye direct system se kholte hai
+  try {
+    // Sabse pehle Capacitor / System browser se kholo
+    const opened = window.open(upiUrl, '_system');
+    if (opened) return;
+  } catch (_) {}
+  try {
+    // Fallback 1: hidden link click
+    const a = document.createElement('a');
+    a.href = upiUrl;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => a.remove(), 500);
+  } catch (_) {}
+  try {
+    // Fallback 2: direct location
+    window.location.href = upiUrl;
+  } catch (_) {}
+};
+
 window.openUpiPaymentForm = (planKey, days, tierKey, amountRupees, planTitle) => {
   pendingUpiScreenshotData = "";
   let upiId = getQuickgramUpiId();
@@ -3873,7 +3895,8 @@ window.openUpiPaymentForm = (planKey, days, tierKey, amountRupees, planTitle) =>
         <div class="small">UPI ID: <b id="activeUpiIdText">${esc(upiId)}</b></div>
         <button type="button" class="btn2" style="padding:5px 10px;font-size:12px" onclick="copyQuickgramUpiId()">Copy UPI</button>
       </div>
-      <a href="${esc(upiIntentUrl)}" class="btn2" style="display:block;text-align:center;text-decoration:none;margin-bottom:10px">Pay ₹${amountRupees} via UPI App</a>
+      <button type="button" class="btn" style="width:100%;padding:12px;font-size:15px;font-weight:700;margin-bottom:10px;background:#0095f6;color:#fff" onclick="payViaUpiApp('${esc(upiIntentUrl)}')">Pay ₹${amountRupees} via UPI App - GPay / PhonePe / Paytm</button>
+      <div class="small muted" style="text-align:center;margin-bottom:10px">Button dabate hi aapka UPI App khul jayega, Amount aur UPI ID pehle se bhara hoga, bas PIN daalna hai.</div>
 
       <div class="small muted" style="margin-bottom:4px">2. Payment ke baad <b>UTR / Reference Number</b> aur <b>Screenshot</b> submit karein:</div>
       <input id="upiUtrInput" class="field" placeholder="Enter 12-digit UTR / Ref Number *" style="margin-bottom:8px">
