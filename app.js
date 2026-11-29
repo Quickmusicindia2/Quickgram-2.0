@@ -1458,7 +1458,7 @@ async function loadProfile() {
   }
 
   let p = await getDocs(query(collection(db, 'posts'), where('authorId', '==', user.uid), limit(30)));
-  const sortedPosts = p.docs.sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0));
+  const sortedPosts = p.docs.filter(d => !d.data().isArchived).sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0));
   $('postCount').textContent = sortedPosts.length;
   $('myPosts').innerHTML = sortedPosts.map(x => {
     const data = x.data();
@@ -1525,7 +1525,7 @@ window.openUserProfile = async uid => {
     } else {
       $('upFollowWrap').innerHTML = `<button class="btn" style="padding:8px" onclick="followUser('${uid}').then(()=>openUserProfile('${uid}'))">Follow</button>`;
     }
-    const docs = pSnap?.docs || [];
+    const docs = (pSnap?.docs || []).filter(d => !d.data().isArchived);
     const sorted = docs.sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0));
     $('upPostCount').textContent = sorted.length;
     if (!isFollowing && targetIsPrivate) {
@@ -1569,7 +1569,7 @@ async function loadFeed() {
       let snap = await getDocs(query(collection(db, 'posts'), where('authorId', 'in', batch), limit(30)));
       docs.push(...snap.docs);
     }
-    docs = docs.filter(d => !hiddenPostsSet.has(d.id));
+    docs = docs.filter(d => !hiddenPostsSet.has(d.id) && !d.data().isArchived);
     // Instagram jaisa MIX Feed - Post + Reel ek hi Feed me, time ke hisaab se sorted
     let reelDocs = [];
     try {
@@ -1611,7 +1611,7 @@ function feedReelHtml(id, r, isLiked) {
         ${avatarHtml(r.authorPhoto, r.authorName)}
         <div class="grow"><b style="font-size:13px">${esc(r.authorName || 'Member')}${verifiedBadgeHtml(!!verifiedUsersCache.get(r.authorId), true)}</b><div class="xs muted">🎬 Reel • ${esc(r.audio || 'Original Audio')}</div></div>
       </div>
-      <button class="h-btn" style="font-size:20px;font-weight:700" onclick="go('reels')">⋮</button>
+      <button class="h-btn" style="font-size:20px;font-weight:700" onclick="openReelOptions('${id}', ${r.authorId === user.uid})">⋮</button>
     </div>
     <div class="postimg" ondblclick="triggerHeartBurst(this);likeReel('${id}', true)">${mediaHtml}</div>
     <div class="actions">
@@ -1620,7 +1620,7 @@ function feedReelHtml(id, r, isLiked) {
       <button onclick="sharePost('${id}')">↗</button>
       <button style="margin-left:auto;opacity:${isSaved ? '1' : '0.45'}" onclick="toggleSaveReel('${id}')">🔖</button>
     </div>
-    <div class="caption" style="font-weight:700;font-size:13px">${r.likeCount || 0} likes</div>
+    <div class="caption" style="font-weight:700;font-size:13px">${r.hideLikeCount ? 'Likes' : (r.likeCount || 0) + ' likes'}</div>
     ${r.caption ? `<div class="caption"><b>${esc(r.authorName || 'Member')}</b> ${esc(r.caption)}</div>` : ''}
   </article>`;
 }
@@ -1635,7 +1635,7 @@ async function loadExplore() {
     ]);
     const publicUids = new Set(usersSnap.docs.filter(u => u.data().isPrivate === false && !blockedSet.has(u.id)).map(u => u.id));
     const explorePosts = postsSnap.docs
-      .filter(p => publicUids.has(p.data().authorId))
+      .filter(p => publicUids.has(p.data().authorId) && !p.data().isArchived)
       .sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0))
       .slice(0, 30);
 
@@ -1687,7 +1687,8 @@ function postHtml(id, p, isLiked) {
       <button onclick="sharePost('${id}')">↗</button>
       <button data-save="${id}" style="margin-left:auto;opacity:${isSaved ? '1' : '0.45'}" onclick="toggleSavePost('${id}')">🔖</button>
     </div>
-    <div class="caption" style="font-weight:700;font-size:13px" data-likecnt="${id}">${p.likeCount || 0} likes</div>
+    <div class="caption" style="font-weight:700;font-size:13px" data-likecnt="${id}">${p.hideLikeCount ? 'Likes' : (p.likeCount || 0) + ' likes'}</div>
+    ${p.shareCount ? `<div class="caption xs muted" data-sharecnt="${id}" style="${p.hideShareCount ? 'display:none' : ''}">${p.shareCount} shares</div>` : ''}
     ${captionBlock}
   </article>`;
 }
@@ -1787,6 +1788,77 @@ window.deletePost = async id => {
   if (!confirm('Delete this post?')) return;
   try { await deleteDoc(doc(db, 'posts', id)); $('postModal').classList.remove('show'); loadFeed(); loadProfile(); }
   catch (e) { alert(e.message); }
+};
+
+// Archive - Post ko profile/feed se chhupao, delete mat karo
+window.archivePost = async id => {
+  if (!confirm('Archive this post? Ye sirf aapko dikhega, sabse chhup jayega.')) return;
+  try { await updateDoc(doc(db, 'posts', id), { isArchived: true, archivedAt: serverTimestamp() }); $('postModal').classList.remove('show'); loadFeed(); loadProfile(); window.qgToast('Post archived 📦'); }
+  catch (e) { alert(e.message); }
+};
+window.unarchivePost = async id => {
+  try { await updateDoc(doc(db, 'posts', id), { isArchived: false, archivedAt: null }); loadFeed(); loadProfile(); openArchive(); window.qgToast('Post wapas aa gaya ✅'); }
+  catch (e) { alert(e.message); }
+};
+// Post - Like Count Hide / Show - ek hi button se ON-OFF
+window.togglePostHideLike = async id => {
+  try {
+    const snap = await getDoc(doc(db, 'posts', id));
+    if (!snap.exists()) return;
+    const cur = !!snap.data().hideLikeCount;
+    await updateDoc(doc(db, 'posts', id), { hideLikeCount: !cur });
+    loadFeed(); loadProfile();
+    window.qgToast(!cur ? 'Like Count Hidden 👁️' : 'Like Count Shown ✅');
+  } catch (e) { alert(e.message); }
+};
+window.togglePostHideShare = async id => {
+  try {
+    const snap = await getDoc(doc(db, 'posts', id));
+    if (!snap.exists()) return;
+    const cur = !!snap.data().hideShareCount;
+    await updateDoc(doc(db, 'posts', id), { hideShareCount: !cur });
+    loadFeed(); loadProfile();
+    window.qgToast(!cur ? 'Share Count Hidden 👁️' : 'Share Count Shown ✅');
+  } catch (e) { alert(e.message); }
+};
+// Reel - Like Count Hide / Show - ek hi button se ON-OFF
+window.toggleReelHideLike = async id => {
+  try {
+    const snap = await getDoc(doc(db, 'reels', id));
+    if (!snap.exists()) return;
+    const cur = !!snap.data().hideLikeCount;
+    await updateDoc(doc(db, 'reels', id), { hideLikeCount: !cur });
+    loadFeed(); loadReels();
+    window.qgToast(!cur ? 'Like Count Hidden 👁️' : 'Like Count Shown ✅');
+  } catch (e) { alert(e.message); }
+};
+window.toggleReelHideShare = async id => {
+  try {
+    const snap = await getDoc(doc(db, 'reels', id));
+    if (!snap.exists()) return;
+    const cur = !!snap.data().hideShareCount;
+    await updateDoc(doc(db, 'reels', id), { hideShareCount: !cur });
+    loadFeed(); loadReels();
+    window.qgToast(!cur ? 'Share Count Hidden 👁️' : 'Share Count Shown ✅');
+  } catch (e) { alert(e.message); }
+};
+// Settings > Archive kholne pe sirf archived posts dikhao
+window.openArchive = async () => {
+  if (!user) return;
+  try {
+    const snap = await getDocs(query(collection(db, 'posts'), where('authorId', '==', user.uid), limit(30)));
+    const archived = snap.docs.filter(d => d.data().isArchived).sort((a,b) => (b.data().createdAt?.seconds||0)-(a.data().createdAt?.seconds||0));
+    const html = archived.length ? archived.map(d => {
+      const data = d.data();
+      return `<div class="card" style="display:flex;gap:10px;align-items:center;padding:10px;margin-bottom:10px">
+        ${data.imageData ? `<img src="${data.imageData}" style="width:64px;height:64px;object-fit:cover;border-radius:10px">` : `<div style="width:64px;height:64px;display:grid;place-items:center;background:#eee;border-radius:10px">📦</div>`}
+        <div style="flex:1;min-width:0"><b style="font-size:13px">${esc((data.caption||'Post').slice(0,50))}</b><div class="xs muted">Archived</div></div>
+        <button class="btn2" style="width:auto;padding:7px 12px;font-size:12px" onclick="unarchivePost('${d.id}')">Unarchive</button>
+      </div>`;
+    }).join('') : '<div class="muted small" style="padding:20px;text-align:center">Koi archived post nahi hai.<br>Post ke 3-dot me jaake Archive dabao.</div>';
+    $('singlePostContainer').innerHTML = `<div style="padding:4px"><h3 style="margin:0 0 12px">📦 Archive</h3>${html}</div>`;
+    $('postModal').classList.add('show');
+  } catch (e) { alert(e.message); }
 };
 
 window.likePost = async (id, onlyAdd = false) => {
@@ -2004,8 +2076,9 @@ window.reportPrompt = async () => {
   if (reason) await addDoc(collection(db, 'reports'), { reporterId: user.uid, reason: reason.slice(0, 300), createdAt: serverTimestamp(), status: 'open' });
 };
 
-window.sharePost = id => {
+window.sharePost = async id => {
   let url = location.href + '#post-' + id;
+  try { const s = await getDoc(doc(db, 'posts', id)); if (s.exists()) await updateDoc(doc(db, 'posts', id), { shareCount: (s.data().shareCount || 0) + 1 }); } catch (_) {}
   if (navigator.share) navigator.share({ title: 'Quickgram post', url });
   else alert('Post link: ' + url);
 };
@@ -4753,7 +4826,7 @@ async function loadReels() {
             <div class="reel-side">
               <button class="reel-act ${isLiked ? 'liked' : ''}" id="reellike-${d.id}" onclick="likeReel('${d.id}')">
                 <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                <span id="reelcnt-${d.id}">${r.likeCount || 'Likes'}</span>
+                <span id="reelcnt-${d.id}">${r.hideLikeCount ? 'Likes' : (r.likeCount || 'Likes')}</span>
               </button>
               <button class="reel-act" onclick="openReelComments('${d.id}')">
                 <svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
@@ -4761,7 +4834,7 @@ async function loadReels() {
               </button>
               <button class="reel-act" onclick="repostReel('${d.id}', this)">
                 <svg viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
-                <span>${r.repostCount || 0}</span>
+                <span style="${r.hideShareCount ? 'display:none' : ''}">${r.repostCount || 0}</span>
               </button>
               <button class="reel-act" onclick="shareReel('${d.id}')">
                 <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
@@ -4856,10 +4929,15 @@ window.toggleSaveReel = async id => {
   }
 };
 
-window.openReelOptions = (id, isMine) => {
-  $('reelOptionsBody').innerHTML = isMine
+window.openReelOptions = async (id, isMine) => {
+  let hideLike = false, hideShare = false;
+  try { const s = await getDoc(doc(db, 'reels', id)); if (s.exists()) { hideLike = !!s.data().hideLikeCount; hideShare = !!s.data().hideShareCount; } } catch (_) {}
+  const mineExtra = isMine ? `
+    <div class="row" style="cursor:pointer" onclick="$('reelOptionsModal').classList.remove('show');toggleReelHideLike('${id}')"><span>👁️ ${hideLike ? 'Show Like Count' : 'Hide Like Count'}</span></div>
+    <div class="row" style="cursor:pointer" onclick="$('reelOptionsModal').classList.remove('show');toggleReelHideShare('${id}')"><span>👁️ ${hideShare ? 'Show Share Count' : 'Hide Share Count'}</span></div>` : '';
+  $('reelOptionsBody').innerHTML = mineExtra + (isMine
     ? `<div class="row" style="color:#ff6b7a;font-weight:700;cursor:pointer" onclick="$('reelOptionsModal').classList.remove('show');deleteReel('${id}')"><span>🗑 Delete Reel</span></div>`
-    : `<div class="row" style="color:#ff6b7a;font-weight:700;cursor:pointer" onclick="$('reelOptionsModal').classList.remove('show');reportPost('${id}')"><span>⚠️ Report Reel</span></div>`;
+    : `<div class="row" style="color:#ff6b7a;font-weight:700;cursor:pointer" onclick="$('reelOptionsModal').classList.remove('show');reportPost('${id}')"><span>⚠️ Report Reel</span></div>`);
   $('reelOptionsModal').classList.add('show');
 };
 
@@ -4942,6 +5020,9 @@ window.openPostOptions = async id => {
   const ownerItems = isMine ? `
     <div class="ig-mlist">
       <div class="ig-mitem" onclick="$('postOptionsModal').classList.remove('show');openEditPost('${id}')"><span>✏️</span><span>Edit</span></div>
+      <div class="ig-mitem" onclick="$('postOptionsModal').classList.remove('show');${p.isArchived ? `unarchivePost('${id}')` : `archivePost('${id}')`}"><span>📦</span><span>${p.isArchived ? 'Unarchive' : 'Archive'}</span></div>
+      <div class="ig-mitem" onclick="$('postOptionsModal').classList.remove('show');togglePostHideLike('${id}')"><span>👁️</span><span>${p.hideLikeCount ? 'Show Like Count' : 'Hide Like Count'}</span></div>
+      <div class="ig-mitem" onclick="$('postOptionsModal').classList.remove('show');togglePostHideShare('${id}')"><span>👁️</span><span>${p.hideShareCount ? 'Show Share Count' : 'Hide Share Count'}</span></div>
       <div class="ig-mitem danger" onclick="$('postOptionsModal').classList.remove('show');deletePost('${id}')"><span>🗑</span><span>Delete</span></div>
     </div>` : '';
 
