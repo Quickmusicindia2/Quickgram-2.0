@@ -834,6 +834,64 @@ function renderStoryMusicList() {
   }).join('');
 }
 
+// ===== Story Editor - Instagram jaisa Zoom / Drag / Fit =====
+// Pehle: cover ki wajah se photo kat jaati thi, ek side chipak jaati thi
+// Ab: default Fit (poori photo dikhegi), pinch / slider se zoom, drag se set karo
+let storyZoom = 1, storyPanX = 0, storyPanY = 0;
+let _storyPinchDist = 0, _storyPinchZoom = 1, _storyDragX = 0, _storyDragY = 0, _storyDragPanX = 0, _storyDragPanY = 0, _storyDragging = false;
+
+function applyStoryZoom() {
+  const media = document.querySelector('#seMediaBox .se-media');
+  if (media) media.style.transform = `translate(${storyPanX}px, ${storyPanY}px) scale(${storyZoom})`;
+  const slider = $('seZoomSlider'), label = $('seZoomLabel');
+  if (slider) slider.value = String(storyZoom);
+  if (label) label.textContent = Math.round(storyZoom * 100) + '%';
+}
+window.setStoryZoom = (v) => {
+  storyZoom = Math.min(3, Math.max(1, v || 1));
+  if (storyZoom === 1) { storyPanX = 0; storyPanY = 0; }
+  // Zoom badhne pe Pan ko limit me rakho - photo bahar na jaaye, ek side chipke nahi
+  const maxPan = 90 * (storyZoom - 1) + 10;
+  storyPanX = Math.max(-maxPan, Math.min(maxPan, storyPanX));
+  storyPanY = Math.max(-maxPan, Math.min(maxPan, storyPanY));
+  applyStoryZoom();
+};
+window.changeStoryZoom = (d) => { setStoryZoom(storyZoom + d); };
+window.resetStoryZoom = () => { storyZoom = 1; storyPanX = 0; storyPanY = 0; applyStoryZoom(); };
+function setupStoryZoomGestures() {
+  const box = $('seMediaBox');
+  if (!box || box._zoomBound) return;
+  box._zoomBound = true;
+  // Pinch + Drag - mobile
+  box.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 2) {
+      _storyPinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      _storyPinchZoom = storyZoom;
+    } else if (e.touches.length === 1 && storyZoom > 1) {
+      _storyDragging = true;
+      _storyDragX = e.touches[0].clientX; _storyDragY = e.touches[0].clientY;
+      _storyDragPanX = storyPanX; _storyDragPanY = storyPanY;
+    }
+  }, { passive: true });
+  box.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 2 && _storyPinchDist > 0) {
+      const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      setStoryZoom(_storyPinchZoom * (d / _storyPinchDist));
+    } else if (e.touches.length === 1 && _storyDragging) {
+      const dx = e.touches[0].clientX - _storyDragX, dy = e.touches[0].clientY - _storyDragY;
+      const maxPan = 90 * (storyZoom - 1) + 10;
+      storyPanX = Math.max(-maxPan, Math.min(maxPan, _storyDragPanX + dx));
+      storyPanY = Math.max(-maxPan, Math.min(maxPan, _storyDragPanY + dy));
+      applyStoryZoom();
+    }
+  }, { passive: true });
+  box.addEventListener('touchend', () => { _storyDragging = false; _storyPinchDist = 0; });
+  // Mouse wheel - desktop pe zoom
+  box.addEventListener('wheel', (e) => { e.preventDefault(); setStoryZoom(storyZoom + (e.deltaY < 0 ? 0.15 : -0.15)); }, { passive: false });
+  // Double-tap - Fit pe wapas
+  box.addEventListener('dblclick', () => { resetStoryZoom(); });
+}
+
 function refreshStoryEditorCanvas() {
   const box = $('seMediaBox');
   if (!box) return;
@@ -848,6 +906,8 @@ function refreshStoryEditorCanvas() {
   }
   syncStoryTextOverlay();
   syncStoryBadges();
+  applyStoryZoom();
+  setupStoryZoomGestures();
 }
 
 function syncStoryTextOverlay() {
@@ -981,6 +1041,7 @@ window.openStoryEditor = (mode, payloadData = '') => {
   selectedStoryMediaType = mode;
   selectedStoryData = mode === 'image' ? payloadData : '';
   selectedStoryVideoData = mode === 'video' ? payloadData : '';
+  storyZoom = 1; storyPanX = 0; storyPanY = 0;
   selectedStoryFilterCss = 'none';
   selectedStoryFilterName = 'Normal';
   selectedStoryMusic = '';
