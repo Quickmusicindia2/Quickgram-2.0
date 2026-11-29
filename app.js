@@ -3786,9 +3786,15 @@ window.saveQuickgramUpiSettings = async () => {
   try {
     localStorage.setItem("qg_upi_id", upiVal);
     if (user) {
+      // FIX: Agar is phone me QR nahi hai to Firestore wala purana QR mat mitao
+      let keepQr = getQuickgramUpiQr() || '';
+      try {
+        const oldSnap = await getDoc(doc(db, 'appConfig', 'upi'));
+        if (oldSnap.exists() && oldSnap.data().qrData && !keepQr) keepQr = oldSnap.data().qrData;
+      } catch (_) {}
       await setDoc(doc(db, 'appConfig', 'upi'), {
         upiId: upiVal,
-        qrData: getQuickgramUpiQr() || '',
+        qrData: keepQr,
         updatedAt: serverTimestamp()
       }, { merge: true });
     }
@@ -3807,8 +3813,14 @@ window.handleAdminQrUpload = event => {
       const prev = $('qgAdminQrPreview');
       if (prev) prev.innerHTML = `<img src="${dataUrl}" alt="QR Code" style="width:120px;height:120px;object-fit:contain;border-radius:8px;background:#fff;padding:4px">`;
       if (user && isCurrentUserAdmin()) {
+        // FIX: Agar is phone me UPI nahi hai to Firestore wala asli UPI mat mitao, default mat likho
+        let keepUpi = getQuickgramUpiId();
+        try {
+          const oldSnap2 = await getDoc(doc(db, 'appConfig', 'upi'));
+          if (oldSnap2.exists() && oldSnap2.data().upiId && oldSnap2.data().upiId !== DEFAULT_QUICKGRAM_UPI_ID) keepUpi = oldSnap2.data().upiId;
+        } catch (_) {}
         await setDoc(doc(db, 'appConfig', 'upi'), {
-          upiId: getQuickgramUpiId(),
+          upiId: keepUpi,
           qrData: dataUrl,
           updatedAt: serverTimestamp()
         }, { merge: true });
@@ -3888,6 +3900,12 @@ window.openUpiPaymentForm = (planKey, days, tierKey, amountRupees, planTitle) =>
         }
         if (cfg.qrData) {
           try { localStorage.setItem("qg_upi_qr", cfg.qrData); } catch (_) {}
+          // FIX: Agar pehle QR khali tha to ab Firestore wala QR photo bhi dikhao
+          if (!qrSrc) {
+            const bodyEl = $('verifiedPlansBody');
+            const oldBox = bodyEl?.querySelector('div.xs');
+            if (oldBox) oldBox.outerHTML = `<img src="${cfg.qrData}" alt="Quickgram UPI QR" style="width:168px;height:168px;object-fit:contain;background:#fff;padding:8px;border-radius:12px;border:1px solid var(--line);display:block;margin:8px auto">`;
+          }
         }
       }
     }).catch(() => {});
