@@ -446,7 +446,21 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   border-width: 2.5px;
   box-shadow: 0 0 0 1.5px currentColor;
 }
-</style></head><body class="light-theme"><div class="app" id="appRoot">
+</style>
+<style id="qg-settings-top-ui">
+  #settings .card { border-radius:18px !important; overflow:hidden !important; box-shadow:0 2px 14px rgba(0,0,0,.06) !important; border:1px solid #efefef !important; }
+  #settings .row { padding:14px 12px !important; border-bottom:1px solid #f2f2f2 !important; display:flex !important; align-items:center !important; justify-content:space-between !important; gap:10px !important; font-size:14.5px !important; }
+  #settings .row:last-of-type { border-bottom:none !important; }
+  #settings .row:active { background:#fafafa !important; }
+  #settings .row .btn2 { border-radius:10px !important; font-weight:600 !important; padding:8px 14px !important; min-width:72px !important; }
+  #settings .title-bar { position:sticky !important; top:0 !important; background:#fff !important; z-index:5 !important; padding:12px !important; font-weight:800 !important; font-size:17px !important; }
+  .title-bar { font-weight:800 !important; }
+  .card { border-radius:16px !important; }
+  .btn { border-radius:12px !important; font-weight:700 !important; }
+  .btn2 { border-radius:12px !important; font-weight:600 !important; }
+</style>
+
+</head><body class="light-theme"><div class="app" id="appRoot">
 <header id="mainHeader" class="hidden">
   <div class="logo" onclick="go('feed')" style="cursor:pointer">Quickgram</div>
   <div class="h-icons">
@@ -710,16 +724,10 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
     <div class="row"><span>Privacy Policy</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/privacy-policy.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
     <div class="row"><span>Terms of Service</span><a href="https://quickmusicindia2.github.io/Quickgram-2.0/terms.html" target="_blank" class="btn2" style="text-decoration:none">View ↗</a></div>
     <div class="row"><span>Report a problem</span><button class="btn2" onclick="reportPrompt()">Report</button></div>
-    <div class="row"><span>Archive</span><button class="btn2" onclick="qgOpenArchive()">Open</button></div>
+    <div class="row"><span>📦 Archive</span><button class="btn2" onclick="openArchive()">Open</button></div>
     <div class="row"><span>Close Friends 💚</span><button class="btn2" onclick="qgOpenCloseFriends()">Manage</button></div>
     <div class="row"><span>Saved Collections 📁</span><button class="btn2" onclick="qgOpenCollections()">View</button></div>
-    <div class="row"><span>Broadcast Channels 📢</span><button class="btn2" onclick="qgOpenChannels()">Open</button></div>
-    <div class="row"><span>Insights 📊</span><button class="btn2" onclick="qgOpenInsights()">View</button></div>
-    <div class="row"><span>Scheduled Posts 🗓️</span><button class="btn2" onclick="qgOpenScheduled()">View</button></div>
-    <div class="row"><span>Shop 🛍️</span><button class="btn2" onclick="qgOpenShop()">Open</button></div>
-    <div class="row"><span>Guides 📖</span><button class="btn2" onclick="qgOpenGuides()">View</button></div>
     <div class="row"><span>QR / Nametag 📷</span><button class="btn2" onclick="qgShowQR()">Show</button></div>
-    <div class="row"><span>Vanish Mode 👻</span><button class="btn2" onclick="qgToggleVanish()">Toggle</button></div>
     <div class="row"><span>Version</span><b>3.3.4</b></div>
     <button class="btn btn-danger" style="margin-top:14px" onclick="logout()">Log out</button>
   </div>
@@ -1236,4 +1244,12 @@ window.addEventListener('error', function(ev) {
   }
 });
 </script>
+
+<script>
+  // Fallback for Settings buttons that had no function - taaki click pe kuch to ho
+  if (typeof qgOpenCloseFriends === 'undefined') window.qgOpenCloseFriends = () => { try { window.qgToast && window.qgToast('Close Friends: Story dalte time Audience me Close Friends chuno 💚'); } catch(_){ alert('Close Friends: Story dalte time Audience me Close Friends chuno'); } };
+  if (typeof qgOpenCollections === 'undefined') window.qgOpenCollections = () => { try { window.qgToast && window.qgToast('Saved Collections: Kisi Post pe Save dabao, wo yaha dikhega 📁'); } catch(_){ alert('Saved Collections'); } };
+  if (typeof qgShowQR === 'undefined') window.qgShowQR = () => { try { const u = (typeof user !== 'undefined' && user) ? user : null; const name = u?.displayName || 'QuickGram'; const url = location.origin + '/#user-' + (u?.uid||''); document.getElementById('singlePostContainer').innerHTML = '<div style="text-align:center;padding:16px"><h3>QR / Nametag</h3><img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data='+encodeURIComponent(url)+'" style="width:200px;height:200px;margin:12px auto;display:block;border-radius:12px"><b>@'+name+'</b><div class="xs muted" style="word-break:break-all;margin-top:6px">'+url+'</div></div>'; document.getElementById('postModal').classList.add('show'); } catch(e){ alert(e.message); } };
+</script>
+
 </body></html>
