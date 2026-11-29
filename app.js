@@ -95,7 +95,7 @@ function ensureFeedInstagramCSS() {
     #feedList .postimg video { aspect-ratio: 4/5; max-height: 80vh; }
     .qg-feed-video-wrap { position: relative; line-height: 0; background: #000; }
     .qg-reel-end-overlay button { font-size: 14px; }
-    .qg-mic-btn { position: absolute; right: 12px; bottom: 12px; width: 36px; height: 36px; border-radius: 50%; border: none; background: rgba(0,0,0,0.6); color: #fff; font-size: 18px; cursor: pointer; z-index: 5; display: grid; place-items: center; }
+    .qg-mic-btn { position: absolute; right: 10px; bottom: 10px; width: 28px; height: 28px; border-radius: 50%; border: none; background: transparent !important; background-color: transparent !important; box-shadow: none !important; color: #fff; font-size: 15px; cursor: pointer; z-index: 5; display: grid; place-items: center; padding: 0; text-shadow: 0 1px 4px rgba(0,0,0,0.9); filter: drop-shadow(0 1px 3px rgba(0,0,0,0.7)); }
     .qg-feed-loading { text-align: center; padding: 40px 20px; color: #888; }
   `;
   document.head.appendChild(st);
@@ -4618,30 +4618,36 @@ window.jumpToReelCard = reelId => {
 };
 
 window.handleReelTap = (event, vid) => {
+  // Agar Like / Comment / Share / Save / Follow / Profile jaise button pe click hai to Sound mat badlo
+  if (event && event.target && event.target.closest && event.target.closest('button, a, .reel-side, .reel-disc, .reel-audio-link')) return;
   if (event) event.stopPropagation();
   if (!vid) return;
   clearTimeout(vid._tapTimer);
+  // 220ms ruk jao - taaki Double-Tap (Like) aur Single-Tap (Sound) me farak rahe
   vid._tapTimer = setTimeout(() => {
     const card = vid.closest('.reel-card');
     const toast = card?.querySelector('.mute-toast');
-    if (!vid.paused) {
-      vid.pause();
-      vid.muted = true;
-      if (toast) {
-        toast.textContent = '🔇 Muted • Paused';
-        toast.classList.add('show');
-        clearTimeout(toast._t);
-      }
-    } else {
+    // FIX: Full Screen Tap = SIRF Sound ON/OFF, Video Pause nahi hoga, chalta rahega
+    if (vid.muted) {
       vid.muted = false;
       vid.volume = 1.0;
       window.reelsGlobalUnmuted = true;
-      vid.play().catch(() => { vid.muted = true; vid.play().catch(() => {}); });
+      if (vid.paused) vid.play().catch(() => {});
       if (toast) {
         toast.textContent = '🔊 Sound On';
         toast.classList.add('show');
         clearTimeout(toast._t);
-        toast._t = setTimeout(() => toast.classList.remove('show'), 950);
+        toast._t = setTimeout(() => toast.classList.remove('show'), 900);
+      }
+    } else {
+      vid.muted = true;
+      // Video ko pause mat karo, sirf awaaz band karo
+      if (vid.paused) vid.play().catch(() => {});
+      if (toast) {
+        toast.textContent = '🔇 Muted';
+        toast.classList.add('show');
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => toast.classList.remove('show'), 900);
       }
     }
   }, 220);
@@ -4861,7 +4867,7 @@ async function loadReels() {
       const isFollowing = followingSet.has(r.authorId);
 
       const mediaTag = r.mediaType === 'video'
-        ? `<video src="${r.mediaData}" autoplay loop playsinline onclick="handleReelTap(event, this)"></video><div class="mute-toast">🔇 Muted & Paused</div>`
+        ? `<video src="${r.mediaData}" autoplay loop playsinline></video><div class="mute-toast">🔇 Muted</div>`
         : `<img src="${r.mediaData}" alt="Reel">`;
 
       const followPill = isMine ? '' : `<button class="reel-follow-btn ${isFollowing ? 'following' : ''}" onclick="toggleReelFollow('${r.authorId}', this)">${isFollowing ? 'Following' : 'Follow'}</button>`;
@@ -4873,7 +4879,7 @@ async function loadReels() {
       const openAudioCall = `event.stopPropagation();openAudioTrackPage('${safeAudioId}', '${safeAudioTitle}', '${safeAudioCreator}', '${safeAudioPhoto}', '${d.id}')`;
       const bgAudioTag = r.audioData ? `<audio class="reel-bg-audio" src="${r.audioData}" loop preload="auto"></audio>` : '';
 
-      return `<div class="reel-card" data-reelid="${d.id}" ondblclick="clearTimeout(this.querySelector('video')?._tapTimer);triggerHeartBurst(this);likeReel('${d.id}', true)">
+      return `<div class="reel-card" data-reelid="${d.id}" onclick="handleReelTap(event, this.querySelector('video'))" ondblclick="clearTimeout(this.querySelector('video')?._tapTimer);triggerHeartBurst(this);likeReel('${d.id}', true)">
         ${mediaTag}
         ${bgAudioTag}
         <div class="reel-overlay">
