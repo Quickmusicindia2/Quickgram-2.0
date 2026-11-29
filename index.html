@@ -449,7 +449,8 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 </style>
 <style id="qg-settings-top-ui">
   #settings .card { border-radius:18px !important; overflow:hidden !important; box-shadow:0 2px 14px rgba(0,0,0,.06) !important; border:1px solid #efefef !important; }
-  #settings .row { padding:14px 12px !important; border-bottom:1px solid #f2f2f2 !important; display:flex !important; align-items:center !important; justify-content:space-between !important; gap:10px !important; font-size:14.5px !important; }
+  #settings .row { padding:14px 12px !important; border-bottom:1px solid #f2f2f2 !important; display:flex; align-items:center !important; justify-content:space-between !important; gap:10px !important; font-size:14.5px !important; }
+  #adminVerificationRow.hidden, #settings .row.hidden { display:none !important; }
   #settings .row:last-of-type { border-bottom:none !important; }
   #settings .row:active { background:#fafafa !important; }
   #settings .row .btn2 { border-radius:10px !important; font-weight:600 !important; padding:8px 14px !important; min-width:72px !important; }
@@ -713,7 +714,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 <section id="settings" class="screen">
   <div class="title-bar"><div style="display:flex;align-items:center;gap:12px"><button class="h-btn" onclick="go('profile')">←</button><span>Settings and privacy</span></div></div>
   <div class="card">
-    <div id="adminVerificationRow" class="row hidden" style="background:rgba(0,149,246,0.1);border-radius:10px;margin-bottom:6px">
+    <div id="adminVerificationRow" class="row hidden" style="display:none;background:rgba(0,149,246,0.1);border-radius:10px;margin-bottom:6px">
       <div><b>🛡 Admin Verification Panel</b><div class="xs muted">Grant or revoke free badges</div></div>
       <button class="btn2" style="background:#0095f6;color:#fff" onclick="openAdminVerificationPanel()">Open</button>
     </div>

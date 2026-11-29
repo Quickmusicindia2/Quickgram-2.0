@@ -1905,11 +1905,21 @@ window.likePost = async (id, onlyAdd = false) => {
     let l = doc(db, 'posts', id, 'likes', user.uid), s = await getDoc(l);
     if (s.exists()) { if (onlyAdd) return; await deleteDoc(l); }
     else { await setDoc(l, { userId: user.uid, createdAt: serverTimestamp() }); }
-    let all = await getDocs(collection(db, 'posts', id, 'likes'));
-    await updateDoc(doc(db, 'posts', id), { likeCount: all.size });
+    // Like ho gaya - UI turant badlo
     document.querySelectorAll(`[data-like="${id}"]`).forEach(b => b.textContent = !s.exists() ? '❤️' : '♡');
-    document.querySelectorAll(`[data-likecnt="${id}"]`).forEach(c => c.textContent = `${all.size} likes`);
-  } catch (e) { alert(e.message); }
+    // likeCount update alag se - agar Rules ne roka to bhi Like fail nahi hoga
+    try {
+      let all = await getDocs(collection(db, 'posts', id, 'likes'));
+      await updateDoc(doc(db, 'posts', id), { likeCount: all.size });
+      document.querySelectorAll(`[data-likecnt="${id}"]`).forEach(c => c.textContent = `${all.size} likes`);
+    } catch (_) {}
+  } catch (e) {
+    // Agar likes subcollection pe bhi permission nahi hai to sahi message dikhao
+    if (String(e.message).includes('permission') || String(e.message).includes('Missing')) {
+      try { window.qgToast && window.qgToast('Like ke liye Rules update karne honge - niche wali Rules file Firebase me daalo ⚠️'); } catch(_){}
+      alert('Like nahi hua: Firebase Rules me Likes ki permission nahi hai.\n\nFirebase Console > Firestore > Rules me jaake LIKE wali Rules daalo, Publish dabao, phir dobara Like karo.');
+    } else { alert(e.message); }
+  }
 };
 
 window.openComments = async id => {
@@ -3795,8 +3805,25 @@ async function checkUserVerifiedById(uid) {
 function syncAdminControlsVisibility() {
   const row = $('adminVerificationRow');
   if (!row) return;
-  row.classList.toggle('hidden', !isCurrentUserAdmin());
+  const isAdmin = isCurrentUserAdmin();
+  // Double lock: class + inline style, taaki koi CSS isko sabko na dikha de
+  row.classList.toggle('hidden', !isAdmin);
+  row.style.display = isAdmin ? 'flex' : 'none';
+  // Agar admin nahi hai to modal bhi band kar do
+  if (!isAdmin) {
+    const m = $('adminVerificationModal');
+    if (m) m.classList.remove('show');
+  }
 }
+// Settings khulte hi turant check karo - profile load ka wait mat karo
+const _origGo = typeof go === 'function' ? go : null;
+
+// Settings screen dikhte hi Admin check - har baar
+document.addEventListener('click', (e) => {
+  const t = e.target.closest && e.target.closest('[onclick*="go(\'settings\')"]');
+  if (t) setTimeout(syncAdminControlsVisibility, 50);
+});
+
 
 window.openVerifiedPlansModal = async () => {
   let d = {};
@@ -5019,12 +5046,21 @@ window.likeReel = async (id, onlyAdd = false) => {
     const l = doc(db, 'reels', id, 'likes', user.uid), s = await getDoc(l);
     if (s.exists()) { if (onlyAdd) return; await deleteDoc(l); }
     else { await setDoc(l, { userId: user.uid, createdAt: serverTimestamp() }); }
-    const all = await getDocs(collection(db, 'reels', id, 'likes'));
-    await updateDoc(doc(db, 'reels', id), { likeCount: all.size });
+    // Like ho gaya - UI turant badlo
     const btn = $('reellike-' + id), cnt = $('reelcnt-' + id);
     if (btn) btn.classList.toggle('liked', !s.exists());
-    if (cnt) cnt.textContent = all.size || 'Likes';
-  } catch (e) { alert(e.message); }
+    // likeCount alag se - Rules ne roka to bhi Like fail nahi hoga
+    try {
+      const all = await getDocs(collection(db, 'reels', id, 'likes'));
+      await updateDoc(doc(db, 'reels', id), { likeCount: all.size });
+      if (cnt) cnt.textContent = all.size || 'Likes';
+    } catch (_) {}
+  } catch (e) {
+    if (String(e.message).includes('permission') || String(e.message).includes('Missing')) {
+      try { window.qgToast && window.qgToast('Like ke liye Rules update karne honge - niche wali Rules file Firebase me daalo ⚠️'); } catch(_){}
+      alert('Like nahi hua: Firebase Rules me Likes ki permission nahi hai.\n\nFirebase Console > Firestore > Rules me jaake LIKE wali Rules daalo, Publish dabao, phir dobara Like karo.');
+    } else { alert(e.message); }
+  }
 };
 
 window.deleteReel = async id => {
