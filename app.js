@@ -1911,7 +1911,10 @@ window.likePost = async (id, onlyAdd = false) => {
     try {
       let all = await getDocs(collection(db, 'posts', id, 'likes'));
       await updateDoc(doc(db, 'posts', id), { likeCount: all.size });
-      document.querySelectorAll(`[data-likecnt="${id}"]`).forEach(c => c.textContent = `${all.size} likes`);
+      // FIX: Agar Malik ne Hide kiya hai to number mat dikhao, 'Likes' hi likho
+      let isHidden = false;
+      try { const f = await getDoc(doc(db, 'posts', id)); isHidden = !!f.data()?.hideLikeCount; } catch (_) {}
+      document.querySelectorAll(`[data-likecnt="${id}"]`).forEach(c => c.textContent = isHidden ? 'Likes' : `${all.size} likes`);
     } catch (_) {}
   } catch (e) {
     // Agar likes subcollection pe bhi permission nahi hai to sahi message dikhao
@@ -4970,7 +4973,11 @@ window.repostReel = async (id, btn) => {
     const next = (snap.data()?.repostCount || 0) + 1;
     await updateDoc(rRef, { repostCount: next });
     const span = btn.querySelector('span');
-    if (span) span.textContent = next;
+    // FIX: Agar Malik ne Hide Share kiya hai to Repost dabane ke baad bhi number mat dikhao
+    if (span) {
+      if (snap.data()?.hideShareCount) { span.style.display = 'none'; }
+      else { span.style.display = ''; span.textContent = next; }
+    }
   } catch (_) {}
 };
 
@@ -4995,9 +5002,21 @@ window.toggleSaveReel = async id => {
   }
 };
 
-window.openReelOptions = async (id, isMine) => {
+window.openReelOptions = async (id, isMinePassed) => {
   let hideLike = false, hideShare = false;
-  try { const s = await getDoc(doc(db, 'reels', id)); if (s.exists()) { hideLike = !!s.data().hideLikeCount; hideShare = !!s.data().hideShareCount; } } catch (_) {}
+  // FIX: HTML se aaya isMine purana ho sakta hai, isliye Firestore se fresh check karo
+  // Agar ye Reel teri hai to authorId == teri UID hoga, tabhi Hide wala option dikhega
+  let isMine = !!isMinePassed;
+  try {
+    const s = await getDoc(doc(db, 'reels', id));
+    if (s.exists()) {
+      hideLike = !!s.data().hideLikeCount;
+      hideShare = !!s.data().hideShareCount;
+      if (s.data().authorId) isMine = s.data().authorId === user.uid;
+    }
+  } catch (_) {}
+  // Apni Reel ho to: Hide Like + Hide Share + Delete
+  // Dusre ki Reel ho to: sirf Report
   const mineExtra = isMine ? `
     <div class="row" style="cursor:pointer" onclick="$('reelOptionsModal').classList.remove('show');toggleReelHideLike('${id}')"><span>👁️ ${hideLike ? 'Show Like Count' : 'Hide Like Count'}</span></div>
     <div class="row" style="cursor:pointer" onclick="$('reelOptionsModal').classList.remove('show');toggleReelHideShare('${id}')"><span>👁️ ${hideShare ? 'Show Share Count' : 'Hide Share Count'}</span></div>` : '';
@@ -5053,7 +5072,11 @@ window.likeReel = async (id, onlyAdd = false) => {
     try {
       const all = await getDocs(collection(db, 'reels', id, 'likes'));
       await updateDoc(doc(db, 'reels', id), { likeCount: all.size });
-      if (cnt) cnt.textContent = all.size || 'Likes';
+      // FIX: Agar Malik ne Hide Like kiya hai to Like dabane ke baad bhi number mat dikhao
+      // Pehle wala code yahi pe '2' likh deta tha, isliye Hide ke baad bhi Count dikh raha tha
+      let isHidden = false;
+      try { const f = await getDoc(doc(db, 'reels', id)); isHidden = !!f.data()?.hideLikeCount; } catch (_) {}
+      if (cnt) cnt.textContent = isHidden ? 'Likes' : (all.size || 'Likes');
     } catch (_) {}
   } catch (e) {
     if (String(e.message).includes('permission') || String(e.message).includes('Missing')) {
