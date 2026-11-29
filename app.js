@@ -3622,12 +3622,11 @@ function esc(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-const QUICKGRAM_ADMIN_EMAIL = "dangerking0d@gmail.com";
+const QUICKGRAM_ADMIN_UID = "IWXhMlb9M2YxyTYIcv3gmlvwVFA2";
 let verifiedUsersCache = new Map();
 
 function isCurrentUserAdmin() {
-  const email = (user?.email || '').trim().toLowerCase();
-  return !!user && email === QUICKGRAM_ADMIN_EMAIL.toLowerCase();
+  return !!user && user.uid === QUICKGRAM_ADMIN_UID;
 }
 
 let verifiedTierCache = new Map();
@@ -3776,7 +3775,7 @@ function getQuickgramUpiQr() {
 
 window.saveQuickgramUpiSettings = async () => {
   if (!isCurrentUserAdmin()) {
-    alert(`Admin access is restricted to ${QUICKGRAM_ADMIN_EMAIL}.`);
+    alert(`Admin access is restricted.`);
     return;
   }
   const upiVal = ($('qgAdminUpiInput')?.value || '').trim();
@@ -4059,13 +4058,13 @@ window.approveUtrSubmission = async (subId, targetUid, planKey, days, tierKey) =
 
 window.openAdminVerificationPanel = async (searchQ = '') => {
   if (!isCurrentUserAdmin()) {
-    alert(`Admin access is restricted to ${QUICKGRAM_ADMIN_EMAIL}.`);
+    alert(`Admin access is restricted.`);
     return;
   }
   const curUpi = getQuickgramUpiId();
   const curQr = getQuickgramUpiQr();
   $('adminVerificationBody').innerHTML = `
-    <div class="small muted" style="margin-bottom:8px">Admin: <b>${esc(QUICKGRAM_ADMIN_EMAIL)}</b></div>
+    <div class="small muted" style="margin-bottom:8px">Admin</div>
     <div class="card" style="margin:0 0 10px;padding:10px">
       <b class="small">My UPI ID & QR Code</b>
       <div style="display:flex;gap:6px;margin-top:6px">
@@ -4137,7 +4136,7 @@ window.renderAdminVerificationUsers = async (filterTxt = '') => {
 
 window.adminGrantFreeVerification = async (targetUid, days, planLabel) => {
   if (!isCurrentUserAdmin()) {
-    alert(`Only admin (${QUICKGRAM_ADMIN_EMAIL}) can grant free verification.`);
+    alert(`Only admin can grant free verification.`);
     return;
   }
   try {
