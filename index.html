@@ -82,7 +82,7 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 .story-prog-seg{flex:1;height:2.5px;background:#ffffff44;border-radius:2px;overflow:hidden}
 .story-prog-fill{height:100%;background:#fff;width:0%}
 .story-media{position:absolute;inset:0;width:100%;height:100%;display:grid;place-items:center;overflow:hidden;background:#000}
-.story-media img,.story-media video{width:100%;height:100%;object-fit:cover}
+.story-media img,.story-media video{width:100%;height:100%;object-fit:cover;background:#000}
 .story-bottom-overlay{position:absolute;bottom:0;left:0;right:0;z-index:12;padding:24px 12px 10px;background:linear-gradient(to top,rgba(0,0,0,0.82),transparent);pointer-events:none}
 .story-bottom-overlay *{pointer-events:auto}
 .story-reply-bar{display:flex;gap:8px;align-items:center;padding:4px 2px}
@@ -240,8 +240,14 @@ body.light-theme .hl-ring.new-btn{border-color:#b8b8b8;color:#000}
 .sg-top{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #222}
 .story-editor-screen{position:fixed;inset:0;background:#000;z-index:45;display:none;flex-direction:column;justify-content:space-between;color:#fff;overflow:hidden}
 .story-editor-screen.show{display:flex}
-.se-canvas-wrap{position:relative;flex:1;width:100%;height:100%;display:grid;place-items:center;overflow:hidden;background:#000}
-.se-media{width:100%;height:100%;object-fit:contain;display:block;transition:filter 0.2s ease, transform 0.08s ease;transform-origin:center center;will-change:transform;touch-action:none}
+.se-canvas-wrap{position:relative;flex:1;width:100%;height:100%;display:grid;place-items:center;overflow:hidden;background:#000;touch-action:none}
+.se-blur-bg{position:absolute;inset:0;background-size:cover;background-position:center;filter:blur(32px) brightness(0.75);transform:scale(1.25);z-index:0}
+.se-media{position:relative;z-index:1;width:100%;height:100%;object-fit:contain;display:block;transition:filter 0.2s ease;transform-origin:center center;will-change:transform;touch-action:none}
+.se-right-tools{position:absolute;top:64px;right:10px;z-index:13;display:flex;flex-direction:column;gap:10px}
+.se-right-tools .se-tool-btn{width:44px;height:44px;border-radius:50%;padding:0;display:grid;place-items:center;font-size:18px}
+.se-caption-row{position:absolute;bottom:12px;left:12px;right:12px;z-index:13;display:flex;gap:8px;align-items:center}
+.se-caption-row input{flex:1;background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.25);border-radius:999px;padding:10px 14px;color:#fff;outline:none;font-size:13px}
+.se-caption-row input::placeholder{color:rgba(255,255,255,0.7)}
 .se-zoom-bar{position:absolute;bottom:132px;left:50%;transform:translateX(-50%);z-index:13;display:flex;align-items:center;gap:8px;background:rgba(0,0,0,0.65);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,0.18);padding:6px 10px;border-radius:999px;white-space:nowrap}
 .se-zoom-bar button{background:rgba(255,255,255,0.15);border:0;color:#fff;width:28px;height:28px;border-radius:50%;font-size:16px;font-weight:800;cursor:pointer;display:grid;place-items:center}
 .se-zoom-bar input[type=range]{width:110px;accent-color:#0095f6;cursor:pointer}
@@ -958,21 +964,25 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 
 <div id="storyEditorModal" class="story-editor-screen">
   <div class="se-canvas-wrap" onclick="closeStoryEditorSubPanels()">
-    <div id="seMediaBox" style="width:100%;height:100%;display:grid;place-items:center"></div>
+    <div id="seBlurBg" class="se-blur-bg"></div><div id="seMediaBox" style="position:relative;z-index:1;width:100%;height:100%;display:grid;place-items:center"></div>
     <div id="seTextOverlay" class="se-text-overlay hidden"></div>
     <div id="seMusicOverlay" class="se-sticker-badge se-music-pill hidden" onclick="event.stopPropagation();toggleStoryEditorPanel('music')">🎵 <span id="seMusicLabel">Song</span></div>
     <div id="seMentionOverlay" class="se-sticker-badge se-mention-pill hidden" onclick="event.stopPropagation();toggleStoryEditorPanel('mention')">@<span id="seMentionLabel">username</span></div>
     <div id="seAiLabelBadge" class="se-sticker-badge se-ai-label hidden">✨ AI label</div>
 
-    <div class="se-top-bar" onclick="event.stopPropagation()">
+    <div class="se-top-bar" onclick="event.stopPropagation()" style="background:none">
       <button class="se-tool-btn" onclick="backToStoryGallery()">←</button>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end">
-        <button class="se-tool-btn" onclick="toggleStoryEditorPanel('text')">Aa</button>
-        <button class="se-tool-btn" onclick="toggleStoryEditorPanel('sticker')">😊 Stickers</button>
-        <button class="se-tool-btn" onclick="toggleStoryEditorPanel('music')">🎵 Music</button>
-        <button class="se-tool-btn" onclick="toggleStoryEditorPanel('filter')">✨ Filters</button>
-        <button class="se-tool-btn" onclick="toggleStoryEditorPanel('more')">••• More</button>
-      </div>
+    </div>
+    <div class="se-right-tools" onclick="event.stopPropagation()">
+      <button class="se-tool-btn" title="Text" onclick="toggleStoryEditorPanel('text')">Aa</button>
+      <button class="se-tool-btn" title="Stickers" onclick="toggleStoryEditorPanel('sticker')">😊</button>
+      <button class="se-tool-btn" title="Music" onclick="toggleStoryEditorPanel('music')">🎵</button>
+      <button class="se-tool-btn" title="Effects" onclick="toggleStoryEditorPanel('filter')">✨</button>
+      <button class="se-tool-btn" title="More" onclick="toggleStoryEditorPanel('more')">•••</button>
+    </div>
+    <div class="se-caption-row" onclick="event.stopPropagation()">
+      <input id="seCaptionInput" placeholder="Add a caption..." oninput="document.getElementById('storyTextInput').value=this.value;syncStoryTextOverlay()">
+      <button class="se-tool-btn" onclick="toggleStoryAudienceMode()" id="seAudienceBtn2">🌍</button>
     </div>
 
     <div id="sePanelText" class="se-panel-box hidden" onclick="event.stopPropagation()">
@@ -1027,20 +1037,13 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
       </div>
     </div>
 
-    <div class="se-zoom-bar" onclick="event.stopPropagation()">
-      <button onclick="changeStoryZoom(-0.25)">−</button>
-      <input type="range" id="seZoomSlider" min="1" max="3" step="0.05" value="1" oninput="setStoryZoom(parseFloat(this.value))">
-      <button onclick="changeStoryZoom(0.25)">+</button>
-      <button style="width:auto;padding:0 10px;border-radius:999px;font-size:11px" onclick="resetStoryZoom()">Fit • 9:16</button>
-      <span id="seZoomLabel">100%</span>
-    </div>
-    <div id="seFilterStrip" class="se-filter-strip" onclick="event.stopPropagation()"></div>
+    <div id="seFilterStrip" class="se-filter-strip hidden" onclick="event.stopPropagation()"></div>
   </div>
 
-  <div class="se-bottom-bar">
-    <button class="se-tool-btn" onclick="openHighlightCreator(buildCurrentStoryDraft())">⭐ Highlight</button>
-    <button id="seAudienceBtn" type="button" class="se-tool-btn" onclick="toggleStoryAudienceMode()">🌍 Followers</button>
-    <button id="publishStoryBtn" class="se-share-btn" onclick="publishStory()">Your story →</button>
+  <div class="se-bottom-bar" style="justify-content:center;gap:10px">
+    <button class="se-share-btn" style="background:#262626;color:#fff" onclick="publishStory()">Your story →</button>
+    <button class="se-share-btn" style="background:#1a5c2a;color:#fff" onclick="toggleStoryAudienceMode();publishStory()">Close Friends →</button>
+    <button class="se-tool-btn" onclick="openHighlightCreator(buildCurrentStoryDraft())">⭐</button>
   </div>
 </div>
 
