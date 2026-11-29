@@ -20,6 +20,45 @@ const configured = !Object.values(firebaseConfig).some(v => String(v).includes("
 
 // QuickGram - Cloudflare Upload - Original Quality + Fast
 const CLOUDFLARE_WORKER_URL = "https://quickgram-upload.dangerking0d.workers.dev";
+
+// ===== QUICKGRAM TOP GRADE UI - Instagram jaisa premium look =====
+function ensureTopGradeUI() {
+  if (document.getElementById('qg-top-ui')) return;
+  const st = document.createElement('style');
+  st.id = 'qg-top-ui';
+  st.textContent = `
+    :root { --qg-blue:#0095f6; --qg-pink:#ff2e63; --qg-grad:linear-gradient(135deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5); }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important; background:#fafafa !important; }
+    .post, article.post, .card { border-radius:16px !important; overflow:hidden !important; box-shadow:0 2px 12px rgba(0,0,0,0.06) !important; border:1px solid #efefef !important; background:#fff !important; margin-bottom:14px !important; }
+    .postimg img, .postimg video { border-radius:0 !important; object-fit:cover !important; }
+    .posthead { padding:10px 12px !important; }
+    .posthead b { font-size:13.5px !important; letter-spacing:.1px !important; }
+    .actions { padding:8px 10px 4px !important; gap:6px !important; }
+    .actions button { font-size:21px !important; transition:transform .12s ease !important; }
+    .actions button:active { transform:scale(1.25) !important; }
+    .caption { padding:0 12px 10px !important; font-size:13.5px !important; line-height:1.45 !important; }
+    .btn { background:var(--qg-blue) !important; color:#fff !important; border-radius:12px !important; font-weight:700 !important; padding:11px 16px !important; box-shadow:0 4px 14px rgba(0,149,246,.28) !important; border:none !important; }
+    .btn2 { border-radius:12px !important; font-weight:600 !important; padding:10px 14px !important; background:#efefef !important; border:none !important; }
+    .btn:active, .btn2:active { transform:scale(.97) !important; }
+    .field, input.field, textarea.field { border-radius:12px !important; padding:11px 12px !important; border:1px solid #dbdbdb !important; background:#fafafa !important; font-size:14px !important; }
+    .field:focus { border-color:var(--qg-blue) !important; background:#fff !important; outline:none !important; box-shadow:0 0 0 3px rgba(0,149,246,.12) !important; }
+    .tile { border-radius:10px !important; overflow:hidden !important; }
+    .tile img { transition:transform .2s ease !important; }
+    .tile:active img { transform:scale(1.05) !important; }
+    .ig-qcard, .ig-mitem { border-radius:12px !important; }
+    .ig-mitem { padding:12px 10px !important; font-size:14px !important; }
+    .ig-mitem:active { background:#f2f2f2 !important; }
+    .h-btn { width:36px !important; height:36px !important; display:grid !important; place-items:center !important; border-radius:50% !important; }
+    .h-btn:active { background:#efefef !important; }
+    #feedList { padding:6px 8px 90px !important; }
+    .qg-feed-video-wrap { border-radius:12px !important; overflow:hidden !important; }
+    .small.muted, .xs.muted { color:#8e8e8e !important; }
+    ::-webkit-scrollbar { width:0; height:0; }
+  `;
+  document.head.appendChild(st);
+}
+try { ensureTopGradeUI(); } catch (_) {}
+document.addEventListener('DOMContentLoaded', () => { try { ensureTopGradeUI(); } catch (_) {} });
 async function uploadToCloudflare(file, fileName) {
   const form = new FormData();
   form.append("file", file);
