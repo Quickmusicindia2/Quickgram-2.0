@@ -496,6 +496,36 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 .live-floating-heart{position:absolute;bottom:115px;right:24px;font-size:28px;z-index:16;pointer-events:none;animation:liveHeartRise 1.2s ease-out forwards}
 @keyframes liveHeartRise{0%{transform:translateY(0) scale(0.7);opacity:1}100%{transform:translateY(-130px) scale(1.25);opacity:0}}
 .live-active-banner{margin:10px 14px 0;padding:10px 14px;border-radius:14px;background:linear-gradient(90deg,#2b0a14,#1a1026);border:1px solid rgba(255,46,77,0.45);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer}
+.story-live-tag{position:absolute;bottom:-3px;left:50%;transform:translateX(-50%);z-index:4;background:linear-gradient(90deg,#ff0069,#c13584,#833ab4);color:#fff;font-size:9px;font-weight:900;letter-spacing:.7px;padding:1.5px 6px;border-radius:5px;border:2px solid var(--bg);box-shadow:0 2px 6px rgba(0,0,0,0.45);line-height:1.15;white-space:nowrap}
+.live-pre-tools-rail{position:absolute;top:44%;transform:translateY(-50%);left:14px;z-index:12;display:flex;flex-direction:column;gap:18px;align-items:flex-start}
+.live-pre-tools-rail.right-side{left:auto;right:14px;align-items:flex-end}
+.live-tool-row-btn{background:none;border:0;color:#fff;display:inline-flex;align-items:center;gap:10px;font-size:14px;font-weight:600;text-shadow:0 1px 6px rgba(0,0,0,0.8);cursor:pointer;padding:4px 2px}
+.live-pre-tools-rail.right-side .live-tool-row-btn{flex-direction:row-reverse}
+.live-tool-row-btn svg{filter:drop-shadow(0 1px 4px rgba(0,0,0,0.75))}
+.live-tool-dot{width:7px;height:7px;border-radius:50%;background:#0095f6;display:inline-block}
+.live-aud-pill{background:rgba(20,22,28,0.62);backdrop-filter:blur(10px);color:#fff;border:1px solid rgba(255,255,255,0.16);border-radius:999px;padding:7px 14px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.live-pre-carousel{display:flex;align-items:center;gap:12px;width:100%;overflow-x:auto;padding:4px 12px;scrollbar-width:none;justify-content:flex-start}
+.live-pre-carousel::-webkit-scrollbar{display:none}
+.live-pre-bottom-bar{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;padding:0 12px;position:relative}
+.live-filter-dock-pill{display:flex;align-items:center;justify-content:space-between;gap:12px;background:rgba(28,30,36,0.86);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,0.1);border-radius:999px;padding:9px 14px;min-width:200px;max-width:240px;color:#fff;font-size:13px;font-weight:600}
+.live-dock-flip{position:absolute;right:14px;background:none;border:0;color:#fff;width:36px;height:36px;display:grid;place-items:center;cursor:pointer}
+.live-follow-hud-btn{background:#0095f6;color:#fff;border:0;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:700;cursor:pointer;flex-shrink:0;white-space:nowrap}
+.live-follow-hud-btn.following{background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.3)}
+.live-pinned-link-chip{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,0.16);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.22);color:#fff;padding:6px 12px;border-radius:10px;font-size:12px;font-weight:700;text-decoration:none;align-self:flex-start;max-width:90%}
+.live-dark-modal{position:fixed;inset:0;background:rgba(0,0,0,0.72);z-index:88;display:none;flex-direction:column;justify-content:flex-end}
+.live-dark-modal.show{display:flex}
+.live-dark-modal.fullscreen{background:#0d0e12;justify-content:flex-start}
+.live-dark-sheet{background:#1c1d22;color:#f5f5f7;border-radius:22px 22px 0 0;padding:12px 18px calc(22px + env(safe-area-inset-bottom));border-top:1px solid #2b2c33}
+.live-sheet-handle{width:38px;height:4px;border-radius:99px;background:#484a54;margin:0 auto 14px}
+.live-radio-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;cursor:pointer}
+.live-radio-dot{width:22px;height:22px;border-radius:50%;border:2px solid #8e9099;display:grid;place-items:center;flex-shrink:0}
+.live-radio-dot.on{border-color:#fff}
+.live-radio-dot.on::after{content:'';width:10px;height:10px;border-radius:50%;background:#fff}
+.live-toggle-pill{width:46px;height:26px;border-radius:999px;background:#484a54;position:relative;cursor:pointer;border:0;transition:background .15s;flex-shrink:0}
+.live-toggle-pill.on{background:#0095f6}
+.live-toggle-pill::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
+.live-toggle-pill.on::after{transform:translateX(20px)}
+.live-cta-blue{width:100%;background:#4a5df9;color:#fff;border:0;border-radius:12px;padding:13px;font-size:14.5px;font-weight:700;cursor:pointer;margin-top:8px}
 
 .incoming-call-banner{position:fixed;top:calc(12px + env(safe-area-inset-top));left:12px;right:12px;z-index:80;background:#151b26;border:1.5px solid #3c5070;border-radius:20px;padding:14px 16px;color:#fff;display:none;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 14px 36px rgba(0,0,0,0.82)}
 .incoming-call-banner.show{display:flex}
@@ -1044,23 +1074,197 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 </div></div>
 
 <div id="liveModal" class="live-studio-screen">
-  <div class="live-video-wrap">
+  <div class="live-video-wrap" style="border-radius:20px">
     <video id="livePreCamVideo" class="live-video-el mirrored" autoplay playsinline muted></video>
     <div id="livePreGlowLayer" class="live-beauty-glow"></div>
+    <div id="livePreColorLayer" style="position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;transition:all .2s"></div>
   </div>
+
   <div class="live-top-hud">
-    <button type="button" class="live-ico-btn" onclick="closeLiveModal()" title="Close" aria-label="Close">✕</button>
-    <input id="liveTitleInput" class="live-title-pill-inp" maxlength="80" placeholder="Add a Live title...">
-    <button type="button" class="live-ico-btn" onclick="flipLivePreCamera()" title="Flip Camera" aria-label="Flip Camera">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+    <button type="button" class="h-btn" style="color:#fff" onclick="closeLiveModal()" title="Close" aria-label="Close">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+    <span style="width:1px"></span>
+    <button type="button" class="h-btn" style="color:#fff" onclick="openLiveCameraSettings()" title="Camera settings" aria-label="Camera settings">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
     </button>
   </div>
-  <div class="live-bottom-hud" style="align-items:center;gap:14px">
-    <div id="livePreFilterLabel" class="xs" style="background:rgba(0,0,0,0.55);padding:4px 12px;border-radius:999px;font-weight:700">✨ Filter: Normal</div>
-    <div id="livePreFilterStrip" class="live-filter-tray" style="width:100%"></div>
-    <button id="goLiveStartBtn" type="button" class="live-shutter-ring" onclick="startLiveBroadcast()" title="Go Live Now">
-      <div class="live-shutter-core">LIVE</div>
+
+  <!-- Movable Left / Right Instagram Camera Tools Rail -->
+  <div id="livePreToolsRail" class="live-pre-tools-rail">
+    <button type="button" class="live-tool-row-btn" onclick="openLiveLinksModal()">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      <span>Link</span>
+      <span id="liveLinkActiveDot" class="live-tool-dot hidden"></span>
     </button>
+    <button type="button" class="live-tool-row-btn" onclick="openLiveDetailsModal()">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="11" x2="15" y2="11"/><line x1="4" y1="16" x2="18" y2="16"/><line x1="4" y1="21" x2="12" y2="21"/></svg>
+      <span>Details</span>
+      <span id="liveDetailsActiveDot" class="live-tool-dot hidden"></span>
+    </button>
+  </div>
+
+  <div class="live-bottom-hud" style="align-items:center;gap:12px">
+    <button id="liveAudPillBtn" type="button" class="live-aud-pill" onclick="openLiveAudienceModal()">
+      <span id="liveAudPillIcon">🌐</span>
+      <span id="liveAudPillLabel">Everyone</span>
+      <span style="font-size:11px;opacity:.85">▾</span>
+    </button>
+
+    <div style="display:flex;align-items:center;gap:10px;width:100%;padding:0 6px">
+      <button id="goLiveStartBtn" type="button" class="live-shutter-ring" style="flex-shrink:0" onclick="startLiveBroadcast()" title="Go Live Now">
+        <div class="live-shutter-core" style="background:#fff;color:#111">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="2.2" fill="#111"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
+        </div>
+      </button>
+      <div id="livePreFilterStrip" class="live-pre-carousel" style="flex:1"></div>
+    </div>
+
+    <div class="live-pre-bottom-bar">
+      <div class="live-filter-dock-pill">
+        <span style="opacity:.75">🔖</span>
+        <span id="livePreFilterLabel" style="flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Normal</span>
+        <button type="button" style="background:none;border:0;color:#ccc;font-size:15px;cursor:pointer;padding:0;line-height:1" onclick="selectLiveFilter('normal')" title="Clear filter">⊗</button>
+      </div>
+      <button type="button" class="live-dock-flip" onclick="flipLivePreCamera()" title="Flip Camera" aria-label="Flip Camera">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Camera Settings Screen (Screenshot 2) -->
+<div id="liveCamSettingsModal" class="live-dark-modal fullscreen">
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:calc(14px + env(safe-area-inset-top)) 18px 14px;border-bottom:1px solid #1e2028">
+    <b style="font-size:19px;color:#fff">Camera settings</b>
+    <button type="button" style="background:none;border:0;color:#4a8eff;font-size:15px;font-weight:700;cursor:pointer" onclick="$('liveCamSettingsModal').classList.remove('show')">Done</button>
+  </div>
+  <div style="padding:10px 18px;overflow-y:auto;flex:1">
+    <div class="live-radio-row" onclick="$('liveCamSettingsModal').classList.remove('show');closeLiveModal();openCreateStory()">
+      <span style="font-size:15px;color:#fff">Story</span><span style="color:#8e9099;font-size:18px">›</span>
+    </div>
+    <div class="live-radio-row" onclick="$('liveCamSettingsModal').classList.remove('show');closeLiveModal();openUnifiedStudio('reel')">
+      <span style="font-size:15px;color:#fff">Reels</span><span style="color:#8e9099;font-size:18px">›</span>
+    </div>
+    <div class="live-radio-row" onclick="$('liveCamSettingsModal').classList.remove('show')">
+      <span style="font-size:15px;color:#fff">Live</span><span style="color:#8e9099;font-size:18px">›</span>
+    </div>
+    <div style="border-top:1px solid #22242c;margin:10px 0 14px;padding-top:14px">
+      <b style="font-size:15.5px;color:#fff;display:block;margin-bottom:8px">Controls</b>
+      <div class="live-radio-row" onclick="toggleCamSettingFront()">
+        <span style="font-size:14.5px;color:#e5e5ea">Always start on front camera</span>
+        <button type="button" id="camSettingFrontToggle" class="live-toggle-pill on"></button>
+      </div>
+    </div>
+    <div style="padding-top:6px">
+      <b style="font-size:15.5px;color:#fff;display:block;margin-bottom:4px">Camera tools</b>
+      <div class="xs" style="color:#8e9099;margin-bottom:8px">Choose which side of the screen you want your camera toolbar to be on.</div>
+      <div class="live-radio-row" onclick="setCamSettingToolsSide('left')">
+        <span style="font-size:15px;color:#e5e5ea">Left side</span>
+        <span id="camSideRadioLeft" class="live-radio-dot on"></span>
+      </div>
+      <div class="live-radio-row" onclick="setCamSettingToolsSide('right')">
+        <span style="font-size:15px;color:#e5e5ea">Right side</span>
+        <span id="camSideRadioRight" class="live-radio-dot"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Live Details Bottom Sheet (Screenshot 3) -->
+<div id="liveDetailsModal" class="live-dark-modal" onclick="if(event.target===this)this.classList.remove('show')">
+  <div class="live-dark-sheet">
+    <div class="live-sheet-handle"></div>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+      <div id="liveDetailsAvatar" style="width:40px;height:40px;border-radius:50%;overflow:hidden;background:#333;display:grid;place-items:center;font-weight:700;flex-shrink:0">Q</div>
+      <input id="liveTitleInput" style="flex:1;background:transparent;border:0;color:#fff;font-size:15px;outline:none" maxlength="80" placeholder="Add a title...">
+    </div>
+    <div style="border-top:1px solid #2b2c33;padding:12px 0">
+      <div style="display:flex;align-items:center;justify-content:space-between;cursor:pointer" onclick="$('liveBrandRow').classList.toggle('hidden')">
+        <div>
+          <b style="font-size:14.5px;display:block;color:#fff">Add brand partners</b>
+          <span class="xs" style="color:#9a9ca6">Branded content</span>
+        </div>
+        <span style="color:#9a9ca6;font-size:18px">›</span>
+      </div>
+      <div id="liveBrandRow" class="hidden" style="margin-top:8px">
+        <input id="liveBrandPartnerInput" style="width:100%;background:#131418;border:1px solid #30323c;border-radius:10px;padding:9px 12px;color:#fff;font-size:13px" maxlength="40" placeholder="Brand partner (@username)">
+      </div>
+    </div>
+    <div class="xs" style="color:#9a9ca6;margin:4px 0 10px">Your followers and anyone watching will see this title.</div>
+    <button type="button" class="live-cta-blue" onclick="saveLiveDetailsSheet()">Add details</button>
+  </div>
+</div>
+
+<!-- Live Links Screen (Screenshot 4) -->
+<div id="liveLinksModal" class="live-dark-modal fullscreen">
+  <div style="display:flex;align-items:center;gap:14px;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;border-bottom:1px solid #1e2028">
+    <button type="button" class="h-btn" style="color:#fff" onclick="$('liveLinksModal').classList.remove('show')">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+    </button>
+    <b style="font-size:18px;color:#fff">Links</b>
+  </div>
+  <div style="padding:16px 18px;flex:1;overflow-y:auto">
+    <p class="small" style="color:#9a9ca6;margin:0 0 16px;line-height:1.45">Add a link to your live video for viewers to make a purchase or find more information. Visible to everyone watching.</p>
+    <div class="live-radio-row" onclick="selectLiveLinkType('url')">
+      <div style="display:flex;align-items:center;gap:14px">
+        <span style="font-size:20px">🔗</span>
+        <div><b style="display:block;font-size:15px">Link</b><span class="xs" style="color:#9a9ca6">Add a URL</span></div>
+      </div>
+      <span id="liveLinkRadUrl" class="live-radio-dot"></span>
+    </div>
+    <div id="liveLinkUrlWrap" class="hidden" style="margin:0 0 10px 34px">
+      <input id="liveLinkUrlInp" type="url" style="width:100%;background:#181920;border:1px solid #30323c;border-radius:10px;padding:10px 12px;color:#fff;font-size:13.5px" placeholder="https://example.com">
+    </div>
+    <div class="live-radio-row" onclick="selectLiveLinkType('whatsapp')">
+      <div style="display:flex;align-items:center;gap:14px">
+        <span style="font-size:20px">💬</span>
+        <div><b style="display:block;font-size:15px">WhatsApp link</b><span class="xs" style="color:#9a9ca6">Add a WhatsApp number</span></div>
+      </div>
+      <span id="liveLinkRadWa" class="live-radio-dot"></span>
+    </div>
+    <div id="liveLinkWaWrap" class="hidden" style="margin:0 0 10px 34px">
+      <input id="liveLinkWaInp" type="tel" style="width:100%;background:#181920;border:1px solid #30323c;border-radius:10px;padding:10px 12px;color:#fff;font-size:13.5px" placeholder="e.g. 919876543210">
+    </div>
+    <div class="live-radio-row" onclick="selectLiveLinkType('none')">
+      <div style="display:flex;align-items:center;gap:14px">
+        <span style="font-size:20px">⊗</span>
+        <div><b style="display:block;font-size:15px">No link</b></div>
+      </div>
+      <span id="liveLinkRadNone" class="live-radio-dot on"></span>
+    </div>
+  </div>
+  <div style="padding:12px 18px calc(16px + env(safe-area-inset-bottom))">
+    <button type="button" class="live-cta-blue" style="margin:0" onclick="confirmLiveLinkSelection()">Confirm</button>
+  </div>
+</div>
+
+<!-- Live Audience Selector Sheet (Everyone / Close Friends / Practice) -->
+<div id="liveAudienceModal" class="live-dark-modal" onclick="if(event.target===this)this.classList.remove('show')">
+  <div class="live-dark-sheet">
+    <div class="live-sheet-handle"></div>
+    <b style="font-size:16px;display:block;text-align:center;margin-bottom:10px">Who can watch your Live</b>
+    <div class="live-radio-row" onclick="setLiveAudienceMode('everyone')">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span style="font-size:21px">🌐</span>
+        <div><b style="display:block;font-size:14.5px">Everyone</b><span class="xs" style="color:#9a9ca6">All your followers &amp; visitors can watch &amp; chat</span></div>
+      </div>
+      <span id="liveAudRadEveryone" class="live-radio-dot on"></span>
+    </div>
+    <div class="live-radio-row" onclick="setLiveAudienceMode('close_friends')">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span style="font-size:21px">⭐</span>
+        <div><b style="display:block;font-size:14.5px">Close Friends</b><span class="xs" style="color:#9a9ca6">Only people in your Close Friends list</span></div>
+      </div>
+      <span id="liveAudRadCf" class="live-radio-dot"></span>
+    </div>
+    <div class="live-radio-row" onclick="setLiveAudienceMode('practice')">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span style="font-size:21px">🔒</span>
+        <div><b style="display:block;font-size:14.5px">Practice</b><span class="xs" style="color:#9a9ca6">Go live privately by yourself to test filters &amp; video</span></div>
+      </div>
+      <span id="liveAudRadPractice" class="live-radio-dot"></span>
+    </div>
   </div>
 </div>
 
@@ -1077,9 +1281,10 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 
   <div class="live-top-hud">
     <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0">
-      <span class="live-pill-badge">LIVE</span>
+      <span id="liveTopPillBadge" class="live-pill-badge">LIVE</span>
       <span id="liveViewerCountBadge" class="live-viewer-pill">👁 1</span>
       <b id="liveHostNameHud" style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">Host</b>
+      <button id="liveFollowHostBtn" type="button" class="live-follow-hud-btn hidden" onclick="toggleFollowLiveHost()">Follow</button>
     </div>
     <button id="liveEndOrLeaveBtn" type="button" class="live-end-btn" style="flex-shrink:0" onclick="stopOrLeaveLiveStream()">End</button>
   </div>
@@ -1099,6 +1304,8 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 
   <div class="live-bottom-hud">
     <div id="liveActiveFilterStrip" class="live-filter-tray hidden"></div>
+    <a id="livePinnedLinkChip" class="live-pinned-link-chip hidden" target="_blank" rel="noopener"></a>
+    <div id="liveBrandHudTag" class="xs hidden" style="color:#d1d5db;font-weight:700"></div>
     <div id="liveTopicLabel" class="small" style="font-weight:700;color:#f3f4f6"></div>
     <div id="liveChatMessagesList" class="live-chat-feed"></div>
     <div class="live-chat-row">
@@ -1108,6 +1315,57 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
       </button>
       <button type="button" class="live-ico-btn" style="background:rgba(255,46,77,0.38)" onclick="sendLiveHeartReaction()" title="Send Heart">❤️</button>
     </div>
+  </div>
+</div>
+
+<!-- End Live Confirmation Sheet -->
+<div id="liveEndConfirmModal" class="live-dark-modal" onclick="if(event.target===this)this.classList.remove('show')">
+  <div class="live-dark-sheet" style="text-align:center">
+    <div class="live-sheet-handle"></div>
+    <b style="font-size:17px;display:block;margin-bottom:6px">End your live video?</b>
+    <p class="small" style="color:#9a9ca6;margin:0 0 16px">Viewers will be disconnected and you'll see a summary of how many people watched and your broadcast duration.</p>
+    <button type="button" class="live-cta-blue" style="background:#ff2e4d;margin:0 0 10px" onclick="confirmHostEndLiveNow()">End live video</button>
+    <button type="button" class="live-cta-blue" style="background:#262830;margin:0" onclick="$('liveEndConfirmModal').classList.remove('show')">Cancel</button>
+  </div>
+</div>
+
+<!-- Post-Live Summary Preview Screen -->
+<div id="liveEndSummaryModal" class="live-dark-modal fullscreen" style="z-index:90">
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:calc(14px + env(safe-area-inset-top)) 18px 14px;border-bottom:1px solid #1e2028">
+    <span style="width:24px"></span>
+    <b style="font-size:16px;color:#fff">Live Video Ended</b>
+    <button type="button" class="h-btn" style="color:#fff" onclick="closeLiveSummaryModal()">✕</button>
+  </div>
+  <div style="flex:1;overflow-y:auto;padding:24px 18px;display:flex;flex-direction:column;align-items:center;gap:18px">
+    <div style="text-align:center">
+      <div id="liveSumAvatar" style="width:76px;height:76px;border-radius:50%;overflow:hidden;margin:0 auto 10px;border:3px solid #ff0069;background:#222;display:grid;place-items:center;font-size:26px;font-weight:800">Q</div>
+      <b id="liveSumHostTitle" style="font-size:19px;display:block;color:#fff">Your Live Broadcast</b>
+      <span id="liveSumTopic" class="small" style="color:#9a9ca6;display:block;margin-top:4px"></span>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%;max-width:380px">
+      <div style="background:#181a20;border:1px solid #262933;border-radius:16px;padding:16px 14px;text-align:center">
+        <div class="xs" style="color:#9a9ca6;margin-bottom:6px">Total Viewers</div>
+        <b id="liveSumViewers" style="font-size:26px;color:#fff;display:block">0</b>
+        <span class="xs" style="color:#4da6ff">people watched</span>
+      </div>
+      <div style="background:#181a20;border:1px solid #262933;border-radius:16px;padding:16px 14px;text-align:center">
+        <div class="xs" style="color:#9a9ca6;margin-bottom:6px">Live Duration</div>
+        <b id="liveSumDuration" style="font-size:24px;color:#fff;display:block">00m 00s</b>
+        <span class="xs" style="color:#34c759">broadcast time</span>
+      </div>
+      <div style="background:#181a20;border:1px solid #262933;border-radius:16px;padding:14px;text-align:center">
+        <div class="xs" style="color:#9a9ca6;margin-bottom:4px">Comments</div>
+        <b id="liveSumComments" style="font-size:22px;color:#fff">0</b>
+      </div>
+      <div style="background:#181a20;border:1px solid #262933;border-radius:16px;padding:14px;text-align:center">
+        <div class="xs" style="color:#9a9ca6;margin-bottom:4px">Hearts</div>
+        <b id="liveSumHearts" style="font-size:22px;color:#ff3b30">0</b>
+      </div>
+    </div>
+  </div>
+  <div style="padding:12px 18px calc(20px + env(safe-area-inset-bottom))">
+    <button type="button" class="live-cta-blue" style="margin:0" onclick="closeLiveSummaryModal()">Done</button>
   </div>
 </div>
 

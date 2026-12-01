@@ -567,6 +567,13 @@ window.handleQuickgramBackButton = () => {
     $('qgIncomingFull').classList.remove('show');
     return;
   }
+  for (const mid of ['liveEndSummaryModal', 'liveEndConfirmModal', 'liveLinksModal', 'liveDetailsModal', 'liveAudienceModal', 'liveCamSettingsModal']) {
+    if ($(mid)?.classList.contains('show')) {
+      if (mid === 'liveEndSummaryModal') window.closeLiveSummaryModal();
+      else $(mid).classList.remove('show');
+      return;
+    }
+  }
   if ($('liveStudioModal')?.classList.contains('show')) {
     stopOrLeaveLiveStream();
     return;
@@ -1402,7 +1409,19 @@ function renderStoriesBar() {
   if (!bar || !user) return;
   const seenStoryIds = getStorySeenSet();
   const groups = Array.isArray(groupedStoryUsers) ? groupedStoryUsers : [];
-  if (!groups.length) return;
+  const liveList = Array.isArray(window.activeLiveStreamsList) ? window.activeLiveStreamsList : [];
+  if (!groups.length && !liveList.length) return;
+
+  const liveHtml = liveList.map(ls => `
+    <div class="story" onclick="watchLiveBroadcast('${esc(ls.id)}')">
+      <div class="story-ring-wrap">
+        <div class="story-ring-neon">
+          <div class="story-inner-white">${avatarHtml(ls.hostPhoto || '', ls.hostName || 'Live', 'bubble')}</div>
+        </div>
+        <div class="story-live-tag">${ls.audience === 'practice' ? 'TEST' : 'LIVE'}</div>
+      </div>
+      <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700">${esc(ls.hostName || 'Live')}</div>
+    </div>`).join('');
 
   bar.innerHTML = groups.map((grp, gIdx) => {
     const isMe = grp.authorId === user.uid;
@@ -1424,7 +1443,7 @@ function renderStoriesBar() {
         ${plusBadge}
       </div>
       <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(isMe ? 'Your story' : grp.authorName)}</div>
-    </div>`;
+    </div>` + (gIdx === 0 ? liveHtml : '');
   }).join('');
 }
 
@@ -7841,21 +7860,26 @@ window.saveEditedPost = async () => {
 };
 
 const LIVE_FILTERS = [
-  { key: 'normal', name: 'Normal', icon: '⚪', css: 'none', glow: false },
-  { key: 'beauty', name: 'Soft Glow', icon: '✨', css: 'brightness(1.09) contrast(0.94) saturate(1.1) blur(0.45px)', glow: true },
-  { key: 'smooth', name: 'Skin Smooth', icon: '🌸', css: 'brightness(1.07) contrast(0.9) saturate(1.06) blur(0.85px)', glow: true },
-  { key: 'paris', name: 'Paris', icon: '🗼', css: 'brightness(1.12) contrast(0.93) saturate(1.18)', glow: false },
-  { key: 'warm', name: 'Sunset', icon: '🌅', css: 'sepia(0.18) saturate(1.32) brightness(1.06) hue-rotate(-6deg)', glow: false },
-  { key: 'vintage', name: 'Retro', icon: '🎞️', css: 'sepia(0.32) contrast(1.08) brightness(0.96)', glow: false },
-  { key: 'neon', name: 'Cool Neon', icon: '💎', css: 'hue-rotate(14deg) saturate(1.38) contrast(1.1)', glow: false },
-  { key: 'noir', name: 'B&W', icon: '🖤', css: 'grayscale(1) contrast(1.22) brightness(1.04)', glow: false },
-  { key: 'blur', name: 'Privacy Blur', icon: '🌫️', css: 'blur(9px) brightness(1.02)', glow: false }
+  { key: 'normal', name: 'Normal', icon: '⚪', css: 'none', glow: false, tint: '' },
+  { key: 'pleasant', name: 'Pleasant ×1', icon: '🌿', css: 'brightness(1.06) contrast(1.05) saturate(1.22)', glow: true, tint: 'rgba(120,220,180,0.08)' },
+  { key: 'beauty', name: 'Soft Glow', icon: '✨', css: 'brightness(1.1) contrast(0.94) saturate(1.12) blur(0.4px)', glow: true, tint: 'rgba(255,220,190,0.1)' },
+  { key: 'smooth', name: 'Skin Smooth', icon: '🌸', css: 'brightness(1.08) contrast(0.9) saturate(1.06) blur(0.8px)', glow: true, tint: 'rgba(255,195,215,0.09)' },
+  { key: 'paris', name: 'Paris', icon: '🗼', css: 'brightness(1.12) contrast(0.94) saturate(1.2)', glow: false, tint: 'rgba(255,210,180,0.1)' },
+  { key: 'warm', name: 'Golden', icon: '🌅', css: 'sepia(0.22) saturate(1.36) brightness(1.06) hue-rotate(-6deg)', glow: false, tint: 'rgba(255,165,80,0.12)' },
+  { key: 'tropic', name: 'Tropic', icon: '🌴', css: 'contrast(1.08) saturate(1.42) hue-rotate(6deg)', glow: false, tint: 'rgba(0,210,180,0.08)' },
+  { key: 'cinema', name: 'Cinema', icon: '🎬', css: 'contrast(1.22) saturate(0.92) hue-rotate(-10deg)', glow: false, tint: 'rgba(20,90,120,0.14)' },
+  { key: 'rose', name: 'Rose', icon: '🌹', css: 'saturate(1.25) brightness(1.05) hue-rotate(-14deg)', glow: true, tint: 'rgba(255,80,140,0.1)' },
+  { key: 'neon', name: 'Neon', icon: '💎', css: 'hue-rotate(18deg) saturate(1.45) contrast(1.12)', glow: false, tint: 'rgba(90,120,255,0.12)' },
+  { key: 'noir', name: 'B&W', icon: '🖤', css: 'grayscale(1) contrast(1.24) brightness(1.04)', glow: false, tint: '' },
+  { key: 'blur', name: 'Blur', icon: '🌫️', css: 'blur(9px) brightness(1.02)', glow: false, tint: '' }
 ];
 
+window.activeLiveStreamsList = [];
 let activeLiveStreamId = null;
+let activeLiveHostId = '';
 let activeLiveIsHost = false;
 let activeLiveStreamObj = null;
-let liveFacingMode = 'user';
+let liveFacingMode = localStorage.getItem('qg_cam_always_front') === '0' ? 'environment' : 'user';
 let liveMicOn = true;
 let liveCamOn = true;
 let liveDocUnsub = null;
@@ -7868,8 +7892,126 @@ let liveViewerCandQueue = [];
 let liveViewerAddedHostCands = 0;
 const liveHostPeerConns = new Map();
 let lastLiveHeartTs = 0;
+let liveHeartbeatTimer = null;
+let liveFeedFreshnessTimer = null;
+let liveSessionStartedAtMs = 0;
+let liveSessionHeartCount = 0;
+let liveSessionCommentCount = 0;
+let liveSessionMeta = {};
+const liveSessionPeakViewers = new Set();
+let liveCachedSnapshots = [];
 let activeLiveFilterKey = 'normal';
 let livePrePreviewStream = null;
+let liveAudienceMode = 'everyone';
+let liveDetailsState = { title: '', brandPartner: '' };
+let liveLinkState = { type: 'none', url: '' };
+let liveDraftLinkType = 'none';
+let liveCamAlwaysFront = localStorage.getItem('qg_cam_always_front') !== '0';
+let liveCamToolsSide = localStorage.getItem('qg_cam_tools_side') || 'left';
+
+function applyLiveCameraSettingsToDom() {
+  $('livePreToolsRail')?.classList.toggle('right-side', liveCamToolsSide === 'right');
+  $('camSettingFrontToggle')?.classList.toggle('on', !!liveCamAlwaysFront);
+  $('camSideRadioLeft')?.classList.toggle('on', liveCamToolsSide === 'left');
+  $('camSideRadioRight')?.classList.toggle('on', liveCamToolsSide === 'right');
+}
+
+window.openLiveCameraSettings = () => {
+  applyLiveCameraSettingsToDom();
+  $('liveCamSettingsModal')?.classList.add('show');
+};
+
+window.toggleCamSettingFront = () => {
+  liveCamAlwaysFront = !liveCamAlwaysFront;
+  localStorage.setItem('qg_cam_always_front', liveCamAlwaysFront ? '1' : '0');
+  applyLiveCameraSettingsToDom();
+};
+
+window.setCamSettingToolsSide = (side) => {
+  liveCamToolsSide = side === 'right' ? 'right' : 'left';
+  localStorage.setItem('qg_cam_tools_side', liveCamToolsSide);
+  applyLiveCameraSettingsToDom();
+};
+
+window.openLiveDetailsModal = async () => {
+  if ($('liveTitleInput')) $('liveTitleInput').value = liveDetailsState.title || '';
+  if ($('liveBrandPartnerInput')) $('liveBrandPartnerInput').value = liveDetailsState.brandPartner || '';
+  const av = $('liveDetailsAvatar');
+  if (av && user) {
+    let p = user.photoURL || '', n = user.displayName || 'Q';
+    try {
+      const s = await getDoc(doc(db, 'users', user.uid));
+      if (s.exists()) { p = s.data().photoURL || p; n = s.data().displayName || n; }
+    } catch (_) {}
+    av.innerHTML = p ? `<img src="${esc(p)}" style="width:100%;height:100%;object-fit:cover">` : esc(n.slice(0, 1).toUpperCase());
+  }
+  $('liveDetailsModal')?.classList.add('show');
+};
+
+window.saveLiveDetailsSheet = () => {
+  liveDetailsState.title = ($('liveTitleInput')?.value || '').trim();
+  liveDetailsState.brandPartner = ($('liveBrandPartnerInput')?.value || '').trim();
+  $('liveDetailsActiveDot')?.classList.toggle('hidden', !liveDetailsState.title && !liveDetailsState.brandPartner);
+  $('liveDetailsModal')?.classList.remove('show');
+  if (typeof window.qgToast === 'function' && (liveDetailsState.title || liveDetailsState.brandPartner)) {
+    window.qgToast('Live details added ✓');
+  }
+};
+
+window.openLiveLinksModal = () => {
+  liveDraftLinkType = liveLinkState.type || 'none';
+  selectLiveLinkType(liveDraftLinkType);
+  if (liveLinkState.type === 'url' && $('liveLinkUrlInp')) $('liveLinkUrlInp').value = liveLinkState.url || '';
+  if (liveLinkState.type === 'whatsapp' && $('liveLinkWaInp')) $('liveLinkWaInp').value = liveLinkState.rawPhone || '';
+  $('liveLinksModal')?.classList.add('show');
+};
+
+window.selectLiveLinkType = (t) => {
+  liveDraftLinkType = t || 'none';
+  $('liveLinkRadUrl')?.classList.toggle('on', liveDraftLinkType === 'url');
+  $('liveLinkRadWa')?.classList.toggle('on', liveDraftLinkType === 'whatsapp');
+  $('liveLinkRadNone')?.classList.toggle('on', liveDraftLinkType === 'none');
+  $('liveLinkUrlWrap')?.classList.toggle('hidden', liveDraftLinkType !== 'url');
+  $('liveLinkWaWrap')?.classList.toggle('hidden', liveDraftLinkType !== 'whatsapp');
+};
+
+window.confirmLiveLinkSelection = () => {
+  if (liveDraftLinkType === 'url') {
+    let val = ($('liveLinkUrlInp')?.value || '').trim();
+    if (!val) { alert('Please enter a URL.'); return; }
+    if (!/^https?:\/\//i.test(val)) val = 'https://' + val;
+    liveLinkState = { type: 'url', url: val, rawPhone: '' };
+  } else if (liveDraftLinkType === 'whatsapp') {
+    const raw = ($('liveLinkWaInp')?.value || '').replace(/[^0-9]/g, '');
+    if (!raw || raw.length < 7) { alert('Please enter a valid WhatsApp number with country code.'); return; }
+    liveLinkState = { type: 'whatsapp', url: `https://wa.me/${raw}`, rawPhone: raw };
+  } else {
+    liveLinkState = { type: 'none', url: '', rawPhone: '' };
+  }
+  $('liveLinkActiveDot')?.classList.toggle('hidden', liveLinkState.type === 'none');
+  $('liveLinksModal')?.classList.remove('show');
+  if (typeof window.qgToast === 'function' && liveLinkState.type !== 'none') window.qgToast('Live link attached ✓');
+};
+
+window.openLiveAudienceModal = () => {
+  $('liveAudRadEveryone')?.classList.toggle('on', liveAudienceMode === 'everyone');
+  $('liveAudRadCf')?.classList.toggle('on', liveAudienceMode === 'close_friends');
+  $('liveAudRadPractice')?.classList.toggle('on', liveAudienceMode === 'practice');
+  $('liveAudienceModal')?.classList.add('show');
+};
+
+window.setLiveAudienceMode = (mode) => {
+  liveAudienceMode = mode === 'close_friends' ? 'close_friends' : (mode === 'practice' ? 'practice' : 'everyone');
+  const map = {
+    everyone: { icon: '🌐', label: 'Everyone' },
+    close_friends: { icon: '⭐', label: 'Close Friends' },
+    practice: { icon: '🔒', label: 'Practice' }
+  };
+  const cfg = map[liveAudienceMode];
+  if ($('liveAudPillIcon')) $('liveAudPillIcon').textContent = cfg.icon;
+  if ($('liveAudPillLabel')) $('liveAudPillLabel').textContent = cfg.label;
+  $('liveAudienceModal')?.classList.remove('show');
+};
 
 function spawnFloatingLiveHeart(emoji = '❤️') {
   const studio = $('liveStudioModal');
@@ -7885,7 +8027,7 @@ function spawnFloatingLiveHeart(emoji = '❤️') {
 function renderLiveFilterStrips() {
   const html = LIVE_FILTERS.map(f => `
     <button type="button" class="live-f-chip ${f.key === activeLiveFilterKey ? 'active' : ''}" onclick="selectLiveFilter('${f.key}')">
-      <div class="live-f-orb">${f.icon}</div>
+      <div class="live-f-orb" style="${f.tint ? 'background:' + f.tint + ';border-color:rgba(255,255,255,0.65)' : ''}">${f.icon}</div>
       <span class="live-f-name">${esc(f.name)}</span>
     </button>
   `).join('');
@@ -7901,8 +8043,13 @@ function applyActiveLiveFilterToDom() {
   [$('livePreGlowLayer'), $('liveActiveGlowLayer')].forEach(g => {
     if (g) g.classList.toggle('active', !!f.glow);
   });
+  const col = $('livePreColorLayer');
+  if (col) {
+    col.style.background = f.tint || 'transparent';
+    col.style.opacity = f.tint ? '1' : '0';
+  }
   const lbl = $('livePreFilterLabel');
-  if (lbl) lbl.textContent = `✨ Filter: ${f.name}`;
+  if (lbl) lbl.textContent = f.name;
   renderLiveFilterStrips();
 }
 
@@ -8198,17 +8345,100 @@ async function startViewerWebRtcPeer(streamId) {
   }
 }
 
+async function syncLiveFollowButton(hostId) {
+  const fBtn = $('liveFollowHostBtn');
+  if (!fBtn || !user || !hostId || hostId === user.uid) {
+    fBtn?.classList.add('hidden');
+    return;
+  }
+  fBtn.classList.remove('hidden');
+  try {
+    const fSnap = await getDoc(doc(db, 'users', user.uid, 'following', hostId));
+    const isF = fSnap.exists();
+    fBtn.textContent = isF ? 'Following' : 'Follow';
+    fBtn.classList.toggle('following', isF);
+  } catch (_) {}
+}
+
+window.toggleFollowLiveHost = async () => {
+  if (!user || !activeLiveHostId || activeLiveHostId === user.uid) return;
+  const fBtn = $('liveFollowHostBtn');
+  if (!fBtn) return;
+  fBtn.disabled = true;
+  try {
+    const fRef = doc(db, 'users', user.uid, 'following', activeLiveHostId);
+    const revRef = doc(db, 'users', activeLiveHostId, 'followers', user.uid);
+    const ex = await getDoc(fRef);
+    if (ex.exists()) {
+      await deleteDoc(fRef);
+      await deleteDoc(revRef).catch(() => {});
+      fBtn.textContent = 'Follow';
+      fBtn.classList.remove('following');
+    } else {
+      await setDoc(fRef, { uid: activeLiveHostId, createdAt: serverTimestamp() });
+      await setDoc(revRef, { uid: user.uid, createdAt: serverTimestamp() }).catch(() => {});
+      fBtn.textContent = 'Following';
+      fBtn.classList.add('following');
+    }
+    loadProfile();
+  } catch (_) {}
+  finally { fBtn.disabled = false; }
+};
+
+function applyLiveMetaToStudioHud(d = {}) {
+  const pill = $('liveTopPillBadge');
+  if (pill) pill.textContent = d.audience === 'practice' ? 'PRACTICE' : 'LIVE';
+  if ($('liveTopicLabel')) $('liveTopicLabel').textContent = d.title ? `🎬 ${d.title}` : '';
+  const brandEl = $('liveBrandHudTag');
+  if (brandEl) {
+    brandEl.textContent = d.brandPartner ? `🤝 Paid partnership with ${d.brandPartner}` : '';
+    brandEl.classList.toggle('hidden', !d.brandPartner);
+  }
+  const linkEl = $('livePinnedLinkChip');
+  if (linkEl) {
+    if (d.linkUrl) {
+      linkEl.href = d.linkUrl;
+      linkEl.innerHTML = d.linkType === 'whatsapp'
+        ? `<span>💬</span><span>Chat on WhatsApp ↗</span>`
+        : `<span>🔗</span><span>${esc(d.linkUrl.replace(/^https?:\/\//i, '').slice(0, 32))} ↗</span>`;
+      linkEl.classList.remove('hidden');
+    } else {
+      linkEl.classList.add('hidden');
+    }
+  }
+}
+
 function subscribeToLiveRoom(streamId, isHost, initialMeta = {}) {
   if (liveDocUnsub) { liveDocUnsub(); liveDocUnsub = null; }
   if (liveCommentsUnsub) { liveCommentsUnsub(); liveCommentsUnsub = null; }
 
   activeLiveStreamId = streamId;
+  activeLiveHostId = initialMeta.hostId || '';
   activeLiveIsHost = isHost;
+  liveSessionStartedAtMs = initialMeta.startedAtMs || Date.now();
+  liveSessionHeartCount = 0;
+  liveSessionCommentCount = 0;
+  liveSessionMeta = { ...initialMeta };
+  liveSessionPeakViewers.clear();
+  (initialMeta.viewers || []).forEach(v => { if (v && v !== activeLiveHostId) liveSessionPeakViewers.add(v); });
+
+  if (liveHeartbeatTimer) { clearInterval(liveHeartbeatTimer); liveHeartbeatTimer = null; }
+  if (isHost) {
+    liveHeartbeatTimer = setInterval(() => {
+      if (!activeLiveStreamId || !activeLiveIsHost) return;
+      const camLive = !!(liveCamOn && activeLiveStreamObj?.getVideoTracks().some(t => t.enabled && t.readyState === 'live'));
+      updateDoc(doc(db, 'liveStreams', activeLiveStreamId), {
+        lastHeartbeatMs: Date.now(),
+        camActive: camLive
+      }).catch(() => {});
+    }, 10000);
+  }
 
   $('liveStudioModal')?.classList.add('show');
   $('liveHostNameHud').textContent = initialMeta.hostName || 'Live Host';
-  $('liveTopicLabel').textContent = initialMeta.title ? `🎬 ${initialMeta.title}` : '';
   $('liveViewerCountBadge').textContent = `👁 ${Math.max(1, (initialMeta.viewers || []).length || 1)}`;
+  applyLiveMetaToStudioHud(initialMeta);
+  syncLiveFollowButton(activeLiveHostId);
   if ($('liveEndOrLeaveBtn')) {
     $('liveEndOrLeaveBtn').textContent = isHost ? 'End Live' : 'Leave';
   }
@@ -8240,10 +8470,18 @@ function subscribeToLiveRoom(streamId, isHost, initialMeta = {}) {
       return;
     }
     const d = snap.data();
+    liveSessionMeta = { ...liveSessionMeta, ...d };
+    if (d.hostId && !activeLiveHostId) {
+      activeLiveHostId = d.hostId;
+      syncLiveFollowButton(d.hostId);
+    }
+    if (Array.isArray(d.viewers)) {
+      d.viewers.forEach(v => { if (v && v !== (d.hostId || activeLiveHostId)) liveSessionPeakViewers.add(v); });
+    }
     const vCount = Array.isArray(d.viewers) ? Math.max(1, d.viewers.length) : 1;
     if ($('liveViewerCountBadge')) $('liveViewerCountBadge').textContent = `👁 ${vCount}`;
     if ($('liveHostNameHud')) $('liveHostNameHud').textContent = d.hostName || 'Live Host';
-    if ($('liveTopicLabel')) $('liveTopicLabel').textContent = d.title ? `🎬 ${d.title}` : '';
+    applyLiveMetaToStudioHud(d);
 
     if (!isHost) {
       const vidEl = $('liveCameraVideo');
@@ -8253,6 +8491,7 @@ function subscribeToLiveRoom(streamId, isHost, initialMeta = {}) {
 
     if (d.lastHeartAt && d.lastHeartAt > lastLiveHeartTs) {
       lastLiveHeartTs = d.lastHeartAt;
+      liveSessionHeartCount += 1;
       spawnFloatingLiveHeart('❤️');
     }
 
@@ -8264,6 +8503,7 @@ function subscribeToLiveRoom(streamId, isHost, initialMeta = {}) {
 
   const cQuery = query(collection(db, 'liveStreams', streamId, 'comments'), orderBy('createdAt', 'asc'), limit(60));
   liveCommentsUnsub = onSnapshot(cQuery, snap => {
+    liveSessionCommentCount = snap.docs.length;
     const box = $('liveChatMessagesList');
     if (!box) return;
     box.innerHTML = snap.docs.map(docSnap => {
@@ -8275,6 +8515,7 @@ function subscribeToLiveRoom(streamId, isHost, initialMeta = {}) {
 }
 
 function cleanupLiveStudioUI() {
+  if (liveHeartbeatTimer) { clearInterval(liveHeartbeatTimer); liveHeartbeatTimer = null; }
   if (liveDocUnsub) { liveDocUnsub(); liveDocUnsub = null; }
   if (liveCommentsUnsub) { liveCommentsUnsub(); liveCommentsUnsub = null; }
   if (liveHostPeersUnsub) { liveHostPeersUnsub(); liveHostPeersUnsub = null; }
@@ -8291,17 +8532,42 @@ function cleanupLiveStudioUI() {
   $('liveVideoFallback')?.classList.add('hidden');
   if ($('liveChatMessagesList')) $('liveChatMessagesList').innerHTML = '';
   activeLiveStreamId = null;
+  activeLiveHostId = '';
   activeLiveIsHost = false;
+  $('liveEndConfirmModal')?.classList.remove('show');
+  $('liveFollowHostBtn')?.classList.add('hidden');
+  $('livePinnedLinkChip')?.classList.add('hidden');
+  $('liveBrandHudTag')?.classList.add('hidden');
   $('liveActiveFilterStrip')?.classList.add('hidden');
   $('liveFxBtn')?.classList.remove('active-fx');
   $('liveStudioModal')?.classList.remove('show');
 }
 
+function formatLiveDurationClock(ms) {
+  const totalSec = Math.max(1, Math.floor((Number(ms) || 0) / 1000));
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  if (hrs > 0) return `${hrs}h ${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
+  return `${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
+}
+
+window.closeLiveSummaryModal = () => {
+  $('liveEndSummaryModal')?.classList.remove('show');
+};
+
 window.openLiveModal = async () => {
   if (typeof stopAllReelsAudio === 'function') stopAllReelsAudio();
+  liveDetailsState = { title: '', brandPartner: '' };
+  liveLinkState = { type: 'none', url: '', rawPhone: '' };
+  $('liveDetailsActiveDot')?.classList.add('hidden');
+  $('liveLinkActiveDot')?.classList.add('hidden');
   if ($('liveTitleInput')) $('liveTitleInput').value = '';
-  liveFacingMode = 'user';
+  if ($('liveBrandPartnerInput')) $('liveBrandPartnerInput').value = '';
+  liveFacingMode = liveCamAlwaysFront ? 'user' : 'environment';
   activeLiveFilterKey = 'normal';
+  setLiveAudienceMode('everyone');
+  applyLiveCameraSettingsToDom();
   renderLiveFilterStrips();
   applyActiveLiveFilterToDom();
   $('liveModal')?.classList.add('show');
@@ -8316,12 +8582,22 @@ window.startLiveBroadcast = async () => {
   const btn = $('goLiveStartBtn');
   if (btn) btn.disabled = true;
   try {
-    const title = ($('liveTitleInput')?.value || '').trim();
+    // End any previous lingering stream by this user so ghost LIVE badges never stick
+    try {
+      const staleSnap = await getDocs(query(collection(db, 'liveStreams'), where('hostId', '==', user.uid), limit(10)));
+      staleSnap.docs.forEach(sd => {
+        if (sd.data().status === 'live') updateDoc(sd.ref, { status: 'ended', camActive: false }).catch(() => {});
+      });
+    } catch (_) {}
+
+    const title = (liveDetailsState.title || $('liveTitleInput')?.value || '').trim();
+    const brandPartner = (liveDetailsState.brandPartner || $('liveBrandPartnerInput')?.value || '').trim();
     const me = await getDoc(doc(db, 'users', user.uid));
     const md = me.data() || {};
     const hostName = md.displayName || user.displayName || 'Member';
     const hostPhoto = md.photoURL || user.photoURL || '';
     const fObj = LIVE_FILTERS.find(x => x.key === activeLiveFilterKey) || LIVE_FILTERS[0];
+    const cfArr = liveAudienceMode === 'close_friends' ? [...getCloseFriendsSet()] : [];
 
     liveMicOn = true;
     liveCamOn = true;
@@ -8330,23 +8606,34 @@ window.startLiveBroadcast = async () => {
 
     closeLiveModal();
     const camOk = await attachLiveCameraStream(liveFacingMode);
+    const hasLiveCamTrack = !!(camOk && activeLiveStreamObj?.getVideoTracks().some(t => t.enabled));
+    const nowMs = Date.now();
 
-    const sRef = await addDoc(collection(db, 'liveStreams'), {
+    const payload = {
       hostId: user.uid,
       hostName,
       hostPhoto,
       title,
+      brandPartner,
+      linkType: liveLinkState.type || 'none',
+      linkUrl: liveLinkState.url || '',
+      audience: liveAudienceMode,
+      allowedCloseFriends: cfArr,
       filterCss: fObj.css,
       filterName: fObj.name,
       filterGlow: !!fObj.glow,
+      camActive: hasLiveCamTrack,
+      lastHeartbeatMs: nowMs,
       status: 'live',
       viewers: [user.uid],
       lastHeartAt: 0,
-      startedAtMs: Date.now(),
+      startedAtMs: nowMs,
       createdAt: serverTimestamp()
-    });
+    };
 
-    subscribeToLiveRoom(sRef.id, true, { hostName, title, viewers: [user.uid] });
+    const sRef = await addDoc(collection(db, 'liveStreams'), payload);
+
+    subscribeToLiveRoom(sRef.id, true, payload);
     if (!camOk) {
       $('liveVideoFallback')?.classList.remove('hidden');
       if ($('liveFallbackHost')) $('liveFallbackHost').textContent = `🔴 ${hostName} is LIVE`;
@@ -8410,6 +8697,12 @@ window.toggleLiveStreamCam = () => {
       $('liveFallbackSub').textContent = 'Camera paused • Audio is live';
     }
   }
+  if (activeLiveStreamId) {
+    updateDoc(doc(db, 'liveStreams', activeLiveStreamId), {
+      camActive: !!liveCamOn,
+      lastHeartbeatMs: Date.now()
+    }).catch(() => {});
+  }
 };
 
 window.sendLiveChatComment = async () => {
@@ -8441,60 +8734,118 @@ window.sendLiveHeartReaction = async () => {
   } catch (_) {}
 };
 
+window.confirmHostEndLiveNow = async () => {
+  $('liveEndConfirmModal')?.classList.remove('show');
+  const sid = activeLiveStreamId;
+  const elapsedMs = Math.max(1000, Date.now() - (liveSessionStartedAtMs || Date.now()));
+  const viewerTotal = liveSessionPeakViewers.size;
+  const commentsTotal = liveSessionCommentCount;
+  const heartsTotal = liveSessionHeartCount;
+  const meta = { ...liveSessionMeta };
+
+  cleanupLiveStudioUI();
+  if (sid) {
+    try {
+      await updateDoc(doc(db, 'liveStreams', sid), {
+        status: 'ended',
+        camActive: false,
+        endedAtMs: Date.now(),
+        durationMs: elapsedMs
+      });
+    } catch (_) {}
+  }
+
+  const av = $('liveSumAvatar');
+  if (av) {
+    const p = meta.hostPhoto || user?.photoURL || '';
+    const n = meta.hostName || user?.displayName || 'Live';
+    av.innerHTML = p ? `<img src="${esc(p)}" style="width:100%;height:100%;object-fit:cover">` : esc(n.slice(0, 1).toUpperCase());
+  }
+  if ($('liveSumHostTitle')) $('liveSumHostTitle').textContent = meta.hostName || 'Your Live Broadcast';
+  if ($('liveSumTopic')) $('liveSumTopic').textContent = meta.title ? `🎬 ${meta.title}` : 'Live session summary';
+  if ($('liveSumViewers')) $('liveSumViewers').textContent = String(viewerTotal);
+  if ($('liveSumDuration')) $('liveSumDuration').textContent = formatLiveDurationClock(elapsedMs);
+  if ($('liveSumComments')) $('liveSumComments').textContent = String(commentsTotal);
+  if ($('liveSumHearts')) $('liveSumHearts').textContent = String(heartsTotal);
+  $('liveEndSummaryModal')?.classList.add('show');
+};
+
 window.stopOrLeaveLiveStream = async () => {
   const sid = activeLiveStreamId;
   const isHost = activeLiveIsHost;
+  if (!sid) {
+    cleanupLiveStudioUI();
+    return;
+  }
+  if (isHost) {
+    $('liveEndConfirmModal')?.classList.add('show');
+    return;
+  }
   cleanupLiveStudioUI();
-  if (!sid) return;
-  try {
-    if (isHost) {
-      await updateDoc(doc(db, 'liveStreams', sid), { status: 'ended' });
-    } else if (user) {
+  if (user) {
+    try {
       await deleteDoc(doc(db, 'liveStreams', sid, 'peers', user.uid)).catch(() => {});
       const snap = await getDoc(doc(db, 'liveStreams', sid));
       if (snap.exists()) {
         const filtered = (snap.data().viewers || []).filter(uid => uid !== user.uid);
         await updateDoc(doc(db, 'liveStreams', sid), { viewers: filtered });
       }
-    }
-  } catch (_) {}
+    } catch (_) {}
+  }
 };
+
+function refreshVisibleLiveStories() {
+  const now = Date.now();
+  const activeStreams = liveCachedSnapshots.filter(s => {
+    if (s.status !== 'live') return false;
+    // Never show host their own live bubble in Stories bar (host is already in live studio)
+    if (s.hostId === user?.uid) return false;
+    if (s.audience === 'practice') return false;
+    // Require active live camera + fresh host heartbeat (< 35s)
+    if (s.camActive !== true) return false;
+    const lastBeat = s.lastHeartbeatMs || s.startedAtMs || 0;
+    if ((now - lastBeat) >= 35000) return false;
+    if (s.audience === 'close_friends') {
+      return Array.isArray(s.allowedCloseFriends) && s.allowedCloseFriends.includes(user?.uid);
+    }
+    return true;
+  }).sort((a, b) => (b.startedAtMs || 0) - (a.startedAtMs || 0));
+
+  window.activeLiveStreamsList = activeStreams;
+  renderStoriesBar();
+}
 
 function startLiveStreamsBannerListener() {
   if (liveStreamsFeedUnsub) { liveStreamsFeedUnsub(); liveStreamsFeedUnsub = null; }
-  const q = query(collection(db, 'liveStreams'), limit(15));
+  if (liveFeedFreshnessTimer) { clearInterval(liveFeedFreshnessTimer); liveFeedFreshnessTimer = null; }
+  const q = query(collection(db, 'liveStreams'), limit(20));
   liveStreamsFeedUnsub = onSnapshot(q, snap => {
-    const feedSec = $('feed');
-    if (!feedSec) return;
-    const now = Date.now();
-    const activeStreams = snap.docs
-      .map(d => ({ id: d.id, ...d.data() }))
-      .filter(s => s.status === 'live' && s.hostId !== user?.uid && (now - (s.startedAtMs || now)) < 6 * 3600 * 1000);
-
-    let banner = $('liveFeedActiveBanner');
-    if (!activeStreams.length) {
-      if (banner) banner.remove();
-      return;
+    $('liveFeedActiveBanner')?.remove();
+    liveCachedSnapshots = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    // Clean up any leftover own live stream if host is no longer broadcasting
+    if (user && !activeLiveStreamId) {
+      liveCachedSnapshots.forEach(s => {
+        if (s.hostId === user.uid && s.status === 'live') {
+          updateDoc(doc(db, 'liveStreams', s.id), { status: 'ended', camActive: false }).catch(() => {});
+        }
+      });
     }
-    const topStream = activeStreams[0];
-    if (!banner) {
-      banner = document.createElement('div');
-      banner.id = 'liveFeedActiveBanner';
-      banner.className = 'live-active-banner';
-      feedSec.insertBefore(banner, feedSec.firstChild);
-    }
-    banner.onclick = () => watchLiveBroadcast(topStream.id);
-    banner.innerHTML = `
-      <div style="display:flex;align-items:center;gap:10px;min-width:0">
-        <span class="live-pill-badge">LIVE</span>
-        <div style="min-width:0">
-          <b style="font-size:13.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(topStream.hostName || 'Creator')} is live</b>
-          <span class="xs muted">${esc(topStream.title || 'Tap to join live broadcast')}</span>
-        </div>
-      </div>
-      <span class="btn2" style="padding:6px 12px;font-size:12px">Watch</span>
-    `;
+    refreshVisibleLiveStories();
   }, () => {});
+  liveFeedFreshnessTimer = setInterval(refreshVisibleLiveStories, 15000);
+}
+
+if (!window._liveUnloadBound) {
+  window._liveUnloadBound = true;
+  const endHostOnUnload = () => {
+    if (activeLiveStreamId && activeLiveIsHost) {
+      try {
+        updateDoc(doc(db, 'liveStreams', activeLiveStreamId), { status: 'ended', camActive: false });
+      } catch (_) {}
+    }
+  };
+  window.addEventListener('pagehide', endHostOnUnload);
+  window.addEventListener('beforeunload', endHostOnUnload);
 }
 
 window.unfollowFromList = async uid => {
