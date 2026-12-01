@@ -134,12 +134,16 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 .audio-reel-views{position:absolute;bottom:4px;left:5px;font-size:10px;font-weight:700;color:#fff;text-shadow:0 1px 4px #000}
 
 .ig-sheet-top{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
-.ig-qcard{background:#262626;border:0;border-radius:14px;padding:14px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:600;color:#fff}
-.ig-qcard span.ico{font-size:22px}
+.ig-sheet-handle{width:38px;height:4px;background:#73737366;border-radius:999px;margin:0 auto 14px}
+.ig-qcard{background:#262626;border:0;border-radius:14px;padding:14px 8px;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:#fff}
+.ig-qcard span.ico{font-size:22px;display:grid;place-items:center;height:26px}
+.ig-qcard.danger{color:#ff453a}
 .ig-mlist{background:#262626;border-radius:14px;overflow:hidden;margin-bottom:10px}
-.ig-mitem{display:flex;align-items:center;gap:14px;padding:14px 16px;border-bottom:1px solid #333;cursor:pointer;font-size:14px}
+.ig-mitem{display:flex;align-items:center;gap:14px;padding:13px 16px;border-bottom:1px solid #333;cursor:pointer;font-size:14px}
 .ig-mitem:last-child{border-bottom:0}
-.ig-mitem.danger{color:#ff453a}
+.ig-mitem.danger{color:#ff453a;font-weight:600}
+.ig-mico{width:22px;height:22px;display:grid;place-items:center;flex-shrink:0}
+.ig-create-badge{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;flex-shrink:0;box-shadow:0 4px 10px rgba(0,0,0,0.16)}
 .qr-box{background:#fff;color:#000;padding:20px;border-radius:16px;text-align:center;margin:10px 0}
 
 body.light-theme{--bg:#ffffff;--panel:#ffffff;--panel2:#f0f2f5;--line:#dbdbdb;--txt:#000000;--muted:#65676b}
@@ -292,8 +296,18 @@ body.light-theme .note-bubble{background:#ffffff;color:#111;border:1px solid #e2
 .inbox-tabs::-webkit-scrollbar{display:none}
 .inbox-tab-pill{background:#222;color:#ddd;border:0;border-radius:999px;padding:7px 14px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
 .inbox-tab-pill.active{background:#fff;color:#000}
-.qg-vbadge{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;background:#0095f6;color:#fff;font-size:10px;font-weight:900;line-height:1;margin-left:4px;vertical-align:middle;flex-shrink:0}
-.qg-vbadge-sm{width:13px;height:13px;font-size:9px;margin-left:3px}
+.qg-vbadge{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;margin-left:4px;vertical-align:-2.5px;flex-shrink:0;cursor:pointer}
+.qg-vbadge svg{width:100%;height:100%;display:block}
+.qg-vbadge-sm{width:14px;height:14px;margin-left:3px;vertical-align:-2px}
+.qg-vbadge-pro svg{filter:drop-shadow(0 1px 3px rgba(0,149,246,0.45))}
+.qg-creator-tag{display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#0095f6,#5b51d8,#c13584);color:#fff;font-size:8.5px;font-weight:800;padding:1.5px 5px;border-radius:999px;margin-left:4px;vertical-align:middle;letter-spacing:.4px;line-height:1.2;box-shadow:0 1px 4px rgba(131,58,180,0.35)}
+.qg-plan-badge-starter{display:inline-block;background:rgba(0,149,246,0.16);color:#0095f6;font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px}
+.qg-plan-badge-pro{display:inline-block;background:linear-gradient(90deg,#0095f6,#833ab4);color:#fff;font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px}
+.qg-plan-features{list-style:none;padding:0;margin:10px 0 12px;display:flex;flex-direction:column;gap:6px;font-size:12.5px;line-height:1.4}
+.qg-btn-blue{background:#0095f6!important;color:#fff!important;border:0!important;border-radius:10px!important;padding:8px 14px!important;font-weight:700!important;font-size:13px!important;width:auto!important;white-space:nowrap;flex-shrink:0}
+.qg-btn-green{background:#184e2b!important;color:#6ef59d!important;border:0!important;border-radius:10px!important;padding:7px 10px!important;font-weight:700!important;font-size:12px!important}
+.hl-item{position:relative}
+.hl-pin-badge{position:absolute;top:-2px;right:4px;background:#0095f6;color:#fff;width:18px;height:18px;border-radius:50%;font-size:10px;display:grid;place-items:center;border:1.5px solid #fff;z-index:2}
 .qg-plan-card{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
 .qg-admin-box{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px}
 .chat-thread-row{position:relative;user-select:none;-webkit-user-select:none;touch-action:pan-y}
@@ -309,14 +323,116 @@ body.in-chat .app{padding-bottom:0!important;height:100dvh;max-height:100dvh;ove
 .chat-hdr-actions{display:flex;align-items:center;gap:6px}
 .chat-ico-btn{background:none;border:0;color:inherit;font-size:20px;padding:6px 8px;border-radius:50%;cursor:pointer;display:grid;place-items:center}
 .chat-ico-btn:hover{background:rgba(128,128,128,0.16)}
-.chat-input-bar{display:flex;gap:6px;align-items:center;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#000;border-top:1px solid var(--line);flex-shrink:0;z-index:10}
-body.light-theme .chat-input-bar{background:#fff}
-.chat-tool-round{background:#222;color:#fff;border:0;border-radius:50%;width:36px;height:36px;padding:0;display:grid;place-items:center;cursor:pointer;flex-shrink:0;font-size:16px}
-body.light-theme .chat-tool-round{background:#efefef;color:#111}
+.chat-input-bar{position:relative;padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);flex-shrink:0;z-index:10}
+.chat-pill{display:flex;align-items:center;gap:6px;background:#262626;border-radius:26px;padding:5px 8px 5px 6px;min-height:46px}
+body.light-theme .chat-pill{background:#f0f2f5;border:1px solid #e4e6eb}
+.chat-cam-circle{width:36px;height:36px;border-radius:50%;border:0;background:linear-gradient(135deg,#4d5dfb,#0095f6);color:#fff;display:grid;place-items:center;flex-shrink:0;cursor:pointer}
+.chat-pill-inp{flex:1;min-width:0;background:transparent!important;border:0!important;outline:none!important;box-shadow:none!important;color:var(--txt);font-size:15px;padding:6px 4px}
+.chat-pill-inp::placeholder{color:var(--muted)}
+.chat-pill-tools{display:flex;align-items:center;gap:2px;flex-shrink:0}
+.chat-pill-ico{width:34px;height:34px;border-radius:50%;border:0;background:none;color:var(--txt);display:grid;place-items:center;cursor:pointer;padding:0;touch-action:none;user-select:none;-webkit-user-select:none}
+.chat-pill-ico:active{background:rgba(128,128,128,0.2)}
+.chat-pill-ico.recording{background:#ff3040;color:#fff;transform:scale(1.15)}
+.chat-send-pill{background:#0095f6;color:#fff;border:0;border-radius:999px;padding:7px 14px;font-size:13.5px;font-weight:700;cursor:pointer;flex-shrink:0}
+.chat-voice-rec-bar{position:absolute;left:10px;right:10px;top:8px;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#2b1116;color:#fff;border-radius:26px;padding:8px 14px;min-height:46px;font-size:13px;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,0.45)}
+/* Unified Pro Photo & Video Studio (CapCut + Lightroom + IG Edits style) */
+.reel-studio-screen{position:fixed;inset:0;background:#070709;z-index:74;display:none;flex-direction:column;color:#f5f5f7;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+.reel-studio-screen.show{display:flex}
+.rs-top{display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:#0b0b0e;border-bottom:1px solid #1b1b22;z-index:8;gap:8px;min-height:52px}
+.rs-mode-switch{display:inline-flex;background:#16161c;border:1px solid #262630;border-radius:999px;padding:2px;gap:2px}
+.rs-mode-btn{background:transparent;color:#9a9aa6;border:0;border-radius:999px;padding:5px 14px;font-size:11.5px;font-weight:700;cursor:pointer;letter-spacing:.3px;transition:all .15s}
+.rs-mode-btn.active{background:#f5f5f7;color:#0a0a0c}
+.rs-icon-act{background:#18181f;color:#e5e5ea;border:1px solid #272730;border-radius:999px;padding:6px 10px;font-size:11.5px;font-weight:600;display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.rs-stage{position:relative;flex:1;min-height:0;background:radial-gradient(circle at 50% 45%,#15151d 0%,#060608 82%);display:flex;align-items:center;justify-content:center;padding:10px;overflow:hidden}
+.rs-media-frame{position:relative;width:100%;max-width:100%;height:100%;max-height:100%;display:grid;place-items:center;overflow:hidden;background:#000;border-radius:10px;box-shadow:0 12px 34px rgba(0,0,0,0.75);border:1px solid rgba(255,255,255,0.1)}
+.rs-media-frame.ar-9-16{aspect-ratio:9/16;width:auto;height:100%;max-width:100%}
+.rs-media-frame.ar-4-5{aspect-ratio:4/5;width:auto;height:100%;max-width:100%}
+.rs-media-frame.ar-1-1{aspect-ratio:1/1;width:min(100%,340px);height:auto}
+.rs-media-frame.ar-16-9{aspect-ratio:16/9;width:100%;height:auto;max-height:100%}
+.rs-media-frame video,.rs-media-frame img{width:100%;height:100%;object-fit:cover;transition:filter .12s linear,transform .12s ease-out;user-select:none}
+.rs-media-frame.fit-mode video,.rs-media-frame.fit-mode img{object-fit:contain}
+.rs-fx-vignette{position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;background:radial-gradient(circle at 50% 50%,transparent 46%,rgba(0,0,0,0.88) 100%)}
+.rs-overlay-txt{position:absolute;left:50%;transform:translate(-50%,-50%);padding:6px 14px;border-radius:10px;font-weight:800;font-size:18px;text-align:center;max-width:86%;pointer-events:none;z-index:4;word-break:break-word;line-height:1.25}
+.rs-overlay-txt.st-box{background:rgba(0,0,0,0.72);backdrop-filter:blur(4px)}
+.rs-overlay-txt.st-classic{background:transparent;text-shadow:0 2px 10px rgba(0,0,0,0.92)}
+.rs-overlay-txt.st-neon{background:rgba(15,15,24,0.45);border:1px solid rgba(255,255,255,0.28);text-shadow:0 0 12px currentColor}
+.rs-overlay-txt.st-outline{background:transparent;-webkit-text-stroke:1px rgba(0,0,0,0.85);text-shadow:0 2px 8px rgba(0,0,0,0.85)}
+.rs-transport{display:flex;align-items:center;justify-content:space-between;padding:6px 14px;background:#0b0b0f;border-top:1px solid #18181f;gap:10px;font-size:11.5px;z-index:6}
+.rs-tc-badge{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:#d1d1d8;letter-spacing:.3px}
+.rs-nle-timeline{background:#0d0d12;border-top:1px solid #1a1a22;padding:6px 12px 8px;display:flex;flex-direction:column;gap:5px;z-index:6}
+.rs-ruler{display:flex;justify-content:space-between;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:9.5px;color:#6c6c78;padding:0 2px}
+.rs-filmstrip-wrap{position:relative;height:42px;border-radius:8px;background:#17171f;border:1px solid #262632;overflow:hidden;cursor:pointer}
+.rs-filmstrip-thumbs{position:absolute;inset:0;display:flex;width:100%;height:100%}
+.rs-filmstrip-thumbs img{flex:1;min-width:0;height:100%;object-fit:cover;opacity:0.92;pointer-events:none}
+.rs-trim-highlight{position:absolute;top:0;bottom:0;border:2px solid #0095f6;border-radius:6px;box-shadow:0 0 0 9999px rgba(0,0,0,0.58);pointer-events:none;z-index:2}
+.rs-playhead{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 6px rgba(255,255,255,0.9);z-index:3;pointer-events:none}
+.rs-lane-pill{display:flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:6px;font-size:10.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rs-lane-audio{background:#12253a;color:#68b7ff;border:1px solid #1e3f63}
+.rs-lane-text{background:#2d2110;color:#ffc46b;border:1px solid #4f391b}
+.rs-tools-bar{background:#0b0b0f;border-top:1px solid #1b1b22;display:flex;flex-direction:column;z-index:7}
+.rs-inspector{padding:10px 14px 8px;border-bottom:1px solid #17171f;min-height:84px;display:flex;flex-direction:column;justify-content:center}
+.rs-tool-pills{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;align-items:center}
+.rs-tool-pills::-webkit-scrollbar{display:none}
+.rs-chip{background:#181820;color:#d4d4dc;border:1px solid #272732;border-radius:8px;padding:6px 11px;font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.rs-chip.active{background:#0095f6;color:#fff;border-color:#0095f6}
+.rs-filter-card{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;color:#aaa;padding:0;cursor:pointer;flex-shrink:0}
+.rs-filter-card img{width:54px;height:54px;border-radius:8px;object-fit:cover;border:2px solid #252530}
+.rs-filter-card.active img{border-color:#0095f6;box-shadow:0 0 0 2px rgba(0,149,246,0.35)}
+.rs-filter-card.active span{color:#fff;font-weight:700}
+.rs-filter-card span{font-size:10px}
+.rs-adj-slider-row{display:flex;align-items:center;gap:10px;margin-top:8px}
+.rs-adj-val{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;font-weight:700;min-width:34px;text-align:right;color:#4da6ff}
+.rs-dock{display:flex;align-items:center;justify-content:space-around;gap:2px;overflow-x:auto;padding:7px 8px calc(8px + env(safe-area-inset-bottom));background:#08080b;scrollbar-width:none}
+.rs-dock::-webkit-scrollbar{display:none}
+.rs-dock-btn{background:none;border:0;color:#8e8e9a;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 10px;border-radius:10px;cursor:pointer;flex-shrink:0;min-width:52px}
+.rs-dock-btn.active{color:#fff;background:#16161d}
+.rs-dock-btn.active svg{stroke:#0095f6}
+.rs-dock-btn span{font-size:10px;font-weight:600;letter-spacing:.2px}
+.rs-swatch{width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,0.28);cursor:pointer;flex-shrink:0;padding:0}
+.rs-swatch.active{border-color:#0095f6;transform:scale(1.15)}
+.rs-share-scroll{flex:1;min-height:0;overflow-y:auto;padding:14px 16px calc(24px + env(safe-area-inset-bottom));background:var(--bg);color:var(--txt)}
+.rs-cover-card{width:104px;height:152px;border-radius:14px;overflow:hidden;background:#1a1a1a;border:1px solid var(--line);position:relative;flex-shrink:0;display:grid;place-items:center}
+.rs-cover-card img{width:100%;height:100%;object-fit:cover;display:block}
+.rs-cover-edit-pill{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.78);color:#fff;font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap;border:1px solid rgba(255,255,255,0.25);cursor:pointer}
+.rs-tag-pill{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:600;cursor:pointer}
+.chat-rec-dot{width:10px;height:10px;border-radius:50%;background:#ff3040;animation:qgRecPulse 1s infinite}
+@keyframes qgRecPulse{0%,100%{opacity:1}50%{opacity:0.3}}
+.chat-sticker-tray{display:flex;align-items:center;justify-content:space-around;padding:8px 10px;background:var(--panel);border-top:1px solid var(--line);flex-shrink:0}
+.chat-sticker-btn{background:none;border:0;font-size:24px;padding:4px 6px;cursor:pointer;border-radius:10px}
+.chat-sticker-btn:active{transform:scale(1.2)}
+.chat-audio-bubble{display:flex;flex-direction:column;gap:4px;min-width:205px}
+.chat-audio-bubble audio{width:210px;max-width:100%;height:34px;border-radius:18px}
+.chat-live-cam-modal{position:fixed;inset:0;background:#000;z-index:96;display:none;flex-direction:column;justify-content:space-between;color:#fff}
+.chat-live-cam-modal.show{display:flex}
+.chat-loc-card{display:flex;flex-direction:column;gap:6px;min-width:215px;max-width:260px}
+.chat-loc-map-box{width:100%;height:120px;border-radius:12px;overflow:hidden;background:#16202a;border:1px solid rgba(255,255,255,0.18);position:relative}
+.chat-loc-map-box iframe{width:100%;height:100%;border:0;pointer-events:none}
+.chat-loc-open-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:rgba(0,0,0,0.32);color:#fff;text-decoration:none;padding:6px 10px;border-radius:10px;font-size:12px;font-weight:700}
+.chat-loc-live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#34c759;margin-right:4px;animation:qgRecPulse 1.2s infinite}
+.loc-dur-pill{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:11.5px;font-weight:700;cursor:pointer}
+.loc-dur-pill.active{background:#0095f6;color:#fff;border-color:#0095f6}
 .chat-extras-drawer{background:#161616;border-top:1px solid #2b2b2b;padding:10px 12px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;flex-shrink:0}
 body.light-theme .chat-extras-drawer{background:#f7f7f7;border-top:1px solid #e0e0e0}
 .chat-extra-tile{background:#242424;color:#fff;border:0;border-radius:12px;padding:10px 6px;font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
 body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e4e4e4}
+
+/* Chat Video Thumbnail & Fullscreen Zoom/Download Media Viewer */
+.chat-media-tap{position:relative;cursor:pointer;display:block;border-radius:12px;overflow:hidden}
+.chat-video-thumb{position:relative;width:220px;max-width:100%;max-height:280px;background:#000;border-radius:12px;overflow:hidden;margin-bottom:4px;display:grid;place-items:center}
+.chat-video-thumb video{width:100%;max-height:280px;object-fit:cover;display:block;pointer-events:none}
+.chat-video-play-pill{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,0.28)}
+.chat-video-play-circle{width:46px;height:46px;border-radius:50%;background:rgba(0,0,0,0.68);border:2px solid #fff;color:#fff;display:grid;place-items:center;font-size:18px;padding-left:2px}
+.chat-media-dl-chip{position:absolute;bottom:6px;right:6px;background:rgba(0,0,0,0.68);color:#fff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;border:1px solid rgba(255,255,255,0.25);pointer-events:none}
+.chat-media-viewer{position:fixed;inset:0;background:#000;z-index:95;display:none;flex-direction:column;color:#fff;overflow:hidden}
+.chat-media-viewer.show{display:flex}
+.cmv-top{display:flex;align-items:center;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;background:linear-gradient(to bottom,rgba(0,0,0,0.82),transparent);z-index:5;gap:10px}
+.cmv-dl-btn{background:#0095f6;color:#fff;border:0;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.cmv-stage{position:relative;flex:1;display:grid;place-items:center;overflow:hidden;touch-action:none;user-select:none}
+.cmv-stage img{max-width:100%;max-height:100%;object-fit:contain;transform-origin:center center;will-change:transform;transition:transform 0.08s ease-out}
+.cmv-stage video{width:100%;height:100%;max-height:100%;object-fit:contain;background:#000}
+.cmv-zoom-bar{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:8px;background:rgba(20,20,20,0.78);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.2);padding:6px 12px;border-radius:999px}
+.cmv-zoom-bar button{background:rgba(255,255,255,0.16);border:0;color:#fff;width:30px;height:30px;border-radius:50%;font-size:16px;font-weight:800;display:grid;place-items:center;cursor:pointer}
+.cmv-zoom-bar span{font-size:12px;font-weight:700;min-width:44px;text-align:center}
 
 /* Fullscreen WhatsApp-Style PiP + Tap-to-Swap Audio / Video Call Overlay */
 .call-screen{position:fixed;inset:0;background:#07090e;z-index:60;display:none;flex-direction:column;justify-content:space-between;color:#fff;overflow:hidden}
@@ -349,12 +465,24 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 .live-studio-screen{position:fixed;inset:0;background:#000;z-index:72;display:none;flex-direction:column;justify-content:space-between;color:#fff;overflow:hidden}
 .live-studio-screen.show{display:flex}
 .live-video-wrap{position:absolute;inset:0;width:100%;height:100%;background:#090a0f;display:grid;place-items:center;overflow:hidden}
-.live-video-el{width:100%;height:100%;object-fit:cover}
+.live-video-el{width:100%;height:100%;object-fit:cover;transition:filter .25s ease}
 .live-video-el.mirrored{transform:scaleX(-1)}
+.live-beauty-glow{position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;transition:opacity .25s ease;background:radial-gradient(circle at 50% 42%,rgba(255,230,210,0.22),rgba(255,180,195,0.08) 55%,transparent 80%)}
+.live-beauty-glow.active{opacity:1}
 .live-top-hud{position:relative;z-index:12;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(14px + env(safe-area-inset-top)) 14px 16px;background:linear-gradient(to bottom,rgba(0,0,0,0.72),transparent)}
-.live-pill-badge{background:#ff2e4d;color:#fff;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:800;letter-spacing:0.5px}
+.live-pill-badge{background:linear-gradient(90deg,#ff0069,#d300c5);color:#fff;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:800;letter-spacing:0.6px}
 .live-viewer-pill{background:rgba(0,0,0,0.55);backdrop-filter:blur(6px);color:#fff;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid rgba(255,255,255,0.18)}
-.live-bottom-hud{position:relative;z-index:12;display:flex;flex-direction:column;gap:10px;padding:18px 14px calc(18px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(0,0,0,0.86),transparent)}
+.live-bottom-hud{position:relative;z-index:12;display:flex;flex-direction:column;gap:10px;padding:18px 14px calc(18px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(0,0,0,0.88),transparent)}
+.live-filter-tray{display:flex;align-items:center;gap:12px;overflow-x:auto;padding:6px 4px;scrollbar-width:none}
+.live-filter-tray::-webkit-scrollbar{display:none}
+.live-f-chip{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;flex-shrink:0;background:none;border:0;color:#fff;padding:0}
+.live-f-orb{width:52px;height:52px;border-radius:50%;border:2px solid rgba(255,255,255,0.4);display:grid;place-items:center;font-size:20px;background:rgba(255,255,255,0.14);backdrop-filter:blur(8px);transition:transform .15s,border-color .15s}
+.live-f-chip.active .live-f-orb{border-color:#fff;box-shadow:0 0 0 2.5px #ff0069;transform:scale(1.07)}
+.live-f-name{font-size:10.5px;font-weight:700;color:rgba(255,255,255,0.9);white-space:nowrap}
+.live-shutter-ring{width:76px;height:76px;border-radius:50%;padding:4px;border:4px solid #fff;background:transparent;display:grid;place-items:center;cursor:pointer}
+.live-shutter-core{width:100%;height:100%;border-radius:50%;background:linear-gradient(135deg,#ff0069,#d300c5);display:grid;place-items:center;color:#fff;font-size:11px;font-weight:800;letter-spacing:.3px}
+.live-title-pill-inp{width:100%;max-width:260px;background:rgba(0,0,0,0.48)!important;backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.28)!important;border-radius:999px!important;padding:8px 14px!important;color:#fff!important;font-size:13px!important;text-align:center;outline:none}
+.live-title-pill-inp::placeholder{color:rgba(255,255,255,0.75)}
 .live-chat-feed{max-height:170px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;scrollbar-width:none}
 .live-chat-feed::-webkit-scrollbar{display:none}
 .live-chat-msg{background:rgba(0,0,0,0.52);backdrop-filter:blur(4px);padding:6px 11px;border-radius:14px;font-size:12.5px;max-width:86%;align-self:flex-start;border:1px solid rgba(255,255,255,0.1)}
@@ -362,6 +490,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 .live-chat-inp{flex:1;background:rgba(0,0,0,0.55);border:1px solid rgba(255,255,255,0.28);border-radius:999px;padding:8px 14px;color:#fff;font-size:13px;outline:none}
 .live-ico-btn{width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,0.2);backdrop-filter:blur(6px);color:#fff;font-size:17px;display:grid;place-items:center;cursor:pointer;flex-shrink:0}
 .live-ico-btn.off{background:#fff;color:#111}
+.live-ico-btn.active-fx{background:linear-gradient(135deg,#ff0069,#833ab4);color:#fff}
 .live-end-btn{background:#ff2e4d;color:#fff;border:0;border-radius:999px;padding:8px 14px;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap}
 .live-floating-heart{position:absolute;bottom:115px;right:24px;font-size:28px;z-index:16;pointer-events:none;animation:liveHeartRise 1.2s ease-out forwards}
 @keyframes liveHeartRise{0%{transform:translateY(0) scale(0.7);opacity:1}100%{transform:translateY(-130px) scale(1.25);opacity:0}}
@@ -473,10 +602,19 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 
 </head><body class="light-theme"><div class="app" id="appRoot">
 <header id="mainHeader" class="hidden">
-  <div class="logo" onclick="go('feed')" style="cursor:pointer">Quickgram</div>
+  <div class="logo" onclick="go('feed')" style="cursor:pointer;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,sans-serif;font-weight:800;letter-spacing:-0.5px;font-size:24px">Quickgram</div>
   <div class="h-icons">
-    <button class="h-btn" onclick="$('createMenuModal').classList.add('show')" title="Create">＋</button>
-    <button class="h-btn" onclick="go('notifications')" title="Activity">♡<span id="notifBadge" class="badge hidden"></span></button>
+    <button class="h-btn" onclick="$('createMenuModal').classList.add('show')" title="Create" aria-label="Create">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5" ry="5"></rect><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+    </button>
+    <button class="h-btn" onclick="go('notifications')" title="Notifications" aria-label="Notifications">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+      <span id="notifBadge" class="badge hidden"></span>
+    </button>
+    <button class="h-btn" onclick="go('inbox')" title="Direct Messages" aria-label="Direct Messages">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+      <span id="inboxHeaderBadge" class="badge hidden"></span>
+    </button>
   </div>
 </header>
 <main style="flex:1;min-height:0;display:flex;flex-direction:column">
@@ -487,7 +625,8 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 </div>
 <input id="email" class="field" type="text" placeholder="Email address or Username">
 <input id="password" class="field" type="password" autocomplete="current-password" placeholder="Password">
-<button id="authSubmitBtn" type="button" class="btn" onclick="authAction()">Log in</button><div style="margin:14px 0;color:#737373;font-size:12px">OR</div><button type="button" class="btn2" style="width:100%;padding:11px 14px;background:#ffffff;color:#1f1f1f;border:1px solid #dadce0;border-radius:10px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 1px 3px rgba(0,0,0,0.08);cursor:pointer" onclick="googleLogin()"><svg viewBox="0 0 24 24" style="width:20px;height:20px;flex-shrink:0"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.54-1.14 2.85-2.4 3.72v3.05h3.88c2.27-2.09 3.565-5.17 3.565-8.21z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/></svg><span>Continue with Google</span></button><p id="authMsg" class="muted small" style="margin-top:10px"></p><div style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px"><button type="button" style="background:none;border:0;color:var(--blue);font-weight:600" onclick="openCreateAccountModal()" id="authToggle">Don't have an account? Create an account.</button></div></div></section>
+<button id="authSubmitBtn" type="button" class="btn" onclick="authAction()">Log in</button><div style="margin:14px 0;color:#737373;font-size:12px">OR</div><button type="button" class="btn2" style="width:100%;padding:11px 14px;background:#ffffff;color:#1f1f1f;border:1px solid #dadce0;border-radius:10px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 1px 3px rgba(0,0,0,0.08);cursor:pointer" onclick="googleLogin()"><svg viewBox="0 0 24 24" style="width:20px;height:20px;flex-shrink:0"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.54-1.14 2.85-2.4 3.72v3.05h3.88c2.27-2.09 3.565-5.17 3.565-8.21z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/></svg><span>Continue with Google</span></button>
+<button type="button" class="btn2" style="width:100%;margin-top:10px;padding:11px 14px;background:#1a1a1a;color:#fff;border:1px solid #333;border-radius:10px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer" onclick="enterPreviewMode()"><span>👁️ Live Preview Mode (Explore App)</span></button><p id="authMsg" class="muted small" style="margin-top:10px"></p><div style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px"><button type="button" style="background:none;border:0;color:var(--blue);font-weight:600" onclick="openCreateAccountModal()" id="authToggle">Don't have an account? Create an account.</button></div></div></section>
 <div id="createAccountModal" class="hidden" style="position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.65);display:flex;align-items:center;justify-content:center;padding:18px">
   <div class="card" style="width:100%;max-width:400px;padding:22px;text-align:center;position:relative;background:#fff;color:#111;border-radius:16px;box-shadow:0 12px 32px rgba(0,0,0,0.35)">
     <button type="button" onclick="closeCreateAccountModal()" style="position:absolute;top:12px;right:14px;background:none;border:0;font-size:20px;font-weight:700;color:#555;cursor:pointer">✕</button>
@@ -537,10 +676,19 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 
 <!-- Create Post -->
 <section id="create" class="screen">
-  <div class="title-bar"><span>New Post</span><button style="background:none;border:0;color:var(--blue);font-weight:700" id="publishBtn" onclick="createPost()">Share</button></div>
+  <div class="title-bar">
+    <span>New Post</span>
+    <div style="display:flex;align-items:center;gap:12px">
+      <button type="button" style="background:none;border:0;color:var(--txt);font-weight:600;font-size:13px" onclick="openDraftsAndScheduledModal()">Drafts & Queue</button>
+      <button style="background:none;border:0;color:var(--blue);font-weight:700" id="publishBtn" onclick="createPost()">Share</button>
+    </div>
+  </div>
   <div style="padding:14px">
     <input type="file" id="photoInput" accept="image/*" class="hidden" onchange="handlePhotoSelect(event)">
-    <button type="button" class="btn2" style="width:100%;padding:14px;margin-bottom:12px" onclick="$('photoInput').click()">📷 Select Photo from Gallery</button>
+    <div style="display:flex;gap:8px;margin-bottom:12px">
+      <button type="button" class="btn qg-btn-blue" style="flex:1;padding:12px" onclick="openUnifiedStudio('post')">✨ Open Pro Editor</button>
+      <button type="button" class="btn2" style="flex:1;padding:12px" onclick="$('photoInput').click()">📷 Quick Photo</button>
+    </div>
     <div id="photoPreviewWrap" class="previewbox hidden">
       <img id="photoPreview" alt="Preview">
       <button type="button" class="removeimg" onclick="clearPhoto()">✕</button>
@@ -550,8 +698,8 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
     <div class="card" style="margin:0 0 12px;padding:12px">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
         <div>
-          <b style="font-size:13px">Schedule post</b>
-          <div class="xs muted">Publish later or share right now</div>
+          <b style="font-size:13px">🗓️ Schedule post <span class="qg-creator-tag">PRO</span></b>
+          <div class="xs muted">Publish later or save to batch queue</div>
         </div>
         <button type="button" id="schedulePostToggleBtn" class="btn2" onclick="toggleCreatePostSchedule()">Schedule: OFF</button>
       </div>
@@ -559,6 +707,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
         <input type="datetime-local" id="schedulePostTimeInput" class="field" style="margin:0">
       </div>
     </div>
+    <button type="button" class="btn2" style="width:100%;margin-bottom:8px" onclick="saveCurrentPostAsDraft()">💾 Save as Draft</button>
     <p id="postMsg" class="muted small"></p>
   </div>
 </section>
@@ -567,8 +716,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 <section id="profile" class="screen">
   <div class="title-bar">
     <div style="display:flex;align-items:center;gap:12px">
-      <button class="h-btn" style="font-size:26px" onclick="$('createMenuModal').classList.add('show')" title="Create">＋</button>
-      <span id="profTopUsername">Profile</span>
+      <span id="profTopUsername" style="font-size:18px;font-weight:800">Profile</span>
     </div>
     <button class="h-btn" style="font-size:22px" onclick="go('settings')" title="Settings">☰</button>
   </div>
@@ -594,6 +742,15 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
     <button type="button" class="btn2" style="flex:1" onclick="openEditProfile()">Edit profile</button>
     <button type="button" class="btn2" style="flex:1" onclick="shareOwnProfile()">Share profile</button>
   </div>
+  <div id="creatorDashboardCard" class="card hidden" style="margin:4px 16px 10px;padding:12px 14px;border-radius:12px;cursor:pointer;background:linear-gradient(135deg,rgba(0,149,246,0.12),rgba(131,58,180,0.12));border:1px solid rgba(0,149,246,0.3)" onclick="window.qgOpenInsights ? window.qgOpenInsights() : alert('Insights loaded')">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <b style="font-size:13.5px;display:flex;align-items:center;gap:6px">📊 Professional Dashboard <span class="qg-creator-tag" style="background:#0095f6;color:#fff;font-size:10px;padding:2px 6px;border-radius:6px">PRO</span></b>
+        <div class="xs muted" style="margin-top:3px">Reach, Analytics, Best Times to Post & Creator Tools</div>
+      </div>
+      <span class="muted" style="font-size:18px;font-weight:700">›</span>
+    </div>
+  </div>
   <div id="myHighlightsBar" class="highlights-bar">
     <div class="hl-item" onclick="openHighlightCreator()">
       <div class="hl-ring new-btn">+</div>
@@ -610,7 +767,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 
 <!-- Other User Profile -->
 <section id="userProfile" class="screen">
-  <div class="title-bar"><div style="display:flex;align-items:center;gap:12px"><button class="h-btn" onclick="go('discover')">←</button><span id="upHeaderName">Profile</span></div><button id="upBlockBtn" class="btn2 btn-danger" onclick="toggleBlockViewedUser()">Block</button></div>
+  <div class="title-bar"><div style="display:flex;align-items:center;gap:12px"><button class="h-btn" onclick="go('discover')" style="display:flex;align-items:center;justify-content:center;padding:4px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg></button><span id="upHeaderName" style="font-size:18px;font-weight:700">Profile</span></div><button id="upBlockBtn" class="btn2 btn-danger" onclick="toggleBlockViewedUser()">Block</button></div>
   <div class="ig-prof-top">
     <div class="ig-prof-pic"><div id="upAvatar" class="ig-prof-pic-inner">Q</div></div>
     <div class="ig-prof-right">
@@ -636,8 +793,8 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 <!-- Direct Messages Inbox -->
 <section id="inbox" class="screen">
   <div class="inbox-top-bar">
-    <div style="display:flex;align-items:center;gap:10px">
-      <button class="h-btn" onclick="go('feed')">←</button>
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="h-btn" onclick="go('feed')" style="display:flex;align-items:center;justify-content:center;padding:4px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg></button>
       <b id="inboxUsernameHdr" style="font-size:18px">Messages</b>
     </div>
     <div style="display:flex;align-items:center;gap:10px">
@@ -654,6 +811,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 
   <div class="inbox-tabs">
     <button id="itab-primary" class="inbox-tab-pill active" onclick="switchInboxTab('primary')">Primary</button>
+    <button id="itab-general" class="inbox-tab-pill" onclick="switchInboxTab('general')">General</button>
     <button id="itab-channels" class="inbox-tab-pill" onclick="switchInboxTab('channels')">Channels</button>
     <button id="itab-groups" class="inbox-tab-pill" onclick="switchInboxTab('groups')">Groups</button>
     <button id="itab-requests" class="inbox-tab-pill" onclick="switchInboxTab('requests')">Requests</button>
@@ -674,7 +832,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 <section id="chat" class="screen">
   <div class="chat-hdr">
     <div style="display:flex;align-items:center;gap:10px;min-width:0;cursor:pointer" onclick="openChatDetailsModal()">
-      <button class="h-btn" onclick="event.stopPropagation();closeChat()">←</button>
+      <button class="h-btn" onclick="event.stopPropagation();closeChat()" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg></button>
       <div id="chatHeaderAvatar" class="avatar" style="width:36px!important;height:36px!important;margin:0!important">Q</div>
       <div style="min-width:0">
         <b id="chatTitle" style="display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Chat</b>
@@ -682,9 +840,15 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
       </div>
     </div>
     <div class="chat-hdr-actions">
-      <button class="chat-ico-btn" onclick="startCall('audio')" title="Audio Call">📞</button>
-      <button class="chat-ico-btn" onclick="startCall('video')" title="Video Call">📹</button>
-      <button class="chat-ico-btn" onclick="openChatDetailsModal()" title="Chat settings">ⓘ</button>
+      <button class="chat-ico-btn" onclick="startCall('audio')" title="Audio Call" aria-label="Audio Call">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+      </button>
+      <button class="chat-ico-btn" onclick="startCall('video')" title="Video Call" aria-label="Video Call">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg>
+      </button>
+      <button class="chat-ico-btn" onclick="openChatDetailsModal()" title="Chat settings" aria-label="Chat Info">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+      </button>
     </div>
   </div>
   <div id="vanishModeBanner" class="hidden" style="background:#1a1026;color:#e0c3ff;border-bottom:1px solid #382254;padding:7px 14px;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:space-between">
@@ -694,26 +858,60 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 
   <div id="messages" class="msg-wrap"></div>
 
+  <div id="chatStickerTray" class="chat-sticker-tray hidden">
+    <button type="button" class="chat-sticker-btn" onclick="sendChatSticker('❤️')">❤️</button>
+    <button type="button" class="chat-sticker-btn" onclick="sendChatSticker('😂')">😂</button>
+    <button type="button" class="chat-sticker-btn" onclick="sendChatSticker('🔥')">🔥</button>
+    <button type="button" class="chat-sticker-btn" onclick="sendChatSticker('😍')">😍</button>
+    <button type="button" class="chat-sticker-btn" onclick="sendChatSticker('🙌')">🙌</button>
+    <button type="button" class="chat-sticker-btn" onclick="sendChatSticker('👍')">👍</button>
+  </div>
+
   <div id="chatExtrasDrawer" class="chat-extras-drawer hidden">
-    <button class="chat-extra-tile" onclick="sendQuickChatLocation()"><span>📍</span><span>Location</span></button>
-    <button class="chat-extra-tile" onclick="sendQuickSavedReply()"><span>💬</span><span>Saved reply</span></button>
-    <button class="chat-extra-tile" onclick="openChatDetailsModal()"><span>🎨</span><span>Theme</span></button>
-    <button class="chat-extra-tile" onclick="startCall('video')"><span>📹</span><span>Video call</span></button>
+    <button class="chat-extra-tile" onclick="openChatLocationPicker()"><span>📍</span><span>Location</span></button>
+    <button class="chat-extra-tile" onclick="$('chatExtrasDrawer').classList.add('hidden');toggleChatVanishMode()"><span>👻</span><span>Vanish Mode</span></button>
+    <button class="chat-extra-tile" onclick="$('chatExtrasDrawer').classList.add('hidden');openChatDetailsModal()"><span>🎨</span><span>Theme</span></button>
+    <button class="chat-extra-tile" onclick="$('chatExtrasDrawer').classList.add('hidden');startCall('video')"><span>📹</span><span>Video Call</span></button>
   </div>
 
   <div class="chat-input-bar" id="chatInputBar">
-    <input type="file" id="chatPhotoInput" accept="image/*" class="hidden" onchange="sendChatPhoto(event)">
-    <button class="chat-tool-round" style="background:#0095f6;color:#fff" onclick="$('chatPhotoInput').click()" title="Camera / Photo">📷</button>
-    <input id="messageText" class="field" style="margin:0;flex:1;border-radius:22px;padding:9px 14px" maxlength="1000" placeholder="Message..." onkeydown="if(event.key==='Enter')sendMessage()">
-    <button class="chat-tool-round" onclick="sendQuickHeart()" title="Send Heart">❤️</button>
-    <button class="chat-tool-round" onclick="toggleChatExtrasDrawer()" title="More tools">＋</button>
-    <button style="background:none;border:0;color:var(--blue);font-weight:700;padding:0 6px" onclick="sendMessage()">Send</button>
+    <input type="file" id="chatPhotoInput" accept="image/*,video/*" class="hidden" onchange="sendChatPhoto(event)">
+    <input type="file" id="chatCameraFallbackInput" accept="image/*" capture="environment" class="hidden" onchange="sendChatPhoto(event)">
+    <div id="chatVoiceRecBar" class="chat-voice-rec-bar hidden">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="chat-rec-dot"></span>
+        <span id="chatVoiceRecTime">Recording 0:00</span>
+      </div>
+      <span class="xs" style="opacity:.8">Release to send</span>
+      <button type="button" style="background:rgba(255,255,255,0.18);border:0;color:#fff;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700" onclick="cancelVoiceRecord()">Cancel</button>
+    </div>
+    <div id="chatInputPill" class="chat-pill">
+      <button type="button" class="chat-cam-circle" onclick="openChatLiveCamera()" title="Take Photo" aria-label="Open Camera">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      </button>
+      <input id="messageText" class="chat-pill-inp" maxlength="1000" placeholder="Message..." oninput="syncChatInputBarState()" onkeydown="if(event.key==='Enter')sendMessage()">
+      <div id="chatPillTools" class="chat-pill-tools">
+        <button type="button" id="chatMicBtn" class="chat-pill-ico" title="Hold to record voice" aria-label="Hold to record voice" onpointerdown="startHoldVoiceRecord(event)">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </button>
+        <button type="button" class="chat-pill-ico" onclick="$('chatPhotoInput').click()" title="Gallery (Photo / Video)" aria-label="Gallery">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" ry="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        </button>
+        <button type="button" class="chat-pill-ico" onclick="toggleChatStickerTray()" title="Stickers & Emoji" aria-label="Stickers">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+        </button>
+        <button type="button" class="chat-pill-ico" onclick="toggleChatExtrasDrawer()" title="More options" aria-label="More options">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+        </button>
+      </div>
+      <button type="button" id="chatSendBtn" class="chat-send-pill hidden" onclick="sendMessage()">Send</button>
+    </div>
   </div>
 </section>
 
 <!-- Activity & Follow Requests -->
 <section id="notifications" class="screen">
-  <div class="title-bar"><div style="display:flex;align-items:center;gap:12px"><button class="h-btn" onclick="go('feed')">←</button><span>Activity</span></div></div>
+  <div class="title-bar"><div style="display:flex;align-items:center;gap:12px"><button class="h-btn" onclick="go('feed')" style="display:flex;align-items:center;justify-content:center;padding:4px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg></button><span style="font-size:18px;font-weight:700">Activity</span></div></div>
   <div style="padding:10px 16px 4px;font-weight:700;font-size:13px;color:var(--muted)">FOLLOW REQUESTS</div>
   <div id="requests"></div>
   <div style="padding:14px 16px 4px;font-weight:700;font-size:13px;color:var(--muted)">RECENT ACTIVITY</div>
@@ -722,13 +920,33 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 
 <!-- Settings -->
 <section id="settings" class="screen">
-  <div class="title-bar"><div style="display:flex;align-items:center;gap:12px"><button class="h-btn" onclick="go('profile')">←</button><span>Settings and privacy</span></div></div>
+  <div class="title-bar"><div style="display:flex;align-items:center;gap:12px"><button class="h-btn" onclick="go('profile')" style="display:flex;align-items:center;justify-content:center;padding:4px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg></button><span style="font-size:18px;font-weight:700">Settings and privacy</span></div></div>
   <div class="card">
     <div id="adminVerificationRow" class="row hidden" style="display:none;background:rgba(0,149,246,0.1);border-radius:10px;margin-bottom:6px">
-      <div><b>🛡 Admin Verification Panel</b><div class="xs muted">Grant or revoke free badges</div></div>
-      <button class="btn2" style="background:#0095f6;color:#fff" onclick="openAdminVerificationPanel()">Open</button>
+      <div><b>🛡 Admin Verification Panel</b><div class="xs muted">Approve UTRs, grant or revoke badges</div></div>
+      <button type="button" class="btn qg-btn-blue" onclick="openAdminVerificationPanel()">Open</button>
     </div>
-    <div class="row"><span>Get Verified Plans</span><button class="btn2" onclick="openVerifiedPlansModal()">View Plans</button></div>
+    <div id="prioritySupportRow" class="row" style="background:rgba(0,149,246,0.08);border-radius:10px;margin-bottom:6px">
+      <div style="min-width:0;flex:1">
+        <b style="display:flex;align-items:center;gap:6px;white-space:nowrap">⚡ Priority VIP Support <span class="qg-creator-tag" style="margin-left:0">24/7</span></b>
+        <div id="prioritySupportSub" class="xs muted">Direct 1-on-1 support chat with Admin</div>
+      </div>
+      <button id="prioritySupportBtn" type="button" class="btn qg-btn-blue" onclick="openPrioritySupportChat()">Chat Now</button>
+    </div>
+    <div class="row">
+      <div>
+        <span>Get Verified Plans</span>
+        <div id="settingsPlanStatus" class="xs muted">Standard Account</div>
+      </div>
+      <button class="btn2" onclick="openVerifiedPlansModal()">View Plans</button>
+    </div>
+    <div class="row">
+      <div>
+        <span>🛡 Identity & Trust Shield</span>
+        <div class="xs muted">Verification status & account protection</div>
+      </div>
+      <button class="btn2" onclick="openIdentityShieldModal()">Check</button>
+    </div>
     <div class="row"><span>Account privacy</span><button id="privacyToggleBtn" class="btn2 active-state" onclick="togglePrivacy()">Private 🔒</button></div>
     <div class="row"><span>App permissions (Camera, Mic, Location, Notifications)</span><button class="btn2" onclick="requestAllAppPermissions(true)">Allow</button></div>
     <div class="row"><span>Blocked accounts</span><button class="btn2" onclick="showBlocked()">Manage</button></div>
@@ -747,11 +965,24 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 
 <!-- Instagram 5-Tab Bottom Bar (Hidden while inside a Chat) -->
 <nav id="nav" class="bottom hidden">
-  <button class="tab active" onclick="go('feed')" title="Home">⌂</button>
-  <button class="tab" onclick="go('reels')" title="Reels">▶</button>
-  <button class="tab" onclick="go('inbox')" title="Messages">✉<span id="inboxBadge" class="badge hidden" style="top:8px;right:10px"></span></button>
-  <button class="tab" onclick="go('discover')" title="Search">⌕</button>
-  <button id="navProfileTab" class="tab" onclick="go('profile')" title="Profile"><span id="navProfilePic" style="width:28px;height:28px;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-size:12px;font-weight:800;border:1.5px solid currentColor;background:transparent">◎</span></button>
+  <button class="tab active" onclick="go('feed')" title="Home" aria-label="Home">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+  </button>
+  <button class="tab" onclick="go('reels')" title="Reels" aria-label="Reels">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><polygon points="10 8 16 12 10 16 10 8" fill="currentColor"></polygon><line x1="2" y1="7" x2="22" y2="7"></line></svg>
+  </button>
+  <button class="tab" onclick="go('inbox')" title="Messages" aria-label="Messages">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+    <span id="inboxBadge" class="badge hidden" style="top:8px;right:10px"></span>
+  </button>
+  <button class="tab" onclick="go('discover')" title="Search" aria-label="Search">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+  </button>
+  <button id="navProfileTab" class="tab" onclick="go('profile')" title="Profile" aria-label="Profile">
+    <span id="navProfilePic" style="width:26px;height:26px;border-radius:50%;overflow:hidden;display:grid;place-items:center;border:1.8px solid currentColor;background:transparent">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+    </span>
+  </button>
 </nav>
 </div>
 
@@ -811,17 +1042,31 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   <div id="userListContent" style="margin:12px 0;max-height:55vh;overflow:auto"></div>
 </div></div>
 
-<div id="liveModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="text-align:center;padding:22px">
-  <div style="font-size:42px;margin-bottom:8px">🔴</div>
-  <b>Go Live on Quickgram</b>
-  <p class="muted small" style="margin:8px 0 12px">Start a live video stream with real-time camera, mic, flip, and live chat.</p>
-  <input id="liveTitleInput" class="field" maxlength="80" placeholder="Add a live title (optional, e.g. Live with friends)...">
-  <button id="goLiveStartBtn" class="btn btn-danger" style="padding:12px;font-size:15px" onclick="startLiveBroadcast()">🔴 Go Live Now</button>
-</div></div>
+<div id="liveModal" class="live-studio-screen">
+  <div class="live-video-wrap">
+    <video id="livePreCamVideo" class="live-video-el mirrored" autoplay playsinline muted></video>
+    <div id="livePreGlowLayer" class="live-beauty-glow"></div>
+  </div>
+  <div class="live-top-hud">
+    <button type="button" class="live-ico-btn" onclick="closeLiveModal()" title="Close" aria-label="Close">✕</button>
+    <input id="liveTitleInput" class="live-title-pill-inp" maxlength="80" placeholder="Add a Live title...">
+    <button type="button" class="live-ico-btn" onclick="flipLivePreCamera()" title="Flip Camera" aria-label="Flip Camera">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+    </button>
+  </div>
+  <div class="live-bottom-hud" style="align-items:center;gap:14px">
+    <div id="livePreFilterLabel" class="xs" style="background:rgba(0,0,0,0.55);padding:4px 12px;border-radius:999px;font-weight:700">✨ Filter: Normal</div>
+    <div id="livePreFilterStrip" class="live-filter-tray" style="width:100%"></div>
+    <button id="goLiveStartBtn" type="button" class="live-shutter-ring" onclick="startLiveBroadcast()" title="Go Live Now">
+      <div class="live-shutter-core">LIVE</div>
+    </button>
+  </div>
+</div>
 
 <div id="liveStudioModal" class="live-studio-screen">
   <div class="live-video-wrap">
     <video id="liveCameraVideo" class="live-video-el mirrored" autoplay playsinline></video>
+    <div id="liveActiveGlowLayer" class="live-beauty-glow"></div>
     <div id="liveVideoFallback" class="hidden" style="text-align:center;padding:24px;z-index:3">
       <div style="font-size:46px;margin-bottom:8px">📡</div>
       <b id="liveFallbackHost" style="font-size:18px;display:block">Live Stream</b>
@@ -835,27 +1080,37 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
       <span id="liveViewerCountBadge" class="live-viewer-pill">👁 1</span>
       <b id="liveHostNameHud" style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Host</b>
     </div>
-    <div style="display:flex;align-items:center;gap:8px">
-      <button id="liveFlipBtn" type="button" class="live-ico-btn" onclick="flipLiveStreamCamera()" title="Flip Camera">🔄</button>
-      <button id="liveMicBtn" type="button" class="live-ico-btn" onclick="toggleLiveStreamMic()" title="Mute/Unmute">🎙️</button>
-      <button id="liveCamBtn" type="button" class="live-ico-btn" onclick="toggleLiveStreamCam()" title="Camera On/Off">📷</button>
+    <div style="display:flex;align-items:center;gap:6px">
+      <button id="liveFxBtn" type="button" class="live-ico-btn" onclick="toggleLiveFiltersTray()" title="Filters & Effects" aria-label="Filters">✨</button>
+      <button id="liveFlipBtn" type="button" class="live-ico-btn" onclick="flipLiveStreamCamera()" title="Flip Camera" aria-label="Flip Camera">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+      </button>
+      <button id="liveMicBtn" type="button" class="live-ico-btn" onclick="toggleLiveStreamMic()" title="Mute/Unmute" aria-label="Mic">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
+      </button>
+      <button id="liveCamBtn" type="button" class="live-ico-btn" onclick="toggleLiveStreamCam()" title="Camera On/Off" aria-label="Camera">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+      </button>
       <button id="liveEndOrLeaveBtn" type="button" class="live-end-btn" onclick="stopOrLeaveLiveStream()">End</button>
     </div>
   </div>
 
   <div class="live-bottom-hud">
+    <div id="liveActiveFilterStrip" class="live-filter-tray hidden"></div>
     <div id="liveTopicLabel" class="small" style="font-weight:700;color:#f3f4f6"></div>
     <div id="liveChatMessagesList" class="live-chat-feed"></div>
     <div class="live-chat-row">
-      <input id="liveChatInput" class="live-chat-inp" maxlength="200" placeholder="Say something in live..." onkeydown="if(event.key==='Enter')sendLiveChatComment()">
-      <button type="button" class="live-ico-btn" onclick="sendLiveChatComment()" title="Send">➤</button>
-      <button type="button" class="live-ico-btn" style="background:rgba(255,46,77,0.35)" onclick="sendLiveHeartReaction()" title="Send Heart">❤️</button>
+      <input id="liveChatInput" class="live-chat-inp" maxlength="200" placeholder="Add a comment..." onkeydown="if(event.key==='Enter')sendLiveChatComment()">
+      <button type="button" class="live-ico-btn" onclick="sendLiveChatComment()" title="Send">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+      </button>
+      <button type="button" class="live-ico-btn" style="background:rgba(255,46,77,0.38)" onclick="sendLiveHeartReaction()" title="Send Heart">❤️</button>
     </div>
   </div>
 </div>
 
-<div id="postOptionsModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="background:#1c1c1c">
-  <div style="width:36px;height:4px;background:#555;border-radius:2px;margin:0 auto 14px"></div>
+<div id="postOptionsModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <div class="ig-sheet-handle"></div>
   <div id="postOptionsBody"></div>
 </div></div>
 
@@ -876,6 +1131,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 </div></div>
 
 <div id="reelOptionsModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <div class="ig-sheet-handle"></div>
   <div id="reelOptionsBody"></div>
 </div></div>
 
@@ -896,44 +1152,378 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   <div id="reelSoundLibraryList" style="max-height:46vh;overflow-y:auto"></div>
 </div></div>
 
-<div id="createMenuModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet" style="background:#1c1c1c">
-  <div style="width:36px;height:4px;background:#555;border-radius:2px;margin:0 auto 14px"></div>
-  <div style="text-align:center;font-weight:700;font-size:16px;margin-bottom:16px">Create</div>
+<div id="createMenuModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
+  <div class="ig-sheet-handle"></div>
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+    <span style="width:28px"></span>
+    <b style="font-size:16.5px">Create</b>
+    <button type="button" class="h-btn" style="width:28px;height:28px;font-size:16px" onclick="$('createMenuModal').classList.remove('show')">✕</button>
+  </div>
   <div class="ig-mlist">
-    <div class="ig-mitem" onclick="$('createMenuModal').classList.remove('show');go('create')">
-      <span style="font-size:22px">⊞</span>
-      <div><b>Post</b><div class="small muted">Share a photo or thought to your feed</div></div>
+    <div class="ig-mitem" onclick="$('createMenuModal').classList.remove('show');openUnifiedStudio('post')">
+      <div class="ig-create-badge" style="background:linear-gradient(135deg,#0095f6,#4f5bd5)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+      </div>
+      <div style="flex:1;min-width:0"><b>Post</b><div class="xs muted">Edit &amp; share a photo in Pro Studio</div></div>
+      <span class="muted" style="font-size:18px">›</span>
     </div>
     <div class="ig-mitem" onclick="$('createMenuModal').classList.remove('show');openCreateStory()">
-      <span style="font-size:22px">📸</span>
-      <div><b>Story</b><div class="small muted">Share a photo or text that disappears in 24 hours</div></div>
+      <div class="ig-create-badge" style="background:linear-gradient(135deg,#f09433,#dc2743,#bc1888)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+      </div>
+      <div style="flex:1;min-width:0"><b>Story</b><div class="xs muted">Share a photo, video or music for 24 hours</div></div>
+      <span class="muted" style="font-size:18px">›</span>
     </div>
-    <div class="ig-mitem" onclick="$('createMenuModal').classList.remove('show');openCreateReel()">
-      <span style="font-size:22px">▶</span>
-      <div><b>Reel</b><div class="small muted">Share a short video (up to 30s, 20MB)</div></div>
+    <div class="ig-mitem" onclick="$('createMenuModal').classList.remove('show');openUnifiedStudio('reel')">
+      <div class="ig-create-badge" style="background:linear-gradient(135deg,#833ab4,#fd1d1d,#fcb045)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5"/><line x1="2" y1="7" x2="22" y2="7"/><polygon points="10 10 16 13.5 10 17 10 10" fill="currentColor"/></svg>
+      </div>
+      <div style="flex:1;min-width:0"><b>Reel</b><div class="xs muted">Share a short video up to 30s with audio</div></div>
+      <span class="muted" style="font-size:18px">›</span>
     </div>
     <div class="ig-mitem" onclick="$('createMenuModal').classList.remove('show');openLiveModal()">
-      <span style="font-size:22px">🔴</span>
-      <div><b>Live</b><div class="small muted">Go live with your followers in real-time</div></div>
+      <div class="ig-create-badge" style="background:linear-gradient(135deg,#ff3040,#c13584)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
+      </div>
+      <div style="flex:1;min-width:0"><b>Live</b><div class="xs muted">Go live with your followers in real-time</div></div>
+      <span class="muted" style="font-size:18px">›</span>
+    </div>
+  </div>
+  <div class="ig-mlist" style="margin-bottom:0">
+    <div class="ig-mitem" onclick="$('createMenuModal').classList.remove('show');openDraftsAndScheduledModal()">
+      <span class="ig-mico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+      <div style="flex:1"><b>Drafts & Scheduled Posts</b></div>
+      <span class="qg-creator-tag">PRO</span>
     </div>
   </div>
 </div></div>
 
-<div id="createReelModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
-  <b>New Reel</b>
+<div id="createReelModal" class="reel-studio-screen">
   <input type="file" id="reelMediaInput" accept="video/*,image/*" class="hidden" onchange="handleReelMediaSelect(event)">
   <input type="file" id="reelCustomAudioFile" accept="audio/*" class="hidden" onchange="handleReelAudioFileSelect(event)">
-  <button type="button" class="btn2" style="width:100%;margin:12px 0 8px" onclick="$('reelMediaInput').click()">🎬 Choose Video (up to 30s / 20MB) or Photo</button>
-  <div id="reelMediaStatus" class="small muted" style="margin-bottom:8px">Max duration: 30 seconds • Max size: 20 MB.</div>
-  <div style="display:flex;gap:8px;margin-bottom:8px">
-    <button type="button" class="btn2" style="flex:1" onclick="openReelSoundLibraryPicker()">🎵 Choose Library Song</button>
-    <button type="button" class="btn2" style="flex:1" onclick="$('reelCustomAudioFile').click()">🎙️ Upload My Song</button>
+  <input type="file" id="reelCustomCoverInput" accept="image/*" class="hidden" onchange="handleReelCustomCoverSelect(event)">
+
+  <!-- STEP 0: Unified Studio Picker -->
+  <div id="reelStepPick" style="display:flex;flex-direction:column;height:100%">
+    <div class="rs-top">
+      <button type="button" class="h-btn" style="color:#fff" onclick="closeCreateReelModal()" aria-label="Close">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <div class="rs-mode-switch">
+        <button type="button" class="rs-mode-btn" id="studioModePickPost" onclick="setStudioMode('post')">POST</button>
+        <button type="button" class="rs-mode-btn active" id="studioModePickReel" onclick="setStudioMode('reel')">REEL</button>
+      </div>
+      <button type="button" class="rs-icon-act" onclick="openStudioDraftsModal()">Drafts</button>
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px;gap:14px">
+      <div style="width:76px;height:76px;border-radius:22px;background:linear-gradient(135deg,#1d2671,#0095f6,#833ab4);display:grid;place-items:center;box-shadow:0 12px 32px rgba(0,149,246,0.28)">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+      </div>
+      <b id="studioPickHeading" style="font-size:20px;letter-spacing:-0.2px">Quickgram Pro Studio</b>
+      <p id="studioPickSub" class="small" style="color:#9a9aa6;max-width:300px;margin:0;line-height:1.45">Select any photo or video to color-grade, crop, rotate, trim timeline, adjust speed, mix music &amp; export.</p>
+      <button type="button" class="btn qg-btn-blue" style="padding:12px 26px;font-size:14px;border-radius:999px;margin-top:4px" onclick="$('reelMediaInput').click()">Open Device Gallery</button>
+    </div>
   </div>
-  <div id="reelPickedAudioBadge" class="small" style="color:#4da6ff;margin-bottom:8px;font-weight:600">Using: Original Audio</div>
-  <input id="reelCaptionInput" class="field" maxlength="200" placeholder="Write a reel caption...">
-  <input id="reelAudioInput" class="field" maxlength="60" placeholder="🎵 Song / Original Audio title..." oninput="syncManualReelAudioTitle(this.value)">
-  <button id="publishReelBtn" class="btn" onclick="publishReel()">Share Reel</button>
-</div></div>
+
+  <!-- STEP 1: Professional NLE Photo & Video Editor -->
+  <div id="reelStepEdit" class="hidden" style="display:flex;flex-direction:column;height:100%">
+    <div class="rs-top">
+      <button type="button" class="h-btn" style="color:#fff" onclick="setReelStudioStep(0)" title="Change media" aria-label="Back">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+      </button>
+      <div class="rs-mode-switch">
+        <button type="button" class="rs-mode-btn" id="studioModeEditPost" onclick="setStudioMode('post')">POST</button>
+        <button type="button" class="rs-mode-btn active" id="studioModeEditReel" onclick="setStudioMode('reel')">REEL</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <button type="button" class="rs-icon-act" onclick="resetProStudioEdits()" title="Reset all edits">↺ Reset</button>
+        <button type="button" class="btn qg-btn-blue" style="padding:6px 14px;font-size:12.5px;border-radius:999px" onclick="goToReelShareStep()">Next →</button>
+      </div>
+    </div>
+
+    <div class="rs-stage" onclick="toggleReelEditPlay()">
+      <div id="reelEditFrame" class="rs-media-frame ar-9-16">
+        <div id="rsVignetteLayer" class="rs-fx-vignette"></div>
+      </div>
+      <div id="reelEditOverlayText" class="rs-overlay-txt st-box hidden" style="top:50%;color:#ffffff;font-size:18px"></div>
+      <div id="reelMediaStatus" class="xs" style="position:absolute;top:10px;left:12px;background:rgba(10,10,14,0.72);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,0.12);padding:3px 10px;border-radius:999px;z-index:5;color:#d8d8e0">Ready</div>
+    </div>
+
+    <!-- Video Transport & Live NLE Filmstrip Timeline -->
+    <div id="rsVideoTransport" class="rs-transport hidden">
+      <div style="display:flex;align-items:center;gap:10px">
+        <button type="button" class="h-btn" id="rsPlayPauseBtn" style="color:#fff;width:28px;height:28px" onclick="event.stopPropagation();toggleReelEditPlay()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+        </button>
+        <span id="rsTimecodeLbl" class="rs-tc-badge">00:00.0 / 00:00.0</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <button type="button" class="rs-icon-act" id="rsPreviewMuteBtn" onclick="event.stopPropagation();toggleStudioPreviewMute()">🔊 Sound</button>
+        <span class="rs-tc-badge" id="rsSpeedBadge">1.0×</span>
+      </div>
+    </div>
+
+    <div id="rsNleTimeline" class="rs-nle-timeline hidden">
+      <div class="rs-ruler" id="rsTimelineRuler"><span>0s</span><span>5s</span><span>10s</span><span>15s</span></div>
+      <div class="rs-filmstrip-wrap" id="rsFilmstripWrap" onclick="seekStudioTimeline(event)">
+        <div class="rs-filmstrip-thumbs" id="rsFilmstripThumbs"></div>
+        <div class="rs-trim-highlight" id="rsTrimHighlight" style="left:0%;width:100%"></div>
+        <div class="rs-playhead" id="rsPlayheadLine" style="left:0%"></div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center">
+        <div class="rs-lane-pill rs-lane-audio" style="flex:1" onclick="switchReelEditPanel('audio')">
+          <span>🎵</span><span id="rsTimelineAudioLbl">Original Audio</span>
+        </div>
+        <div class="rs-lane-pill rs-lane-text hidden" id="rsTimelineTextLane" style="max-width:45%" onclick="switchReelEditPanel('text')">
+          <span>Aa</span><span id="rsTimelineTextLbl">Text</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Inspector + Monochrome NLE Dock -->
+    <div class="rs-tools-bar">
+      <div class="rs-inspector">
+        <!-- ADJUST (Lightroom sliders) -->
+        <div id="rsPanelAdjust">
+          <div class="rs-tool-pills" id="rsAdjustPills">
+            <button type="button" class="rs-chip active" data-adj="brightness" onclick="selectAdjustParam('brightness')">Exposure</button>
+            <button type="button" class="rs-chip" data-adj="contrast" onclick="selectAdjustParam('contrast')">Contrast</button>
+            <button type="button" class="rs-chip" data-adj="saturate" onclick="selectAdjustParam('saturate')">Saturation</button>
+            <button type="button" class="rs-chip" data-adj="warmth" onclick="selectAdjustParam('warmth')">Warmth</button>
+            <button type="button" class="rs-chip" data-adj="vignette" onclick="selectAdjustParam('vignette')">Vignette</button>
+          </div>
+          <div class="rs-adj-slider-row">
+            <span class="xs muted" id="rsAdjParamName" style="min-width:68px">Exposure</span>
+            <input type="range" id="rsAdjSlider" min="-50" max="50" step="1" value="0" style="flex:1;accent-color:#0095f6" oninput="updateAdjustParam(this.value)">
+            <span class="rs-adj-val" id="rsAdjValLbl">0</span>
+          </div>
+        </div>
+
+        <!-- FILTERS (Live thumbnail cards) -->
+        <div id="rsPanelFilter" class="hidden">
+          <div id="rsFilterChips" class="rs-tool-pills"></div>
+        </div>
+
+        <!-- CROP & TRANSFORM -->
+        <div id="rsPanelCrop" class="hidden">
+          <div class="rs-tool-pills" style="margin-bottom:8px">
+            <button type="button" class="rs-chip active" id="rsAspectCover" onclick="setReelCropAspect('cover')">9:16</button>
+            <button type="button" class="rs-chip" id="rsAspect45" onclick="setReelCropAspect('4-5')">4:5</button>
+            <button type="button" class="rs-chip" id="rsAspectSquare" onclick="setReelCropAspect('square')">1:1</button>
+            <button type="button" class="rs-chip" id="rsAspect169" onclick="setReelCropAspect('16-9')">16:9</button>
+            <button type="button" class="rs-chip" id="rsAspectFit" onclick="setReelCropAspect('fit')">Orig Fit</button>
+            <button type="button" class="rs-chip" onclick="rotateStudioMedia()">↻ 90°</button>
+            <button type="button" class="rs-chip" id="rsFlipBtn" onclick="flipStudioMedia()">⇄ Flip</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span class="xs muted">Zoom</span>
+            <input type="range" id="rsZoomRange" min="1" max="2.5" step="0.05" value="1" style="flex:1;accent-color:#0095f6" oninput="setReelCropZoom(this.value)">
+            <span class="rs-adj-val" id="rsZoomLbl">1.0×</span>
+          </div>
+        </div>
+
+        <!-- TRIM & SPLIT -->
+        <div id="rsPanelTrim" class="hidden">
+          <div id="rsTrimBox" class="hidden">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:11.5px">
+              <span>Trim Window: <b id="rsTrimLabel" style="color:#4da6ff">0.0s – 30.0s</b></span>
+              <div style="display:flex;gap:6px">
+                <button type="button" class="rs-chip" style="padding:3px 8px;font-size:10.5px" onclick="setTrimPointFromPlayhead('start')">Set In</button>
+                <button type="button" class="rs-chip" style="padding:3px 8px;font-size:10.5px" onclick="setTrimPointFromPlayhead('end')">Set Out</button>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="xs muted">In</span>
+              <input type="range" id="rsTrimStart" min="0" max="29" step="0.2" value="0" style="flex:1;accent-color:#0095f6" oninput="updateReelTrim()">
+              <span class="xs muted">Out</span>
+              <input type="range" id="rsTrimEnd" min="1" max="30" step="0.2" value="30" style="flex:1;accent-color:#ff3040" oninput="updateReelTrim()">
+            </div>
+          </div>
+          <div id="rsPhotoTrimNote" class="xs muted" style="text-align:center">Trim applies to video clips — use Crop &amp; Adjust for photos.</div>
+        </div>
+
+        <!-- SPEED -->
+        <div id="rsPanelSpeed" class="hidden">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+            <span class="xs muted">Playback Speed</span>
+            <span class="rs-adj-val" id="rsSpeedReadout">1.0×</span>
+          </div>
+          <div class="rs-tool-pills">
+            <button type="button" class="rs-chip" data-spd="0.5" onclick="setStudioSpeed(0.5)">0.5×</button>
+            <button type="button" class="rs-chip" data-spd="0.75" onclick="setStudioSpeed(0.75)">0.75×</button>
+            <button type="button" class="rs-chip active" data-spd="1" onclick="setStudioSpeed(1)">1.0× Normal</button>
+            <button type="button" class="rs-chip" data-spd="1.5" onclick="setStudioSpeed(1.5)">1.5×</button>
+            <button type="button" class="rs-chip" data-spd="2" onclick="setStudioSpeed(2)">2.0×</button>
+          </div>
+        </div>
+
+        <!-- AUDIO -->
+        <div id="rsPanelAudio" class="hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px">
+            <div id="reelPickedAudioBadge" class="xs" style="color:#4da6ff;font-weight:700">Track: Original Audio</div>
+            <button type="button" class="rs-chip" style="padding:3px 9px;font-size:10.5px" onclick="resetStudioAudioTrack()">Reset</button>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button type="button" class="rs-chip" style="flex:1" onclick="openReelSoundLibraryPicker()">Music Library</button>
+            <button type="button" class="rs-chip" style="flex:1" onclick="$('reelCustomAudioFile').click()">Device Audio</button>
+          </div>
+        </div>
+
+        <!-- TEXT OVERLAY -->
+        <div id="rsPanelText" class="hidden">
+          <div style="display:flex;gap:6px;align-items:center;margin-bottom:7px">
+            <input id="rsOverlayTextInp" class="field" style="margin:0;flex:1;background:#16161d;color:#fff;border-color:#2a2a36;padding:7px 10px;font-size:12.5px" maxlength="80" placeholder="Add headline or caption overlay..." oninput="updateReelOverlayText(this.value)">
+            <button type="button" class="rs-chip" id="rsTextPosBtn" onclick="cycleStudioTextPos()">Mid</button>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;overflow-x:auto">
+            <div style="display:flex;gap:5px">
+              <button type="button" class="rs-chip active" data-tst="box" onclick="setStudioTextStyle('box')">Box</button>
+              <button type="button" class="rs-chip" data-tst="classic" onclick="setStudioTextStyle('classic')">Clean</button>
+              <button type="button" class="rs-chip" data-tst="neon" onclick="setStudioTextStyle('neon')">Neon</button>
+              <button type="button" class="rs-chip" data-tst="outline" onclick="setStudioTextStyle('outline')">Stroke</button>
+            </div>
+            <div style="display:flex;gap:5px;align-items:center">
+              <button type="button" class="rs-swatch active" style="background:#ffffff" onclick="setStudioTextColor('#ffffff',this)"></button>
+              <button type="button" class="rs-swatch" style="background:#ffd60a" onclick="setStudioTextColor('#ffd60a',this)"></button>
+              <button type="button" class="rs-swatch" style="background:#ff3b30" onclick="setStudioTextColor('#ff3b30',this)"></button>
+              <button type="button" class="rs-swatch" style="background:#0095f6" onclick="setStudioTextColor('#0095f6',this)"></button>
+              <button type="button" class="rs-swatch" style="background:#34c759" onclick="setStudioTextColor('#34c759',this)"></button>
+              <button type="button" class="rs-swatch" style="background:#000000" onclick="setStudioTextColor('#000000',this)"></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Monochrome NLE Icon Dock -->
+      <div class="rs-dock">
+        <button type="button" class="rs-dock-btn active" id="rsTabAdjust" onclick="switchReelEditPanel('adjust')">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+          <span>Adjust</span>
+        </button>
+        <button type="button" class="rs-dock-btn" id="rsTabFilter" onclick="switchReelEditPanel('filter')">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5"/><circle cx="9" cy="14" r="5"/><circle cx="15" cy="14" r="5"/></svg>
+          <span>Filters</span>
+        </button>
+        <button type="button" class="rs-dock-btn" id="rsTabCrop" onclick="switchReelEditPanel('crop')">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+          <span>Crop</span>
+        </button>
+        <button type="button" class="rs-dock-btn" id="rsTabTrim" onclick="switchReelEditPanel('trim')">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
+          <span>Trim</span>
+        </button>
+        <button type="button" class="rs-dock-btn" id="rsTabSpeed" onclick="switchReelEditPanel('speed')">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12l4-4"/><circle cx="12" cy="12" r="9"/></svg>
+          <span>Speed</span>
+        </button>
+        <button type="button" class="rs-dock-btn" id="rsTabAudio" onclick="switchReelEditPanel('audio')">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          <span>Audio</span>
+        </button>
+        <button type="button" class="rs-dock-btn" id="rsTabText" onclick="switchReelEditPanel('text')">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+          <span>Text</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 2: Unified Share Screen (Post & Reel) -->
+  <div id="reelStepShare" class="hidden" style="display:flex;flex-direction:column;height:100%">
+    <div class="rs-top">
+      <button type="button" class="h-btn" style="color:#fff" onclick="setReelStudioStep(1)" title="Back to Edit">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+      </button>
+      <b id="studioShareHeading" style="font-size:15.5px">New Reel</b>
+      <span style="width:32px"></span>
+    </div>
+    <div class="rs-share-scroll">
+      <div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:14px">
+        <div class="rs-cover-card">
+          <img id="reelCoverPreviewImg" alt="Preview" class="hidden">
+          <span id="reelCoverPlaceholder" class="xs muted" style="text-align:center;padding:6px">Preview</span>
+          <button type="button" id="reelCoverEditPillBtn" class="rs-cover-edit-pill" onclick="toggleReelCoverPicker()">Edit cover</button>
+        </div>
+        <div style="flex:1;min-width:0">
+          <textarea id="reelCaptionInput" class="field" rows="4" style="margin:0 0 8px" maxlength="400" placeholder="Write a caption and add #hashtags..."></textarea>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="rs-tag-pill" onclick="appendReelHashtag('#quickgram')">#quickgram</button>
+            <button type="button" class="rs-tag-pill" onclick="appendReelHashtag('#trending')">#trending</button>
+            <button type="button" class="rs-tag-pill" onclick="appendReelHashtag('#viral')">#viral</button>
+            <button type="button" class="rs-tag-pill" onclick="appendReelHashtag('#explore')">#explore</button>
+            <button type="button" class="rs-tag-pill" onclick="appendReelHashtag('#reels')">#reels</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="reelCoverScrubBox" class="card hidden" style="margin:0 0 12px;padding:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <b class="small">Select Reel Cover</b>
+          <button type="button" class="btn2" style="padding:5px 10px;font-size:11.5px" onclick="$('reelCustomCoverInput').click()">📷 From Gallery</button>
+        </div>
+        <div id="reelCoverVideoScrubWrap" class="hidden">
+          <div class="xs muted" style="margin-bottom:4px">Slide to pick a cover frame from video:</div>
+          <input type="range" id="reelCoverTimeSlider" min="0" max="30" step="0.2" value="0" style="width:100%;accent-color:#0095f6" oninput="captureReelCoverAtTime(this.value)">
+        </div>
+      </div>
+
+      <div class="card" style="margin:0 0 10px;padding:12px">
+        <b class="small">📍 Add Location</b>
+        <input id="reelLocationInput" class="field" style="margin:6px 0 8px" maxlength="50" placeholder="e.g. Jaipur, Rajasthan">
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="rs-tag-pill" onclick="$('reelLocationInput').value='Jaipur, India'">Jaipur</button>
+          <button type="button" class="rs-tag-pill" onclick="$('reelLocationInput').value='Mumbai, India'">Mumbai</button>
+          <button type="button" class="rs-tag-pill" onclick="$('reelLocationInput').value='Delhi, India'">Delhi</button>
+          <button type="button" class="rs-tag-pill" onclick="$('reelLocationInput').value='Bengaluru, India'">Bengaluru</button>
+        </div>
+      </div>
+
+      <div class="card" id="studioShareAudioCard" style="margin:0 0 10px;padding:12px">
+        <b class="small">🎵 Audio &amp; Tag People</b>
+        <input id="reelAudioInput" class="field" style="margin:6px 0 8px" maxlength="60" placeholder="🎵 Song / Original Audio title..." oninput="syncManualReelAudioTitle(this.value)">
+        <input id="reelTagInput" class="field" style="margin:0" maxlength="80" placeholder="👥 Tag people or Collab (@username)">
+      </div>
+
+      <div class="card" style="margin:0 0 10px;padding:12px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <div>
+            <b class="small">🗓️ Schedule Publish <span class="qg-creator-tag">PRO</span></b>
+            <div class="xs muted">Auto-publish later on your chosen date &amp; time</div>
+          </div>
+          <button type="button" id="reelScheduleToggleBtn" class="btn2" onclick="toggleReelScheduleMode()">OFF</button>
+        </div>
+        <div id="reelScheduleFields" class="hidden" style="margin-top:8px">
+          <input type="datetime-local" id="reelScheduleTimeInput" class="field" style="margin:0">
+        </div>
+      </div>
+
+      <div class="card" id="studioShareMoreOptsCard" style="margin:0 0 14px;padding:12px">
+        <b class="small" style="display:block;margin-bottom:8px">⚙️ Publishing Options</b>
+        <div class="row" style="padding:6px 0">
+          <span class="small">Audience</span>
+          <button type="button" id="reelAudienceBtn" class="btn2" style="padding:5px 12px;font-size:12px" onclick="toggleReelAudience()">Everyone 🌐</button>
+        </div>
+        <div class="row" style="padding:6px 0">
+          <span class="small">Hide like count</span>
+          <button type="button" id="reelHideLikeOptBtn" class="btn2" style="padding:5px 12px;font-size:12px" onclick="toggleReelShareOpt('hideLike')">OFF</button>
+        </div>
+        <div class="row" style="padding:6px 0">
+          <span class="small">Hide share count</span>
+          <button type="button" id="reelHideShareOptBtn" class="btn2" style="padding:5px 12px;font-size:12px" onclick="toggleReelShareOpt('hideShare')">OFF</button>
+        </div>
+        <div class="row" style="padding:6px 0">
+          <span class="small">Allow Remix</span>
+          <button type="button" id="reelAllowRemixBtn" class="btn2 active-state" style="padding:5px 12px;font-size:12px" onclick="toggleReelShareOpt('allowRemix')">ON</button>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px">
+        <button type="button" class="btn2" style="flex:1" onclick="saveStudioDraft()">💾 Save Draft</button>
+        <button id="publishReelBtn" type="button" class="btn qg-btn-blue" style="flex:2" onclick="publishStudioItem()">Share Reel</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <div id="commentModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet"><div style="text-align:center;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)">Comments</div><div id="commentList" style="margin:12px 0;max-height:45vh;overflow:auto"></div><div style="display:flex;gap:8px"><input id="commentText" class="field" style="margin:0;flex:1" maxlength="300" placeholder="Add a comment..." onkeydown="if(event.key==='Enter')sendComment()"><button id="sendCommentBtn" style="background:none;border:0;color:var(--blue);font-weight:700" onclick="sendComment()">Post</button></div></div></div>
 
@@ -1136,6 +1726,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 
 <div id="storyMoreModal" class="modal" style="z-index:45" onclick="if(event.target===this)closeStorySubModal('storyMoreModal')">
   <div class="sheet">
+    <div class="ig-sheet-handle"></div>
     <div id="storyMoreBody"></div>
   </div>
 </div>
@@ -1191,20 +1782,112 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   </div>
 </div>
 
-<div id="incomingCallBanner" class="incoming-call-banner" onclick="if(!event.target.closest('button'))acceptIncomingCall()">
-  <div style="min-width:0">
-    <div id="incCallType" style="font-size:11px;color:#4da6ff;font-weight:800">📹 INCOMING VIDEO CALL</div>
-    <b id="incCallerName" style="font-size:16px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Friend</b>
-    <div class="xs" style="color:#a8b8d0">Tap Join to answer</div>
+<div id="chatMediaViewerModal" class="chat-media-viewer">
+  <div class="cmv-top">
+    <div style="display:flex;align-items:center;gap:10px;min-width:0">
+      <button type="button" class="h-btn" style="color:#fff" onclick="closeChatMediaViewer()" title="Close">✕</button>
+      <div style="min-width:0">
+        <b id="cmvSenderName" style="font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Media</b>
+        <span id="cmvHint" class="xs" style="color:rgba(255,255,255,0.72)">Pinch or double-tap to zoom</span>
+      </div>
+    </div>
+    <button type="button" id="cmvDownloadBtn" class="cmv-dl-btn" onclick="downloadActiveChatMedia()">⬇ Download</button>
+  </div>
+  <div id="cmvStage" class="cmv-stage"></div>
+  <div id="cmvZoomBar" class="cmv-zoom-bar hidden">
+    <button type="button" onclick="adjustChatMediaZoom(-0.5)">−</button>
+    <span id="cmvZoomLabel">100%</span>
+    <button type="button" onclick="adjustChatMediaZoom(0.5)">+</button>
+    <button type="button" style="width:auto;padding:0 10px;border-radius:999px;font-size:11px" onclick="resetChatMediaZoom()">Reset</button>
+  </div>
+</div>
+
+<div id="chatLiveCameraModal" class="chat-live-cam-modal">
+  <div class="cmv-top">
+    <button type="button" class="h-btn" style="color:#fff" onclick="closeChatLiveCamera()" title="Close">✕</button>
+    <b style="font-size:15px">Camera</b>
+    <button type="button" class="h-btn" style="color:#fff" onclick="flipChatLiveCamera()" title="Switch Camera">🔄</button>
+  </div>
+  <div style="position:relative;flex:1;display:grid;place-items:center;overflow:hidden;background:#000">
+    <video id="chatLiveCamVideo" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
+    <img id="chatLiveCamPreview" class="hidden" alt="Captured photo" style="width:100%;height:100%;object-fit:contain;background:#000">
+  </div>
+  <div id="chatLiveCamActions" style="padding:18px 20px calc(22px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;gap:24px;background:#000">
+    <button type="button" id="chatCamShutterBtn" onclick="captureChatLivePhoto()" style="width:70px;height:70px;border-radius:50%;border:4px solid #fff;background:rgba(255,255,255,0.25);cursor:pointer" title="Capture"></button>
+    <button type="button" id="chatCamRetakeBtn" class="btn2 hidden" onclick="retakeChatLivePhoto()">Retake</button>
+    <button type="button" id="chatCamSendBtn" class="btn hidden" style="width:auto;padding:12px 24px;border-radius:999px" onclick="sendCapturedChatPhoto()">Send Photo</button>
+  </div>
+</div>
+
+<div id="chatLocationModal" class="modal" style="z-index:92" onclick="if(event.target===this)this.classList.remove('show')">
+  <div class="sheet" style="max-height:90vh">
+    <div class="ig-sheet-handle"></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+      <b style="font-size:16px">📍 Share Location</b>
+      <a id="chatLocOpenMapsLink" href="https://www.google.com/maps" target="_blank" rel="noopener" class="xs" style="color:#0095f6;font-weight:700;text-decoration:none">Open Google Maps ↗</a>
+    </div>
+    <div style="display:flex;gap:6px;margin-bottom:10px">
+      <input id="chatLocSearchInp" class="field" style="margin:0;flex:1;padding:9px 12px" placeholder="Search place or paste Google Maps link..." onkeydown="if(event.key==='Enter')searchChatMapPlace()">
+      <button type="button" class="btn qg-btn-blue" onclick="searchChatMapPlace()">Find</button>
+    </div>
+    <div style="width:100%;height:190px;border-radius:14px;overflow:hidden;border:1px solid var(--line);margin-bottom:10px;background:#1a222d;position:relative">
+      <iframe id="chatLocMapFrame" style="width:100%;height:100%;border:0" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      <div id="chatLocCoordsLabel" class="xs" style="position:absolute;bottom:8px;left:8px;background:rgba(0,0,0,0.72);color:#fff;padding:4px 10px;border-radius:999px">Detecting GPS...</div>
+    </div>
+    <div class="ig-mlist" style="margin-bottom:8px">
+      <div class="ig-mitem" onclick="sendChatLocationChoice('current')">
+        <div class="ig-create-badge" style="background:#0095f6;width:38px;height:38px;border-radius:50%">📍</div>
+        <div style="flex:1;min-width:0">
+          <b>Send Your Current Location</b>
+          <div id="chatCurrLocSub" class="xs muted">Accurate GPS pin on Google Maps</div>
+        </div>
+        <span class="muted" style="font-size:18px">›</span>
+      </div>
+      <div class="ig-mitem" style="flex-direction:column;align-items:stretch;gap:8px">
+        <div style="display:flex;align-items:center;gap:14px;cursor:pointer" onclick="sendChatLocationChoice('live')">
+          <div class="ig-create-badge" style="background:#18a957;width:38px;height:38px;border-radius:50%">🛰️</div>
+          <div style="flex:1;min-width:0">
+            <b>Share Live Location</b>
+            <div class="xs muted">Updates in real-time on Google Maps as you move</div>
+          </div>
+          <span class="muted" style="font-size:18px">›</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;padding-left:52px">
+          <span class="xs muted">Duration:</span>
+          <button type="button" class="loc-dur-pill active" id="locDur15" onclick="setLiveLocDuration(15)">15 min</button>
+          <button type="button" class="loc-dur-pill" id="locDur60" onclick="setLiveLocDuration(60)">1 hr</button>
+          <button type="button" class="loc-dur-pill" id="locDur480" onclick="setLiveLocDuration(480)">8 hr</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="incomingCallBanner" class="incoming-call-banner" onclick="if(!event.target.closest('button'))acceptIncomingCall()" style="background:linear-gradient(135deg,#121824,#1c2536);border:1.5px solid rgba(0,149,246,0.55);padding:14px 16px;border-radius:20px;box-shadow:0 16px 40px rgba(0,0,0,0.85)">
+  <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">
+    <div id="incCallerAvatar" style="width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#0095f6,#833ab4);display:grid;place-items:center;font-weight:800;font-size:18px;color:#fff;flex-shrink:0;border:2px solid #34c759;overflow:hidden">📞</div>
+    <div style="min-width:0">
+      <div id="incCallType" style="font-size:10.5px;color:#4da6ff;font-weight:800;letter-spacing:.4px">📹 INCOMING VIDEO CALL</div>
+      <b id="incCallerName" style="font-size:15.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Friend</b>
+      <div class="xs" style="color:#a8b8d0">Tap Accept to answer</div>
+    </div>
   </div>
   <div class="inc-call-actions">
-    <button type="button" class="inc-call-btn decline" onclick="event.stopPropagation();declineIncomingCall()">✕ Decline</button>
-    <button type="button" class="inc-call-btn join" onclick="event.stopPropagation();acceptIncomingCall()">📹 Join</button>
+    <button type="button" class="inc-call-btn decline" style="width:44px;height:44px;padding:0;justify-content:center;border-radius:50%" onclick="event.stopPropagation();declineIncomingCall()" title="Decline" aria-label="Decline">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="23" y1="1" x2="1" y2="23"/></svg>
+    </button>
+    <button type="button" class="inc-call-btn join" style="padding:10px 16px;border-radius:999px;gap:6px" onclick="event.stopPropagation();acceptIncomingCall()" title="Accept" aria-label="Accept">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg>
+      <span>Accept</span>
+    </button>
   </div>
 </div>
 
 <div id="callOverlay" class="call-screen">
   <div class="call-top-info">
+    <button type="button" onclick="minimizeActiveCall()" title="Minimize call" style="position:absolute;left:14px;top:calc(14px + env(safe-area-inset-top));pointer-events:auto;background:rgba(255,255,255,0.16);border:0;color:#fff;width:36px;height:36px;border-radius:50%;font-size:18px;display:grid;place-items:center;cursor:pointer">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+    </button>
     <div id="callModeBadge" class="call-badge">📹 VIDEO CALL</div>
     <h2 id="callTitleName" style="margin:0 0 4px;font-size:22px">Calling...</h2>
     <div id="callStatusText" style="font-size:13px;color:#b8c4d8">Connecting...</div>
@@ -1215,11 +1898,21 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   </div>
 
   <div class="call-controls">
-    <button id="btnCallMic" class="call-ctrl-btn" onclick="toggleCallMic()" title="Mute/Unmute">🎙️</button>
-    <button id="btnCallCam" class="call-ctrl-btn" onclick="toggleCallCam()" title="Camera On/Off">📷</button>
-    <button id="btnCallFlip" class="call-ctrl-btn" onclick="flipCallCamera()" title="Switch Camera">🔄</button>
-    <button id="btnCallSpeaker" class="call-ctrl-btn" onclick="toggleCallSpeaker()" title="Speaker">🔊</button>
-    <button class="call-ctrl-btn end" onclick="endActiveCall()" title="End Call">📵</button>
+    <button id="btnCallMic" class="call-ctrl-btn" onclick="toggleCallMic()" title="Mute/Unmute" aria-label="Mute Mic">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+    </button>
+    <button id="btnCallCam" class="call-ctrl-btn" onclick="toggleCallCam()" title="Camera On/Off" aria-label="Toggle Camera">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg>
+    </button>
+    <button id="btnCallFlip" class="call-ctrl-btn" onclick="flipCallCamera()" title="Switch Camera" aria-label="Switch Camera">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+    </button>
+    <button id="btnCallSpeaker" class="call-ctrl-btn" onclick="toggleCallSpeaker()" title="Speaker" aria-label="Toggle Speaker">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+    </button>
+    <button class="call-ctrl-btn end" onclick="endActiveCall()" title="End Call" aria-label="End Call">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="23" y1="1" x2="1" y2="23"/></svg>
+    </button>
   </div>
 </div>
 
@@ -1265,6 +1958,23 @@ window.addEventListener('error', function(ev) {
   if (typeof qgOpenCloseFriends === 'undefined') window.qgOpenCloseFriends = () => { try { window.qgToast && window.qgToast('Close Friends: Story dalte time Audience me Close Friends chuno 💚'); } catch(_){ alert('Close Friends: Story dalte time Audience me Close Friends chuno'); } };
   if (typeof qgOpenCollections === 'undefined') window.qgOpenCollections = () => { try { window.qgToast && window.qgToast('Saved Collections: Kisi Post pe Save dabao, wo yaha dikhega 📁'); } catch(_){ alert('Saved Collections'); } };
   if (typeof qgShowQR === 'undefined') window.qgShowQR = () => { try { const u = (typeof user !== 'undefined' && user) ? user : null; const name = u?.displayName || 'QuickGram'; const url = location.origin + '/#user-' + (u?.uid||''); document.getElementById('singlePostContainer').innerHTML = '<div style="text-align:center;padding:16px"><h3>QR / Nametag</h3><img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data='+encodeURIComponent(url)+'" style="width:200px;height:200px;margin:12px auto;display:block;border-radius:12px"><b>@'+name+'</b><div class="xs muted" style="word-break:break-all;margin-top:6px">'+url+'</div></div>'; document.getElementById('postModal').classList.add('show'); } catch(e){ alert(e.message); } };
+
+  window.enterPreviewMode = function() {
+    window.user = {
+      uid: 'preview_demo_user',
+      displayName: 'Demo Creator',
+      email: 'creator@quickgram.app'
+    };
+    const nav = document.getElementById('nav');
+    if (nav) nav.classList.remove('hidden');
+    const header = document.getElementById('mainHeader');
+    if (header) header.classList.remove('hidden');
+    if (typeof go === 'function') {
+      go('feed');
+    } else {
+      document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'feed'));
+    }
+  };
 </script>
 
 </body></html>
