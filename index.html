@@ -635,12 +635,12 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   #auth .qg-login-card { width:100%; max-width:392px; margin:0 auto !important; padding:28px 22px 22px !important; border-radius:24px !important; border:1px solid #e8eaef !important; background:#ffffff !important; box-shadow:0 14px 40px rgba(15,23,42,0.08) !important; text-align:center; }
   .qg-auth-emblem { width:68px; height:68px; margin:0 auto 12px; border-radius:20px; overflow:hidden; background:#fff; box-shadow:0 8px 22px rgba(214,41,118,0.28); }
   .qg-auth-wordmark { font-family:'Billabong',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; font-size:38px; font-weight:800; letter-spacing:-0.6px; margin-bottom:4px; background:linear-gradient(90deg,#111827,#262626); -webkit-background-clip:text; color:#111827; }
-  #auth .field, #createAccountModal .field { border-radius:13px !important; padding:12px 14px !important; border:1px solid #e0e3ea !important; background:#f7f8fa !important; font-size:14.5px !important; margin-bottom:11px !important; }
-  #auth .field:focus, #createAccountModal .field:focus { background:#ffffff !important; border-color:#0095f6 !important; box-shadow:0 0 0 3.5px rgba(0,149,246,0.14) !important; }
+  #auth .field, #createAccountModal .field, #forgotPasswordModal .field { border-radius:13px !important; padding:12px 14px !important; border:1px solid #e0e3ea !important; background:#f7f8fa !important; font-size:14.5px !important; margin-bottom:11px !important; }
+  #auth .field:focus, #createAccountModal .field:focus, #forgotPasswordModal .field:focus { background:#ffffff !important; border-color:#0095f6 !important; box-shadow:0 0 0 3.5px rgba(0,149,246,0.14) !important; }
   .qg-pass-wrap { position:relative; margin-bottom:12px; }
   .qg-pass-wrap .field { padding-right:44px !important; margin-bottom:0 !important; }
   .qg-pass-eye { position:absolute; right:8px; top:50%; transform:translateY(-50%); background:none; border:0; color:#6b7280; width:34px; height:34px; display:grid; place-items:center; cursor:pointer; border-radius:50%; }
-  #auth #authSubmitBtn, #createAccountModal #modalCreateBtn { width:100%; height:46px; border-radius:14px !important; background:linear-gradient(90deg,#0095f6,#1877f2) !important; color:#fff !important; font-size:15px !important; font-weight:700 !important; box-shadow:0 6px 18px rgba(0,149,246,0.3) !important; border:0 !important; margin-top:2px; cursor:pointer; }
+  #auth #authSubmitBtn, #createAccountModal #modalCreateBtn, #forgotPasswordModal #fpSendBtn { width:100%; height:46px; border-radius:14px !important; background:linear-gradient(90deg,#0095f6,#1877f2) !important; color:#fff !important; font-size:15px !important; font-weight:700 !important; box-shadow:0 6px 18px rgba(0,149,246,0.3) !important; border:0 !important; margin-top:2px; cursor:pointer; }
   .qg-auth-or { display:flex; align-items:center; gap:12px; margin:16px 0; color:#8e95a2; font-size:11.5px; font-weight:700; letter-spacing:.8px; }
   .qg-auth-or::before, .qg-auth-or::after { content:''; flex:1; height:1px; background:#e5e7eb; }
   #auth .auth-google-btn { width:100%; height:46px; padding:0 14px; background:#ffffff; color:#1f2937; border:1.5px solid #dadce0; border-radius:14px; font-size:14.5px; font-weight:600; display:flex; align-items:center; justify-content:center; gap:10px; cursor:pointer; box-shadow:0 1px 4px rgba(0,0,0,0.04); transition:transform .12s; }
@@ -689,6 +689,9 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
       </button>
     </div>
+    <div style="text-align:right;margin:-4px 0 12px">
+      <button type="button" style="background:none;border:0;color:#0095f6;font-size:12.5px;font-weight:700;padding:2px 4px;cursor:pointer" onclick="openForgotPasswordModal()">Forgot password?</button>
+    </div>
 
     <button id="authSubmitBtn" type="button" onclick="authAction()">Log in</button>
 
@@ -729,6 +732,24 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
     <p id="modalAuthMsg" class="small" style="margin-top:10px;color:#dc2626;font-weight:600"></p>
     <div style="margin-top:14px;border-top:1px solid #eef0f4;padding-top:12px">
       <button type="button" style="background:none;border:0;color:#0095f6;font-weight:700;font-size:13.5px;cursor:pointer" onclick="closeCreateAccountModal()">Already have an account? Log in</button>
+    </div>
+  </div>
+</div>
+
+<!-- Forgot Password Modal (Username or Email Reset) -->
+<div id="forgotPasswordModal" class="hidden" style="position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.68);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:18px" onclick="if(event.target===this)closeForgotPasswordModal()">
+  <div class="card" style="width:100%;max-width:392px;padding:26px 22px 22px !important;text-align:center;position:relative;background:#fff !important;color:#111;border-radius:24px !important;box-shadow:0 16px 42px rgba(0,0,0,0.35) !important">
+    <button type="button" onclick="closeForgotPasswordModal()" style="position:absolute;top:14px;right:14px;background:#f3f4f6;border:0;width:30px;height:30px;border-radius:50%;font-size:15px;font-weight:700;color:#555;cursor:pointer;display:grid;place-items:center">✕</button>
+    <div style="width:62px;height:62px;border-radius:50%;border:2px solid #111827;margin:0 auto 12px;display:grid;place-items:center;color:#111827">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+    </div>
+    <b style="font-size:17px;display:block;margin-bottom:6px;color:#111827">Trouble logging in?</b>
+    <p class="muted small" style="margin:0 0 16px;line-height:1.45">Enter your <b>@username</b> or email address and we'll send a verification link to your linked email to reset your password.</p>
+    <input id="fpIdentifierInput" class="field" type="text" autocomplete="username" placeholder="Username (e.g. @vikram) or email" onkeydown="if(event.key==='Enter')submitForgotPassword()">
+    <button id="fpSendBtn" type="button" onclick="submitForgotPassword()">Send Reset Verification</button>
+    <p id="fpStatusMsg" class="small" style="margin:12px 0 0;font-weight:600;line-height:1.45;min-height:16px"></p>
+    <div style="margin-top:14px;border-top:1px solid #eef0f4;padding-top:12px">
+      <button type="button" style="background:none;border:0;color:#0095f6;font-weight:700;font-size:13.5px;cursor:pointer" onclick="closeForgotPasswordModal()">Back to log in</button>
     </div>
   </div>
 </div>

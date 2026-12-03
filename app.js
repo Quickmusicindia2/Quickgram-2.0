@@ -1,7 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { GoogleAuth } from "@codetrix-studio/capacitor-google-auth";
 import { initializeApp } from "firebase/app";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, GoogleAuthProvider, signInWithCredential, signInWithPopup, onAuthStateChanged, signOut, getRedirectResult } from "firebase/auth";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, GoogleAuthProvider, signInWithCredential, signInWithPopup, onAuthStateChanged, signOut, getRedirectResult, sendPasswordResetEmail } from "firebase/auth";
 import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, query, where, orderBy, limit, serverTimestamp, updateDoc, deleteDoc, onSnapshot, arrayUnion, arrayRemove } from "firebase/firestore";
 
 const firebaseConfig = {
@@ -405,6 +405,72 @@ window.authAction = async () => {
   } catch (e) { $('authMsg').textContent = e.message; }
 };
 
+function maskEmailForReset(em) {
+  const parts = String(em || '').split('@');
+  if (parts.length !== 2) return em;
+  const name = parts[0];
+  const shown = name.slice(0, Math.min(2, name.length));
+  return `${shown}${'*'.repeat(Math.max(2, name.length - shown.length))}@${parts[1]}`;
+}
+
+window.openForgotPasswordModal = () => {
+  const m = $('forgotPasswordModal');
+  if (!m) return;
+  const typed = ($('email')?.value || '').trim();
+  if ($('fpIdentifierInput')) $('fpIdentifierInput').value = typed;
+  if ($('fpStatusMsg')) { $('fpStatusMsg').textContent = ''; $('fpStatusMsg').style.color = '#dc2626'; }
+  m.classList.remove('hidden');
+  m.style.display = 'flex';
+  setTimeout(() => $('fpIdentifierInput')?.focus(), 50);
+};
+
+window.closeForgotPasswordModal = () => {
+  const m = $('forgotPasswordModal');
+  if (!m) return;
+  m.classList.add('hidden');
+  m.style.display = 'none';
+};
+
+window.submitForgotPassword = async () => {
+  const inp = $('fpIdentifierInput');
+  const msg = $('fpStatusMsg');
+  const btn = $('fpSendBtn');
+  const raw = (inp?.value || '').trim();
+  if (!msg || !btn) return;
+  if (!raw) {
+    msg.style.color = '#dc2626';
+    msg.textContent = 'Please enter your username or email address.';
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = 'Sending...';
+  msg.style.color = '#6b7280';
+  msg.textContent = 'Finding account & sending verification email...';
+  try {
+    let targetEmail = raw;
+    if (!raw.includes('@')) {
+      const cleanUname = raw.replace(/^@+/, '').toLowerCase();
+      const qSnap = await getDocs(query(collection(db, 'users'), where('username', '==', cleanUname), limit(1)));
+      if (qSnap.empty) {
+        throw new Error(`No account found with username @${cleanUname}.`);
+      }
+      targetEmail = qSnap.docs[0].data()?.email || '';
+      if (!targetEmail) {
+        throw new Error('No email address is linked to this account.');
+      }
+    }
+    await sendPasswordResetEmail(auth, targetEmail);
+    msg.style.color = '#16a34a';
+    msg.textContent = `✓ Password reset email sent to ${maskEmailForReset(targetEmail)}! Check your Inbox or Spam folder to set a new password.`;
+  } catch (e) {
+    msg.style.color = '#dc2626';
+    msg.textContent = e?.message || 'Could not send reset email.';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Send Reset Verification';
+  }
+};
+
 async function ensureUser() {
   let r = doc(db, 'users', user.uid), s = await getDoc(r);
   if (!s.exists()) {
@@ -553,6 +619,11 @@ window.handleQuickgramBackButton = () => {
   window._qgLastBackAt = nowTs;
 
   // 1. Close topmost open modal/overlay first
+  const fpM = $('forgotPasswordModal');
+  if (fpM && !fpM.classList.contains('hidden')) {
+    window.closeForgotPasswordModal();
+    return;
+  }
   const createAccM = $('createAccountModal');
   if (createAccM && !createAccM.classList.contains('hidden')) {
     window.closeCreateAccountModal();
