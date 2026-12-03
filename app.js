@@ -1854,7 +1854,7 @@ function feedReelHtml(id, r, isLiked) {
       <button onclick="sharePost('${id}')">${igSvgShare}</button>
       <button data-save-reel="${id}" style="margin-left:auto;opacity:${isSaved ? '1' : '0.6'}" onclick="toggleSaveReel('${id}')">${igSvgSave(isSaved)}</button>
     </div>
-    <div class="caption" style="font-weight:700;font-size:13px">${r.hideLikeCount ? 'Likes' : (r.likeCount || 0) + ' likes'}</div>
+    <div class="caption" style="font-weight:700;font-size:13px" data-reel-likecnt="${id}">${r.hideLikeCount ? 'Likes' : (r.likeCount || 0) + ' likes'}</div>
     ${r.caption ? `<div class="caption"><b>${esc(r.authorName || 'Member')}</b> ${esc(r.caption)}</div>` : ''}
   </article>`;
 }
@@ -7699,18 +7699,21 @@ window.likeReel = async (id, onlyAdd = false) => {
     const l = doc(db, 'reels', id, 'likes', user.uid), s = await getDoc(l);
     if (s.exists()) { if (onlyAdd) return; await deleteDoc(l); }
     else { await setDoc(l, { userId: user.uid, createdAt: serverTimestamp() }); }
-    // Like ho gaya - UI turant badlo
+    // Like ho gaya - UI turant badlo (Reels tab + Home Feed dono me)
+    const nowLiked = !s.exists();
     const btn = $('reellike-' + id), cnt = $('reelcnt-' + id);
-    if (btn) btn.classList.toggle('liked', !s.exists());
+    if (btn) btn.classList.toggle('liked', nowLiked);
+    document.querySelectorAll(`[data-like-reel="${id}"]`).forEach(b => { b.innerHTML = igSvgLike(nowLiked); });
     // likeCount alag se - Rules ne roka to bhi Like fail nahi hoga
     try {
       const all = await getDocs(collection(db, 'reels', id, 'likes'));
       await updateDoc(doc(db, 'reels', id), { likeCount: all.size });
-      // FIX: Agar Malik ne Hide Like kiya hai to Like dabane ke baad bhi number mat dikhao
-      // Pehle wala code yahi pe '2' likh deta tha, isliye Hide ke baad bhi Count dikh raha tha
       let isHidden = false;
       try { const f = await getDoc(doc(db, 'reels', id)); isHidden = !!f.data()?.hideLikeCount; } catch (_) {}
       if (cnt) cnt.textContent = isHidden ? 'Likes' : (all.size || 'Likes');
+      document.querySelectorAll(`[data-reel-likecnt="${id}"]`).forEach(c => {
+        c.textContent = isHidden ? 'Likes' : `${all.size} likes`;
+      });
     } catch (_) {}
   } catch (e) {
     if (String(e.message).includes('permission') || String(e.message).includes('Missing')) {
@@ -8489,9 +8492,12 @@ function subscribeToLiveRoom(streamId, isHost, initialMeta = {}) {
       if ($('liveActiveGlowLayer')) $('liveActiveGlowLayer').classList.toggle('active', !!d.filterGlow);
     }
 
+    if (typeof d.heartCount === 'number' && d.heartCount > liveSessionHeartCount) {
+      liveSessionHeartCount = d.heartCount;
+    }
     if (d.lastHeartAt && d.lastHeartAt > lastLiveHeartTs) {
       lastLiveHeartTs = d.lastHeartAt;
-      liveSessionHeartCount += 1;
+      if (typeof d.heartCount !== 'number') liveSessionHeartCount += 1;
       spawnFloatingLiveHeart('❤️');
     }
 
@@ -8727,10 +8733,16 @@ window.sendLiveChatComment = async () => {
 };
 
 window.sendLiveHeartReaction = async () => {
+  const nowMs = Date.now();
+  lastLiveHeartTs = nowMs;
+  liveSessionHeartCount += 1;
   spawnFloatingLiveHeart('❤️');
   if (!activeLiveStreamId) return;
   try {
-    await updateDoc(doc(db, 'liveStreams', activeLiveStreamId), { lastHeartAt: Date.now() });
+    await updateDoc(doc(db, 'liveStreams', activeLiveStreamId), {
+      lastHeartAt: nowMs,
+      heartCount: liveSessionHeartCount
+    });
   } catch (_) {}
 };
 
