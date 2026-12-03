@@ -842,16 +842,27 @@ window.clearPhoto = () => {
 window.openEditProfile = async () => {
   const s = await getDoc(doc(db, 'users', user.uid));
   const d = s.data() || {};
-  $('editNameInput').value = d.displayName || user.displayName || '';
+  const name = d.displayName || user.displayName || '';
+  const photo = d.photoURL || user.photoURL || '';
+  $('editNameInput').value = name;
   $('editUsernameInput').value = d.username || '';
+  if ($('editPronounsInput')) $('editPronounsInput').value = d.pronouns || '';
   $('editBioInput').value = d.bio || '';
+  if ($('editBioCount')) $('editBioCount').textContent = `${(d.bio || '').length}/150`;
   $('editLinkInput').value = d.website || '';
+  if ($('editGenderInput')) $('editGenderInput').value = d.gender || '';
+  const avPrev = $('editAvatarPreview');
+  if (avPrev) {
+    const ch = esc((name || 'Q')[0].toUpperCase());
+    avPrev.innerHTML = photo ? `<img src="${esc(photo)}" alt="${ch}" onerror="const p=this.parentElement;this.remove();if(p)p.textContent='${ch}'">` : ch;
+  }
   selectedAvatarData = '';
   $('editProfileModal').classList.add('show');
 };
 
 window.handleAvatarSelect = event => {
   const file = event.target.files?.[0];
+  event.target.value = '';
   if (!file) return;
   const reader = new FileReader();
   reader.onload = e => {
@@ -865,6 +876,8 @@ window.saveProfile = async () => {
   const newUname = $('editUsernameInput').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
   const newBio = $('editBioInput').value.trim();
   const newLink = $('editLinkInput').value.trim();
+  const newPronouns = ($('editPronounsInput')?.value || '').trim();
+  const newGender = ($('editGenderInput')?.value || '').trim();
   if (newName.length < 2) { alert('Name must be at least 2 characters.'); return; }
   if (newUname.length < 3) { alert('Username must be at least 3 characters.'); return; }
   $('saveProfileBtn').disabled = true;
@@ -874,10 +887,18 @@ window.saveProfile = async () => {
       const unameSnap = await getDocs(query(collection(db, 'users'), where('username', '==', newUname), limit(1)));
       if (!unameSnap.empty) throw Error('Username @' + newUname + ' is already taken.');
     }
-    const updateData = { displayName: newName, username: newUname, bio: newBio, website: newLink };
+    const updateData = {
+      displayName: newName,
+      username: newUname,
+      bio: newBio,
+      website: newLink,
+      pronouns: newPronouns,
+      gender: newGender
+    };
     if (selectedAvatarData) updateData.photoURL = selectedAvatarData;
     await updateDoc(doc(db, 'users', user.uid), updateData);
     $('editProfileModal').classList.remove('show');
+    if (typeof window.qgToast === 'function') window.qgToast('Profile updated ✓');
     await loadProfile();
   } catch (e) { alert(e.message); }
   finally { $('saveProfileBtn').disabled = false; }
@@ -9134,22 +9155,24 @@ window.openMyList = async type => {
   }
 };
 
-// Photo Cropper Logic - Instagram jaisa: Default Original (poori photo), chaaho to 1:1 ya 4:5 kaat sakte ho
+// Photo Cropper Logic - Instagram-style circular profile crop + pinch/drag/zoom + 1:1/4:5/Original post crop
 let activeCropType = null;
 let rawCropImage = null;
 let cropCanvas, cropCtx;
-let cropScale = 1, cropOffsetX = 0, cropOffsetY = 0;
+let minCropScale = 1, cropScale = 1, cropOffsetX = 0, cropOffsetY = 0;
 let cropSize = 1080;
 let cropW = 1080, cropH = 1080;
 let cropAspectMode = 'original'; // post ke liye default 'original', avatar ke liye 'square'
-let isDragging = false, startX = 0, startY = 0;
+let isDragging = false, isCropInteracting = false, startX = 0, startY = 0;
+let pinchStartDist = 0, pinchStartZoom = 1, pinchMidX = 0, pinchMidY = 0;
+let cropGridTimer = null;
 
 function computeCropSize() {
   const iw = rawCropImage.width || 1080, ih = rawCropImage.height || 1080;
   if (activeCropType === 'avatar') { cropW = 600; cropH = 600; cropSize = 600; return; }
   if (cropAspectMode === 'square') { cropW = 1080; cropH = 1080; }
   else if (cropAspectMode === 'portrait') { cropW = 864; cropH = 1080; }
-  else { // original - poori photo, lambi / chaudi jaisi hai waisi hi, bas 1080 tak
+  else {
     const s = Math.min(1, 1080 / Math.max(iw, ih));
     cropW = Math.max(1, Math.round(iw * s));
     cropH = Math.max(1, Math.round(ih * s));
@@ -9157,108 +9180,220 @@ function computeCropSize() {
   cropSize = Math.max(cropW, cropH);
 }
 
+function clampCropOffsets() {
+  if (!rawCropImage) return;
+  const sw = (rawCropImage.width || 1) * cropScale;
+  const sh = (rawCropImage.height || 1) * cropScale;
+  cropOffsetX = sw <= cropW ? (cropW - sw) / 2 : Math.min(0, Math.max(cropW - sw, cropOffsetX));
+  cropOffsetY = sh <= cropH ? (cropH - sh) / 2 : Math.min(0, Math.max(cropH - sh, cropOffsetY));
+}
+
+function syncCropZoomSlider() {
+  const slider = document.getElementById('cropZoomSlider');
+  if (!slider || !minCropScale) return;
+  const ratio = Math.max(1, Math.min(4, cropScale / minCropScale));
+  slider.value = ratio.toFixed(2);
+}
+
+function pulseCropGrid(keepAlive = false) {
+  isCropInteracting = true;
+  if (cropGridTimer) clearTimeout(cropGridTimer);
+  if (!keepAlive) {
+    cropGridTimer = setTimeout(() => { isCropInteracting = false; drawCrop(); }, 350);
+  }
+}
+
+window.resetCropTransform = () => {
+  if (!rawCropImage) return;
+  const iw = rawCropImage.width || 1, ih = rawCropImage.height || 1;
+  minCropScale = Math.max(cropW / iw, cropH / ih);
+  cropScale = minCropScale;
+  cropOffsetX = (cropW - iw * cropScale) / 2;
+  cropOffsetY = (cropH - ih * cropScale) / 2;
+  clampCropOffsets();
+  syncCropZoomSlider();
+  isCropInteracting = false;
+  drawCrop();
+};
+
+window.setCropZoom = (zoomRatio, anchorX = cropW / 2, anchorY = cropH / 2) => {
+  if (!rawCropImage || !minCropScale) return;
+  const clampedRatio = Math.max(1, Math.min(4, parseFloat(zoomRatio) || 1));
+  const nextScale = minCropScale * clampedRatio;
+  if (cropScale > 0) {
+    cropOffsetX = anchorX - ((anchorX - cropOffsetX) / cropScale) * nextScale;
+    cropOffsetY = anchorY - ((anchorY - cropOffsetY) / cropScale) * nextScale;
+  }
+  cropScale = nextScale;
+  clampCropOffsets();
+  syncCropZoomSlider();
+  pulseCropGrid();
+  drawCrop();
+};
+
 function ensureCropAspectButtons() {
-  if (activeCropType !== 'post') return;
-  const modal = document.getElementById('cropModal');
-  if (!modal || document.getElementById('qgCropAspectBar')) return;
-  const bar = document.createElement('div');
-  bar.id = 'qgCropAspectBar';
-  bar.style.cssText = 'display:flex;gap:8px;justify-content:center;margin:8px 0 10px;';
-  const mk = (label, mode) => {
-    const b = document.createElement('button');
-    b.textContent = label;
-    b.type = 'button';
-    b.dataset.mode = mode;
-    b.style.cssText = 'padding:7px 14px;border-radius:20px;border:1px solid #dbdbdb;background:#fff;font-size:13px;font-weight:600;cursor:pointer;';
-    b.onclick = () => window.setCropAspect(mode);
-    return b;
-  };
-  bar.appendChild(mk('Original', 'original'));
-  bar.appendChild(mk('1:1', 'square'));
-  bar.appendChild(mk('4:5', 'portrait'));
-  const canvas = document.getElementById('cropCanvas');
-  if (canvas && canvas.parentNode) canvas.parentNode.insertBefore(bar, canvas);
-  else modal.appendChild(bar);
+  const slot = document.getElementById('cropAspectSlot');
+  if (!slot) return;
+  if (activeCropType !== 'post') {
+    slot.style.display = 'none';
+    return;
+  }
+  slot.style.display = 'block';
+  if (!document.getElementById('qgCropAspectBar')) {
+    const bar = document.createElement('div');
+    bar.id = 'qgCropAspectBar';
+    bar.style.cssText = 'display:flex;gap:8px;justify-content:center;margin:0 0 4px;';
+    const mk = (label, mode) => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.type = 'button';
+      b.dataset.mode = mode;
+      b.style.cssText = 'padding:6px 14px;border-radius:20px;border:1px solid #333;background:#1a1a1a;color:#fff;font-size:13px;font-weight:600;cursor:pointer;';
+      b.onclick = () => window.setCropAspect(mode);
+      return b;
+    };
+    bar.appendChild(mk('Original', 'original'));
+    bar.appendChild(mk('1:1', 'square'));
+    bar.appendChild(mk('4:5', 'portrait'));
+    slot.appendChild(bar);
+  }
   updateCropAspectButtons();
 }
 
 function updateCropAspectButtons() {
   document.querySelectorAll('#qgCropAspectBar button').forEach(b => {
     const on = b.dataset.mode === cropAspectMode;
-    b.style.background = on ? '#0095f6' : '#fff';
-    b.style.color = on ? '#fff' : '#000';
-    b.style.borderColor = on ? '#0095f6' : '#dbdbdb';
+    b.style.background = on ? '#0095f6' : '#1a1a1a';
+    b.style.color = '#fff';
+    b.style.borderColor = on ? '#0095f6' : '#333';
   });
+}
+
+function layoutCropCanvas() {
+  if (!cropCanvas || !rawCropImage) return;
+  computeCropSize();
+  cropCanvas.width = cropW;
+  cropCanvas.height = cropH;
+  const maxDisp = Math.min(340, Math.round(window.innerWidth * 0.88));
+  const scaleDisp = Math.min(maxDisp / cropW, maxDisp / cropH);
+  cropCanvas.style.width = Math.max(120, Math.round(cropW * scaleDisp)) + 'px';
+  cropCanvas.style.height = Math.max(120, Math.round(cropH * scaleDisp)) + 'px';
+  window.resetCropTransform();
 }
 
 window.setCropAspect = (mode) => {
   if (!rawCropImage) return;
   cropAspectMode = mode;
-  computeCropSize();
-  cropCanvas.width = cropW; cropCanvas.height = cropH;
-  const dispW = 300, dispH = Math.max(120, Math.round(300 * cropH / Math.max(cropW, 1)));
-  cropCanvas.style.width = dispW + 'px'; cropCanvas.style.height = dispH + 'px';
-  cropScale = Math.max(cropW / rawCropImage.width, cropH / rawCropImage.height);
-  cropOffsetX = (cropW - rawCropImage.width * cropScale) / 2;
-  cropOffsetY = (cropH - rawCropImage.height * cropScale) / 2;
+  layoutCropCanvas();
   updateCropAspectButtons();
-  drawCrop();
 };
 
 window.initCropper = (dataUrl, type) => {
   activeCropType = type;
   cropAspectMode = (type === 'post' ? 'original' : 'square');
+  const titleEl = document.getElementById('cropModalTitle');
+  const hintEl = document.getElementById('cropHintText');
+  if (titleEl) titleEl.textContent = type === 'avatar' ? 'Edit profile photo' : 'Crop post';
+  if (hintEl) hintEl.textContent = type === 'avatar' ? 'Move and scale to fit the circle' : 'Drag & pinch to adjust';
   rawCropImage = new Image();
   rawCropImage.onload = () => {
     cropCanvas = document.getElementById('cropCanvas');
     cropCtx = cropCanvas.getContext('2d');
-    computeCropSize();
-    cropCanvas.width = cropW;
-    cropCanvas.height = cropH;
-    const dispW = 300, dispH = Math.max(120, Math.round(300 * cropH / Math.max(cropW, 1)));
-    cropCanvas.style.width = dispW + 'px';
-    cropCanvas.style.height = dispH + 'px';
-    cropScale = Math.max(cropW / rawCropImage.width, cropH / rawCropImage.height);
-    cropOffsetX = (cropW - rawCropImage.width * cropScale) / 2;
-    cropOffsetY = (cropH - rawCropImage.height * cropScale) / 2;
-    drawCrop();
+    bindCropCanvasEvents();
     document.getElementById('cropModal').classList.add('show');
     ensureCropAspectButtons();
-    updateCropAspectButtons();
+    layoutCropCanvas();
+  };
+  rawCropImage.onerror = () => {
+    rawCropImage = null;
+    if (typeof window.qgToast === 'function') window.qgToast('Could not load this image');
   };
   rawCropImage.src = dataUrl;
 };
 
 function drawCrop() {
   if (!cropCtx || !rawCropImage) return;
-  cropCtx.clearRect(0, 0, cropW, cropH);
+  cropCtx.fillStyle = '#000';
+  cropCtx.fillRect(0, 0, cropW, cropH);
   cropCtx.save();
   cropCtx.translate(cropOffsetX, cropOffsetY);
   cropCtx.scale(cropScale, cropScale);
   cropCtx.drawImage(rawCropImage, 0, 0);
   cropCtx.restore();
-  if (cropAspectMode === 'original' && activeCropType === 'post') return;
-  cropCtx.strokeStyle = '#0095f6';
-  cropCtx.lineWidth = Math.max(2, Math.max(cropW, cropH) / 150);
-  cropCtx.strokeRect(cropW * 0.033, cropH * 0.033, cropW * 0.933, cropH * 0.933);
+
+  if (activeCropType === 'avatar') {
+    const cx = cropW / 2, cy = cropH / 2, r = Math.min(cropW, cropH) / 2 - 2;
+    // Instagram-style dimmed corners outside the circular profile cutout
+    cropCtx.save();
+    cropCtx.beginPath();
+    cropCtx.rect(0, 0, cropW, cropH);
+    cropCtx.arc(cx, cy, r, 0, Math.PI * 2, true);
+    cropCtx.fillStyle = 'rgba(0, 0, 0, 0.64)';
+    cropCtx.fill('evenodd');
+    // Rule-of-thirds grid clipped inside the circle while adjusting
+    if (isCropInteracting) {
+      cropCtx.beginPath();
+      cropCtx.arc(cx, cy, r, 0, Math.PI * 2);
+      cropCtx.clip();
+      cropCtx.strokeStyle = 'rgba(255, 255, 255, 0.38)';
+      cropCtx.lineWidth = Math.max(1.5, cropW / 320);
+      for (let i = 1; i <= 2; i++) {
+        const gx = (cropW / 3) * i, gy = (cropH / 3) * i;
+        cropCtx.beginPath(); cropCtx.moveTo(gx, 0); cropCtx.lineTo(gx, cropH); cropCtx.stroke();
+        cropCtx.beginPath(); cropCtx.moveTo(0, gy); cropCtx.lineTo(cropW, gy); cropCtx.stroke();
+      }
+    }
+    cropCtx.restore();
+    // Crisp white Instagram crop ring
+    cropCtx.save();
+    cropCtx.beginPath();
+    cropCtx.arc(cx, cy, r, 0, Math.PI * 2);
+    cropCtx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+    cropCtx.lineWidth = Math.max(2, cropW / 220);
+    cropCtx.stroke();
+    cropCtx.restore();
+    return;
+  }
+
+  if (cropAspectMode === 'original' && !isCropInteracting) return;
+  if (isCropInteracting) {
+    cropCtx.save();
+    cropCtx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+    cropCtx.lineWidth = Math.max(1.5, Math.max(cropW, cropH) / 360);
+    for (let i = 1; i <= 2; i++) {
+      const gx = (cropW / 3) * i, gy = (cropH / 3) * i;
+      cropCtx.beginPath(); cropCtx.moveTo(gx, 0); cropCtx.lineTo(gx, cropH); cropCtx.stroke();
+      cropCtx.beginPath(); cropCtx.moveTo(0, gy); cropCtx.lineTo(cropW, gy); cropCtx.stroke();
+    }
+    cropCtx.restore();
+  }
 }
 
 window.cancelCrop = () => {
+  isDragging = false;
+  isCropInteracting = false;
+  pinchStartDist = 0;
   document.getElementById('cropModal').classList.remove('show');
   rawCropImage = null;
 };
 
 window.applyCrop = () => {
-  // FIX: Blue box sirf preview ke liye tha, save wali photo me nahi aana chahiye.
+  if (!rawCropImage) return;
   const exportCanvas = document.createElement('canvas');
   exportCanvas.width = cropW;
   exportCanvas.height = cropH;
   const eCtx = exportCanvas.getContext('2d');
+  eCtx.fillStyle = '#000';
+  eCtx.fillRect(0, 0, cropW, cropH);
   eCtx.translate(cropOffsetX, cropOffsetY);
   eCtx.scale(cropScale, cropScale);
   eCtx.drawImage(rawCropImage, 0, 0);
-  const croppedDataUrl = exportCanvas.toDataURL('image/jpeg', activeCropType === 'post' ? 0.92 : 0.90);
+  const croppedDataUrl = exportCanvas.toDataURL('image/jpeg', 0.92);
+  isDragging = false;
+  isCropInteracting = false;
+  pinchStartDist = 0;
   document.getElementById('cropModal').classList.remove('show');
+  rawCropImage = null;
   if (activeCropType === 'post') {
     selectedImageData = croppedDataUrl;
     document.getElementById('photoPreview').src = selectedImageData;
@@ -9266,21 +9401,123 @@ window.applyCrop = () => {
     document.getElementById('postMsg').textContent = '';
   } else if (activeCropType === 'avatar') {
     selectedAvatarData = croppedDataUrl;
-    alert('Profile photo cropped & ready! Tap "Done" to save.');
+    const avPrev = $('editAvatarPreview');
+    if (avPrev) avPrev.innerHTML = `<img src="${croppedDataUrl}" alt="Avatar">`;
+    if (typeof window.qgToast === 'function') window.qgToast('Photo ready — tap Done to save ✓');
   }
 };
 
-setTimeout(() => {
+function bindCropCanvasEvents() {
   const c = document.getElementById('cropCanvas');
-  if (c) {
-    c.onmousedown = e => { isDragging = true; startX = e.clientX - cropOffsetX; startY = e.clientY - cropOffsetY; };
-    window.onmousemove = e => { if (!isDragging) return; cropOffsetX = e.clientX - startX; cropOffsetY = e.clientY - startY; drawCrop(); };
-    window.onmouseup = () => { isDragging = false; };
-    c.ontouchstart = e => { if(e.touches.length===1){ isDragging = true; startX = e.touches[0].clientX - cropOffsetX; startY = e.touches[0].clientY - cropOffsetY; } };
-    c.ontouchmove = e => { if (!isDragging || e.touches.length!==1) return; cropOffsetX = e.touches[0].clientX - startX; cropOffsetY = e.touches[0].clientY - startY; drawCrop(); };
-    c.ontouchend = () => { isDragging = false; };
-  }
-}, 1000);
+  if (!c || c._qgBound) return;
+  c._qgBound = true;
+  const clientToCanvas = (clientX, clientY) => {
+    const r = c.getBoundingClientRect();
+    const sx = cropW / Math.max(r.width, 1);
+    const sy = cropH / Math.max(r.height, 1);
+    return { x: (clientX - r.left) * sx, y: (clientY - r.top) * sy };
+  };
+
+  c.addEventListener('mousedown', e => {
+    if (!rawCropImage) return;
+    const pt = clientToCanvas(e.clientX, e.clientY);
+    isDragging = true;
+    startX = pt.x - cropOffsetX;
+    startY = pt.y - cropOffsetY;
+    pulseCropGrid(true);
+    drawCrop();
+  });
+  window.addEventListener('mousemove', e => {
+    if (!isDragging || !rawCropImage) return;
+    const pt = clientToCanvas(e.clientX, e.clientY);
+    cropOffsetX = pt.x - startX;
+    cropOffsetY = pt.y - startY;
+    clampCropOffsets();
+    drawCrop();
+  });
+  window.addEventListener('mouseup', () => {
+    if (!isDragging) return;
+    isDragging = false;
+    pulseCropGrid(false);
+  });
+
+  c.addEventListener('wheel', e => {
+    if (!rawCropImage || !minCropScale) return;
+    e.preventDefault();
+    const pt = clientToCanvas(e.clientX, e.clientY);
+    const currRatio = cropScale / minCropScale;
+    const delta = e.deltaY < 0 ? 0.14 : -0.14;
+    window.setCropZoom(currRatio + delta, pt.x, pt.y);
+  }, { passive: false });
+
+  c.addEventListener('touchstart', e => {
+    if (!rawCropImage) return;
+    if (e.touches.length === 1) {
+      e.preventDefault();
+      pinchStartDist = 0;
+      const pt = clientToCanvas(e.touches[0].clientX, e.touches[0].clientY);
+      isDragging = true;
+      startX = pt.x - cropOffsetX;
+      startY = pt.y - cropOffsetY;
+      pulseCropGrid(true);
+      drawCrop();
+    } else if (e.touches.length === 2) {
+      e.preventDefault();
+      isDragging = false;
+      const [t0, t1] = [e.touches[0], e.touches[1]];
+      pinchStartDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY) || 1;
+      pinchStartZoom = minCropScale ? (cropScale / minCropScale) : 1;
+      const mid = clientToCanvas((t0.clientX + t1.clientX) / 2, (t0.clientY + t1.clientY) / 2);
+      pinchMidX = mid.x; pinchMidY = mid.y;
+      pulseCropGrid(true);
+      drawCrop();
+    }
+  }, { passive: false });
+
+  c.addEventListener('touchmove', e => {
+    if (!rawCropImage) return;
+    if (e.touches.length === 1 && isDragging) {
+      e.preventDefault();
+      const pt = clientToCanvas(e.touches[0].clientX, e.touches[0].clientY);
+      cropOffsetX = pt.x - startX;
+      cropOffsetY = pt.y - startY;
+      clampCropOffsets();
+      drawCrop();
+    } else if (e.touches.length === 2 && pinchStartDist > 0) {
+      e.preventDefault();
+      const [t0, t1] = [e.touches[0], e.touches[1]];
+      const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY) || pinchStartDist;
+      const mid = clientToCanvas((t0.clientX + t1.clientX) / 2, (t0.clientY + t1.clientY) / 2);
+      const nextZoom = Math.max(1, Math.min(4, pinchStartZoom * (dist / pinchStartDist)));
+      const nextScale = minCropScale * nextZoom;
+      if (cropScale > 0) {
+        cropOffsetX = mid.x - ((pinchMidX - cropOffsetX) / cropScale) * nextScale;
+        cropOffsetY = mid.y - ((pinchMidY - cropOffsetY) / cropScale) * nextScale;
+      }
+      cropScale = nextScale;
+      pinchMidX = mid.x; pinchMidY = mid.y;
+      clampCropOffsets();
+      syncCropZoomSlider();
+      pulseCropGrid(true);
+      drawCrop();
+    }
+  }, { passive: false });
+
+  c.addEventListener('touchend', e => {
+    if (e.touches.length === 1) {
+      pinchStartDist = 0;
+      const pt = clientToCanvas(e.touches[0].clientX, e.touches[0].clientY);
+      isDragging = true;
+      startX = pt.x - cropOffsetX;
+      startY = pt.y - cropOffsetY;
+    } else if (e.touches.length === 0) {
+      isDragging = false;
+      pinchStartDist = 0;
+      pulseCropGrid(false);
+    }
+  });
+}
+setTimeout(bindCropCanvasEvents, 400);
 
 window.closeStorySubModal = modalId => {
   $(modalId)?.classList.remove('show');

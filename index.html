@@ -188,6 +188,36 @@ body:not(.light-theme) .ig-bio-link{color:#7cc4ff}
 .ig-prof-btns{display:flex;gap:8px;padding:0 16px 14px}
 .ig-prof-btns .btn2{border-radius:10px!important;padding:8px 12px!important;font-size:13.5px!important;font-weight:600!important}
 .ig-reel-tile-play{position:absolute;bottom:6px;left:6px;display:inline-flex;align-items:center;gap:3px;color:#fff;font-size:11px;font-weight:700;text-shadow:0 1px 4px rgba(0,0,0,0.9)}
+/* Instagram-Style Fullscreen Edit Profile */
+#editProfileModal{align-items:stretch;justify-content:center;background:var(--bg)!important;z-index:48}
+#editProfileModal .ep-sheet{width:min(480px,100%);height:100dvh;max-height:100dvh;background:var(--bg);color:var(--txt);display:flex;flex-direction:column;border-radius:0;padding:0;overflow:hidden}
+.ep-top{display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;border-bottom:1px solid var(--line);min-height:54px}
+.ep-scroll{flex:1;overflow-y:auto;padding:18px 18px 36px}
+.ep-av-sec{display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 0 20px}
+.ep-av-circle{width:88px;height:88px;border-radius:50%;overflow:hidden;border:1px solid var(--line);background:linear-gradient(135deg,#4f5bd5,#d62976);color:#fff;display:grid;place-items:center;font-size:32px;font-weight:800;position:relative;cursor:pointer}
+.ep-av-circle img{width:100%;height:100%;object-fit:cover;display:block}
+.ep-photo-btn{background:none;border:0;color:#0095f6;font-size:13.5px;font-weight:700;cursor:pointer;padding:2px 6px}
+.ep-group{border:1px solid var(--line);border-radius:16px;padding:4px 14px;background:var(--panel);margin-bottom:16px}
+.ep-row{padding:10px 0;border-bottom:1px solid var(--line)}
+.ep-row:last-child{border-bottom:0}
+.ep-lbl{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:600;color:var(--muted);margin-bottom:4px}
+.ep-input{width:100%;background:transparent;border:0;outline:none;color:var(--txt);font-size:15px;font-weight:500;padding:2px 0;resize:none;line-height:1.4}
+.ep-input::placeholder{color:var(--muted);opacity:.7}
+.ep-link-action{display:flex;align-items:center;justify-content:space-between;padding:14px 4px;border-top:1px solid var(--line);color:#0095f6;font-size:14.5px;font-weight:600;cursor:pointer}
+/* Instagram-Style Photo Cropper Studio */
+#cropModal{align-items:stretch;justify-content:center;background:#000!important;z-index:60}
+#cropModal .ig-crop-sheet{width:min(480px,100%);height:100dvh;max-height:100dvh;background:#000;color:#fff;display:flex;flex-direction:column;border-radius:0;padding:0;overflow:hidden}
+.ig-crop-top{display:flex;align-items:center;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;border-bottom:1px solid #1f1f1f;min-height:54px;background:#000}
+.ig-crop-top-btn{background:none;border:0;color:#fff;font-size:20px;font-weight:500;cursor:pointer;padding:4px 8px;display:grid;place-items:center}
+.ig-crop-done-btn{background:none;border:0;color:#0095f6;font-size:15.5px;font-weight:700;cursor:pointer;padding:6px 8px}
+.ig-crop-main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:14px;overflow:hidden;user-select:none;-webkit-user-select:none}
+.ig-crop-stage{position:relative;width:min(88vw,340px);max-width:340px;display:grid;place-items:center;background:#0b0b0b;border-radius:14px;overflow:hidden;touch-action:none}
+.ig-crop-stage canvas{display:block;width:100%;height:auto;touch-action:none;cursor:grab}
+.ig-crop-stage canvas:active{cursor:grabbing}
+.ig-crop-hint{font-size:12.5px;color:#a8a8a8;font-weight:500;letter-spacing:.1px}
+.ig-crop-zoom-row{width:min(88vw,320px);display:flex;align-items:center;gap:12px;padding:6px 4px calc(12px + env(safe-area-inset-bottom))}
+.ig-crop-zoom-row input[type=range]{flex:1;accent-color:#0095f6;height:4px;cursor:pointer}
+.ig-crop-fit-btn{background:#1c1c1c;color:#fff;border:1px solid #333;border-radius:16px;padding:5px 11px;font-size:12px;font-weight:600;cursor:pointer}
 
 body.light-theme #searchBox{background:#efefef !important;color:#000000 !important}
 body.light-theme #searchBox::placeholder{color:#737373 !important}
@@ -1183,16 +1213,28 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 </div>
 
 <!-- Modals -->
-<div id="cropModal" class="modal" onclick="if(event.target===this)cancelCrop()"><div class="sheet" style="text-align:center">
-  <div style="font-weight:700;margin-bottom:12px">Crop & Adjust Photo</div>
-  <div style="margin:10px auto;max-width:320px;max-height:320px;overflow:hidden;border-radius:12px;background:#000;display:grid;place-items:center">
-    <canvas id="cropCanvas" style="max-width:100%;max-height:300px;display:block;margin:auto"></canvas>
+<div id="cropModal" class="modal">
+  <div class="ig-crop-sheet">
+    <div class="ig-crop-top">
+      <button type="button" class="ig-crop-top-btn" onclick="cancelCrop()" aria-label="Cancel crop">✕</button>
+      <div id="cropModalTitle" style="font-size:16px;font-weight:700">Crop photo</div>
+      <button type="button" class="ig-crop-done-btn" onclick="applyCrop()">Done</button>
+    </div>
+    <div class="ig-crop-main">
+      <div id="cropAspectSlot"></div>
+      <div class="ig-crop-stage">
+        <canvas id="cropCanvas"></canvas>
+      </div>
+      <div id="cropHintText" class="ig-crop-hint">Drag &amp; pinch to adjust</div>
+      <div class="ig-crop-zoom-row">
+        <span style="font-size:16px;color:#a8a8a8;font-weight:700">−</span>
+        <input type="range" id="cropZoomSlider" min="1" max="4" step="0.01" value="1" oninput="setCropZoom(this.value)" aria-label="Zoom photo">
+        <span style="font-size:16px;color:#a8a8a8;font-weight:700">+</span>
+        <button type="button" class="ig-crop-fit-btn" onclick="resetCropTransform()">Reset</button>
+      </div>
+    </div>
   </div>
-  <div style="display:flex;gap:10px;margin-top:16px">
-    <button class="btn2" style="flex:1" onclick="cancelCrop()">Cancel</button>
-    <button class="btn" style="flex:1" onclick="applyCrop()">Crop & Use</button>
-  </div>
-</div></div>
+</div>
 
 <div id="userListModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
   <div style="text-align:center;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)" id="userListTitle">Users</div>
@@ -1913,15 +1955,67 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 
 <div id="commentModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet"><div style="text-align:center;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)">Comments</div><div id="commentList" style="margin:12px 0;max-height:45vh;overflow:auto"></div><div style="display:flex;gap:8px"><input id="commentText" class="field" style="margin:0;flex:1" maxlength="300" placeholder="Add a comment..." onkeydown="if(event.key==='Enter')sendComment()"><button id="sendCommentBtn" style="background:none;border:0;color:var(--blue);font-weight:700" onclick="sendComment()">Post</button></div></div></div>
 
-<div id="editProfileModal" class="modal" onclick="if(event.target===this)this.classList.remove('show')"><div class="sheet">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b>Edit profile</b><button id="saveProfileBtn" style="background:none;border:0;color:var(--blue);font-weight:700" onclick="saveProfile()">Done</button></div>
-  <input type="file" id="avatarInput" accept="image/*" class="hidden" onchange="handleAvatarSelect(event)">
-  <button type="button" class="btn2" style="width:100%;margin-bottom:12px;color:var(--blue)" onclick="$('avatarInput').click()">Change profile photo</button>
-  <span class="small muted">Name</span><input id="editNameInput" class="field" maxlength="30" placeholder="Name">
-  <span class="small muted">Username</span><input id="editUsernameInput" class="field" maxlength="30" placeholder="Username">
-  <span class="small muted">Bio</span><textarea id="editBioInput" class="field" maxlength="150" placeholder="Bio"></textarea>
-  <span class="small muted">Website / Link</span><input id="editLinkInput" class="field" maxlength="80" placeholder="https://...">
-</div></div>
+<div id="editProfileModal" class="modal">
+  <div class="ep-sheet">
+    <div class="ep-top">
+      <button type="button" class="h-btn" onclick="$('editProfileModal').classList.remove('show')" aria-label="Close">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <b style="font-size:17.5px;font-weight:800">Edit profile</b>
+      <button id="saveProfileBtn" type="button" style="background:none;border:0;color:#0095f6;font-weight:700;font-size:15.5px;padding:4px 6px;cursor:pointer" onclick="saveProfile()">Done</button>
+    </div>
+
+    <input type="file" id="avatarInput" accept="image/*" class="hidden" onchange="handleAvatarSelect(event)">
+
+    <div class="ep-scroll">
+      <div class="ep-av-sec">
+        <div id="editAvatarPreview" class="ep-av-circle" onclick="$('avatarInput').click()">Q</div>
+        <button type="button" class="ep-photo-btn" onclick="$('avatarInput').click()">Edit picture or avatar</button>
+      </div>
+
+      <div class="ep-group">
+        <div class="ep-row">
+          <div class="ep-lbl"><span>Name</span></div>
+          <input id="editNameInput" class="ep-input" maxlength="30" placeholder="Your full name">
+        </div>
+        <div class="ep-row">
+          <div class="ep-lbl"><span>Username</span></div>
+          <input id="editUsernameInput" class="ep-input" maxlength="30" placeholder="username">
+        </div>
+        <div class="ep-row">
+          <div class="ep-lbl"><span>Pronouns</span></div>
+          <input id="editPronounsInput" class="ep-input" maxlength="24" placeholder="Add pronouns (e.g. he/him)">
+        </div>
+        <div class="ep-row">
+          <div class="ep-lbl"><span>Bio</span><span id="editBioCount">0/150</span></div>
+          <textarea id="editBioInput" class="ep-input" rows="3" maxlength="150" placeholder="Write something about yourself..." oninput="$('editBioCount').textContent=this.value.length+'/150'"></textarea>
+        </div>
+        <div class="ep-row">
+          <div class="ep-lbl"><span>Link / Website</span></div>
+          <input id="editLinkInput" class="ep-input" maxlength="80" placeholder="https://example.com">
+        </div>
+        <div class="ep-row">
+          <div class="ep-lbl"><span>Gender</span></div>
+          <select id="editGenderInput" class="ep-input" style="padding:4px 0">
+            <option value="">Prefer not to say</option>
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+            <option value="Custom">Custom</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="ep-link-action" onclick="$('editProfileModal').classList.remove('show');openVerifiedPlansModal()">
+        <span>Get Verified / Creator Pro tools</span>
+        <span class="muted" style="font-size:18px">›</span>
+      </div>
+      <div class="ep-link-action" onclick="$('editProfileModal').classList.remove('show');openIdentityShieldModal()">
+        <span>Personal &amp; identity settings</span>
+        <span class="muted" style="font-size:18px">›</span>
+      </div>
+    </div>
+  </div>
+</div>
 
 <div id="createStoryModal" class="story-gallery-modal">
   <div class="sg-top">
