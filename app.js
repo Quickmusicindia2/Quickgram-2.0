@@ -1007,13 +1007,21 @@ function applyStoryZoom() {
   if (slider) slider.value = String(storyZoom);
   if (label) label.textContent = Math.round(storyZoom * 100) + '%';
 }
+window.toggleStoryAdjustBar = () => {
+  const bar = $('seAdjustBar');
+  if (!bar) return;
+  const willShow = bar.classList.contains('hidden');
+  if (willShow) {
+    closeStoryEditorSubPanels();
+    $('seFilterStrip')?.classList.add('hidden');
+  }
+  bar.classList.toggle('hidden', !willShow);
+};
 window.setStoryZoom = (v) => {
-  storyZoom = Math.min(2.5, Math.max(1, v || 1));
-  if (storyZoom === 1) { storyPanX = 0; storyPanY = 0; }
-  // Zoom badhne pe Pan ko limit me rakho - photo bahar na jaaye, ek side chipke nahi
+  storyZoom = Math.min(3, Math.max(0.65, v || 1));
   const boxR = $('seMediaBox')?.getBoundingClientRect();
-  const maxPanX = boxR ? (storyZoom - 1) * boxR.width * 0.45 : 60 * (storyZoom - 1);
-  const maxPanY = boxR ? (storyZoom - 1) * boxR.height * 0.45 : 60 * (storyZoom - 1);
+  const maxPanX = boxR ? Math.max(80, Math.abs(storyZoom - 1) * boxR.width * 0.5 + 80) : 120;
+  const maxPanY = boxR ? Math.max(120, Math.abs(storyZoom - 1) * boxR.height * 0.5 + 120) : 180;
   storyPanX = Math.max(-maxPanX, Math.min(maxPanX, storyPanX));
   storyPanY = Math.max(-maxPanY, Math.min(maxPanY, storyPanY));
   applyStoryZoom();
@@ -1028,20 +1036,20 @@ function setupStoryZoomGestures() {
   let dragX = 0, dragY = 0, dragPanX = 0, dragPanY = 0, dragging = false;
   const clampPan = (px, py, zm) => {
     const r = box.getBoundingClientRect();
-    const maxX = (zm - 1) * r.width * 0.45;
-    const maxY = (zm - 1) * r.height * 0.45;
+    const maxX = Math.max(80, Math.abs(zm - 1) * r.width * 0.5 + 80);
+    const maxY = Math.max(120, Math.abs(zm - 1) * r.height * 0.5 + 120);
     return [Math.max(-maxX, Math.min(maxX, px)), Math.max(-maxY, Math.min(maxY, py))];
   };
   box.addEventListener('touchstart', (e) => {
     if (e.touches.length === 2) {
       dragging = false;
-      pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY) || 1;
       pinchZoom = storyZoom; pinchPanX = storyPanX; pinchPanY = storyPanY; pinchRotate = storyRotate;
       pinchAngle = Math.atan2(e.touches[1].clientY - e.touches[0].clientY, e.touches[1].clientX - e.touches[0].clientX) * 180 / Math.PI;
       const r = box.getBoundingClientRect();
       pinchCX = ((e.touches[0].clientX + e.touches[1].clientX) / 2) - (r.left + r.width / 2);
       pinchCY = ((e.touches[0].clientY + e.touches[1].clientY) / 2) - (r.top + r.height / 2);
-    } else if (e.touches.length === 1 && storyZoom > 1) {
+    } else if (e.touches.length === 1) {
       dragging = true; dragX = e.touches[0].clientX; dragY = e.touches[0].clientY; dragPanX = storyPanX; dragPanY = storyPanY;
     }
   }, { passive: true });
@@ -1049,25 +1057,34 @@ function setupStoryZoomGestures() {
     if (e.touches.length === 2 && pinchDist > 0) {
       e.preventDefault();
       const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-      const newZoom = Math.min(2.5, Math.max(0.5, pinchZoom * (d / pinchDist)));
-      // Instagram jaisa Rotate - 2 ungli ghumao to photo tedhi hogi
+      const newZoom = Math.min(3, Math.max(0.65, pinchZoom * (d / pinchDist)));
       const curAngle = Math.atan2(e.touches[1].clientY - e.touches[0].clientY, e.touches[1].clientX - e.touches[0].clientX) * 180 / Math.PI;
       let dAngle = curAngle - pinchAngle;
       if (dAngle > 180) dAngle -= 360; if (dAngle < -180) dAngle += 360;
       storyRotate = Math.max(-45, Math.min(45, pinchRotate + dAngle));
-      const ratio = newZoom / storyZoom;
+      const ratio = newZoom / Math.max(storyZoom, 0.1);
       let nx = pinchCX - (pinchCX - pinchPanX) * ratio;
       let ny = pinchCY - (pinchCY - pinchPanY) * ratio;
       [nx, ny] = clampPan(nx, ny, newZoom);
       storyZoom = newZoom; storyPanX = nx; storyPanY = ny;
       applyStoryZoom();
     } else if (e.touches.length === 1 && dragging) {
+      e.preventDefault();
       const dx = e.touches[0].clientX - dragX, dy = e.touches[0].clientY - dragY;
       const [nx, ny] = clampPan(dragPanX + dx, dragPanY + dy, storyZoom);
       storyPanX = nx; storyPanY = ny; applyStoryZoom();
     }
   }, { passive: false });
   box.addEventListener('touchend', () => { dragging = false; pinchDist = 0; });
+  box.addEventListener('mousedown', (e) => {
+    dragging = true; dragX = e.clientX; dragY = e.clientY; dragPanX = storyPanX; dragPanY = storyPanY;
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!dragging || !$('storyEditorModal')?.classList.contains('show')) return;
+    const [nx, ny] = clampPan(dragPanX + (e.clientX - dragX), dragPanY + (e.clientY - dragY), storyZoom);
+    storyPanX = nx; storyPanY = ny; applyStoryZoom();
+  });
+  window.addEventListener('mouseup', () => { dragging = false; });
   box.addEventListener('wheel', (e) => { e.preventDefault(); setStoryZoom(storyZoom + (e.deltaY < 0 ? 0.12 : -0.12)); }, { passive: false });
   box.addEventListener('dblclick', () => { resetStoryZoom(); });
 }
@@ -1145,7 +1162,11 @@ window.closeStoryEditorSubPanels = () => {
 window.toggleStoryEditorPanel = panelKey => {
   if (panelKey === 'filter') {
     const strip = $('seFilterStrip');
-    if (strip) strip.classList.toggle('hidden');
+    if (strip) {
+      const opening = strip.classList.contains('hidden');
+      strip.classList.toggle('hidden');
+      if (opening) $('seAdjustBar')?.classList.add('hidden');
+    }
     return;
   }
   const map = {
@@ -1161,6 +1182,7 @@ window.toggleStoryEditorPanel = panelKey => {
   const wasOpen = targetEl && !targetEl.classList.contains('hidden');
   closeStoryEditorSubPanels();
   if (!wasOpen && targetEl) {
+    $('seAdjustBar')?.classList.add('hidden');
     targetEl.classList.remove('hidden');
     if (panelKey === 'music') renderStoryMusicList();
     if (panelKey === 'mention') searchStoryMentionUsers($('storyMentionInput')?.value || '');
@@ -1252,6 +1274,8 @@ window.openStoryEditor = (mode, payloadData = '') => {
   if ($('storyMentionInput')) $('storyMentionInput').value = '';
   closeStoryGallery();
   closeStoryEditorSubPanels();
+  $('seFilterStrip')?.classList.add('hidden');
+  $('seAdjustBar')?.classList.toggle('hidden', mode !== 'image');
   renderStoryFilterStrip();
   refreshStoryEditorCanvas();
   $('storyEditorModal').classList.add('show');
@@ -1261,7 +1285,17 @@ window.backToStoryGallery = () => {
   stopAllStoryMedia();
   $('storyEditorModal')?.classList.remove('show');
   $('createStoryModal')?.classList.add('show');
-  setTimeout(() => { try { $('storyMediaInput')?.click(); } catch (_) {} }, 60);
+};
+
+window.openStoryCamera = () => {
+  try { window.QuickgramPermissions?.requestAll(); } catch (_) {}
+  const camInp = $('storyCameraInput');
+  if (camInp) { camInp.value = ''; camInp.click(); }
+};
+
+window.openStoryGalleryPicker = () => {
+  const galInp = $('storyMediaInput');
+  if (galInp) { galInp.value = ''; galInp.click(); }
 };
 
 window.openTextOnlyStoryEditor = () => {
@@ -1286,16 +1320,15 @@ window.openCreateStory = () => {
   selectedStoryData = '';
   selectedStoryVideoData = '';
   selectedStoryMediaType = 'image';
+  if ($('storyCameraInput')) $('storyCameraInput').value = '';
   if ($('storyMediaInput')) $('storyMediaInput').value = '';
   if ($('storyTextInput')) $('storyTextInput').value = '';
   $('createStoryModal').classList.add('show');
-  setTimeout(() => {
-    try { $('storyMediaInput')?.click(); } catch (_) {}
-  }, 60);
 };
 
 window.handleStoryMediaSelect = async event => {
   const file = event.target.files?.[0];
+  event.target.value = '';
   if (!file) return;
   if (file.type.startsWith('video/')) {
     // FIX: Atakne ki wajah - pehle poora video compress hota tha, tab editor khulta tha.
@@ -1353,9 +1386,12 @@ function renderStoryCanvasForPublish() {
         const bgW = img.width * bgScale, bgH = img.height * bgScale;
         ctx.drawImage(img, (W - bgW) / 2, (H - bgH) / 2, bgW, bgH);
         ctx.filter = selectedStoryFilterCss && selectedStoryFilterCss !== 'none' ? selectedStoryFilterCss : 'none';
-        // 2. Foreground - Editor wala Zoom / Pan / Rotate
+        // 2. Foreground - Editor wala Zoom / Pan / Rotate (actual preview box ratio se exact WYSIWYG)
+        const boxR = $('seMediaBox')?.getBoundingClientRect();
+        const scaleX = boxR?.width ? (W / boxR.width) : (W / 390);
+        const scaleY = boxR?.height ? (H / boxR.height) : (H / 844);
         ctx.save();
-        ctx.translate(W / 2 + storyPanX * (W / 390), H / 2 + storyPanY * (H / 844));
+        ctx.translate(W / 2 + storyPanX * scaleX, H / 2 + storyPanY * scaleY);
         ctx.rotate(storyRotate * Math.PI / 180);
         ctx.scale(storyZoom, storyZoom);
         // Contain draw

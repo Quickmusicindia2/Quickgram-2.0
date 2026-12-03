@@ -275,9 +275,23 @@ body.light-theme .hl-ring.new-btn{border-color:#b8b8b8;color:#000}
 .hl-pick-card.selected .hl-pick-check{background:#0095f6;border-color:#0095f6}
 
 /* Instagram Story Gallery & Fullscreen Story Editor */
-.story-gallery-modal{position:fixed;inset:0;background:#0b0b0b;z-index:42;display:none;flex-direction:column;color:#fff}
+.story-gallery-modal{position:fixed;inset:0;background:radial-gradient(circle at 50% 0%,#1a1423 0%,#08080a 58%,#000 100%);z-index:42;display:none;flex-direction:column;color:#fff}
 .story-gallery-modal.show{display:flex}
-.sg-top{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #222}
+.sg-top{display:flex;align-items:center;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;border-bottom:1px solid rgba(255,255,255,0.08)}
+.sg-studio-body{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px 20px calc(28px + env(safe-area-inset-bottom));gap:26px}
+.sg-hero{text-align:center;max-width:300px}
+.sg-hero-title{font-size:22px;font-weight:800;letter-spacing:-0.3px;margin:0 0 6px}
+.sg-hero-sub{font-size:13px;color:rgba(255,255,255,0.62);margin:0;line-height:1.4}
+.sg-choice-grid{width:min(360px,100%);display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.sg-choice-card{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:24px 14px 20px;border-radius:24px;background:rgba(255,255,255,0.055);border:1px solid rgba(255,255,255,0.12);backdrop-filter:blur(12px);cursor:pointer;transition:transform .15s ease,border-color .15s ease,background .15s ease;color:#fff}
+.sg-choice-card:active{transform:scale(0.96);background:rgba(255,255,255,0.1)}
+.sg-choice-ico{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;box-shadow:0 10px 26px rgba(0,0,0,0.42)}
+.sg-choice-cam{background:linear-gradient(135deg,#f58529 0%,#dd2a7b 55%,#8134af 100%)}
+.sg-choice-gal{background:linear-gradient(135deg,#0095f6 0%,#5b51d8 100%)}
+.sg-choice-title{font-size:16px;font-weight:800;letter-spacing:-0.1px}
+.sg-choice-desc{font-size:12px;color:rgba(255,255,255,0.62);line-height:1.35}
+.sg-choice-pill{font-size:11px;font-weight:700;color:#fff;background:rgba(255,255,255,0.12);padding:4px 12px;border-radius:999px;margin-top:2px}
+.sg-hint-foot{font-size:12px;color:rgba(255,255,255,0.48);text-align:center;max-width:280px;line-height:1.4}
 .story-editor-screen{position:fixed;inset:0;background:#000;z-index:45;display:none;flex-direction:column;justify-content:space-between;color:#fff;overflow:hidden}
 .story-editor-screen.show{display:flex}
 .se-canvas-wrap{position:relative;flex:1;width:100%;height:100%;display:grid;place-items:center;overflow:hidden;background:#000;touch-action:none}
@@ -288,8 +302,9 @@ body.light-theme .hl-ring.new-btn{border-color:#b8b8b8;color:#000}
 .se-caption-row{position:absolute;bottom:12px;left:12px;right:12px;z-index:13;display:flex;gap:8px;align-items:center}
 .se-caption-row input{flex:1;background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.25);border-radius:999px;padding:10px 14px;color:#fff;outline:none;font-size:13px}
 .se-caption-row input::placeholder{color:rgba(255,255,255,0.7)}
-.se-zoom-bar{position:absolute;bottom:132px;left:50%;transform:translateX(-50%);z-index:13;display:flex;align-items:center;gap:8px;background:rgba(0,0,0,0.65);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,0.18);padding:6px 10px;border-radius:999px;white-space:nowrap}
-.se-zoom-bar button{background:rgba(255,255,255,0.15);border:0;color:#fff;width:28px;height:28px;border-radius:50%;font-size:16px;font-weight:800;cursor:pointer;display:grid;place-items:center}
+.se-zoom-bar{position:absolute;bottom:68px;left:50%;transform:translateX(-50%);z-index:13;display:flex;align-items:center;gap:8px;background:rgba(0,0,0,0.65);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.18);padding:5px 10px;border-radius:999px;white-space:nowrap}
+.se-zoom-bar button{background:rgba(255,255,255,0.16);border:0;color:#fff;width:26px;height:26px;border-radius:50%;font-size:15px;font-weight:800;cursor:pointer;display:grid;place-items:center}
+.se-zoom-bar button.se-reset-btn{width:auto;padding:0 10px;border-radius:999px;font-size:11px;font-weight:700}
 .se-zoom-bar input[type=range]{width:110px;accent-color:#0095f6;cursor:pointer}
 .se-zoom-bar span{font-size:11px;font-weight:700;min-width:36px;text-align:center}
 .se-text-overlay{position:absolute;top:24%;left:50%;transform:translate(-50%,-50%);max-width:86%;text-align:center;font-weight:700;font-size:22px;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,0.85);padding:8px 14px;border-radius:12px;pointer-events:none;z-index:5}
@@ -2019,16 +2034,45 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 
 <div id="createStoryModal" class="story-gallery-modal">
   <div class="sg-top">
-    <button class="h-btn" style="color:#fff" onclick="closeStoryGallery()">✕</button>
-    <b style="font-size:15px">Add to story</b>
-    <button class="se-tool-btn" onclick="openTextOnlyStoryEditor()">Aa Text</button>
+    <button type="button" class="h-btn" style="color:#fff" onclick="closeStoryGallery()" aria-label="Close">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+    <b style="font-size:16px;letter-spacing:-0.2px">Add to story</b>
+    <button type="button" class="se-tool-btn" onclick="openTextOnlyStoryEditor()">Aa Text</button>
   </div>
+  <input type="file" id="storyCameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleStoryMediaSelect(event)">
   <input type="file" id="storyMediaInput" accept="image/*,video/*" class="hidden" onchange="handleStoryMediaSelect(event)">
-  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px;gap:14px">
-    <div style="width:74px;height:74px;border-radius:50%;background:linear-gradient(135deg,#f58529,#dd2a7b,#8134af);display:grid;place-items:center;font-size:32px">📱</div>
-    <b style="font-size:18px">Select Photo or Video from Device Gallery</b>
-    <p class="small" style="color:#aaa;max-width:290px;margin:0">Allow access to your device Photos & Videos to choose any photo or video directly for your story.</p>
-    <button class="se-share-btn" style="padding:12px 24px;font-size:14px" onclick="$('storyMediaInput').click()">📁 Open Device Gallery</button>
+  <div class="sg-studio-body">
+    <div class="sg-hero">
+      <h2 class="sg-hero-title">Create your story</h2>
+      <p class="sg-hero-sub">Capture a fresh photo with your camera or pick photos &amp; videos from Google Photos</p>
+    </div>
+    <div class="sg-choice-grid">
+      <button type="button" class="sg-choice-card" onclick="openStoryCamera()">
+        <div class="sg-choice-ico sg-choice-cam">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+            <circle cx="12" cy="13" r="4"/>
+          </svg>
+        </div>
+        <div class="sg-choice-title">Camera</div>
+        <div class="sg-choice-desc">Take a photo directly</div>
+        <span class="sg-choice-pill">Open Camera</span>
+      </button>
+      <button type="button" class="sg-choice-card" onclick="openStoryGalleryPicker()">
+        <div class="sg-choice-ico sg-choice-gal">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="4" ry="4"/>
+            <circle cx="8.5" cy="8.5" r="1.5"/>
+            <polyline points="21 15 16 10 5 21"/>
+          </svg>
+        </div>
+        <div class="sg-choice-title">Gallery</div>
+        <div class="sg-choice-desc">Photos &amp; Videos</div>
+        <span class="sg-choice-pill">Open Gallery</span>
+      </button>
+    </div>
+    <div class="sg-hint-foot">Pinch, zoom, add music, filters or text on the edit screen before sharing</div>
   </div>
 </div>
 
@@ -2048,7 +2092,15 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
       <button class="se-tool-btn" title="Stickers" onclick="toggleStoryEditorPanel('sticker')">😊</button>
       <button class="se-tool-btn" title="Music" onclick="toggleStoryEditorPanel('music')">🎵</button>
       <button class="se-tool-btn" title="Effects" onclick="toggleStoryEditorPanel('filter')">✨</button>
+      <button class="se-tool-btn" title="Adjust photo" onclick="toggleStoryAdjustBar()">⊡</button>
       <button class="se-tool-btn" title="More" onclick="toggleStoryEditorPanel('more')">•••</button>
+    </div>
+    <div id="seAdjustBar" class="se-zoom-bar hidden" onclick="event.stopPropagation()">
+      <button type="button" onclick="changeStoryZoom(-0.15)" aria-label="Zoom out">−</button>
+      <input type="range" id="seZoomSlider" min="0.65" max="3" step="0.02" value="1" oninput="setStoryZoom(parseFloat(this.value))" aria-label="Zoom story">
+      <button type="button" onclick="changeStoryZoom(0.15)" aria-label="Zoom in">+</button>
+      <span id="seZoomLabel">100%</span>
+      <button type="button" class="se-reset-btn" onclick="resetStoryZoom()">Reset</button>
     </div>
     <div class="se-caption-row" onclick="event.stopPropagation()">
       <input id="seCaptionInput" placeholder="Add a caption..." oninput="document.getElementById('storyTextInput').value=this.value;syncStoryTextOverlay()">

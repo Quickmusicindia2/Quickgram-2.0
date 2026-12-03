@@ -132,6 +132,9 @@ public class MainActivity extends BridgeActivity {
         webView.setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
             @Override
             public boolean onShowFileChooser(WebView wv, ValueCallback<Uri[]> callback, FileChooserParams fileChooserParams) {
+                if (fileChooserParams != null && fileChooserParams.isCaptureEnabled()) {
+                    return super.onShowFileChooser(wv, callback, fileChooserParams);
+                }
                 if (filePathCallback != null) {
                     filePathCallback.onReceiveValue(null);
                     filePathCallback = null;
