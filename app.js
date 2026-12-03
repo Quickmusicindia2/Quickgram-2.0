@@ -187,9 +187,12 @@ if (configured) {
       loadRequests();
       startIncomingCallListener();
       startLiveStreamsBannerListener();
+      startPresenceTracking();
       requestAllAppPermissions();
     } else {
+      stopPresenceTracking();
       if (chatUnsub) { chatUnsub(); chatUnsub = null; }
+  if (chatOtherUserUnsub) { chatOtherUserUnsub(); chatOtherUserUnsub = null; }
       if (window._callListenerUnsub) { window._callListenerUnsub(); window._callListenerUnsub = null; }
       document.body.classList.remove('in-chat');
       document.getElementById('nav')?.classList.add('hidden');
@@ -580,10 +583,51 @@ window.stopAllReelsAudio = () => {
   });
 };
 
+let presenceHeartbeatTimer = null;
+let chatOtherUserUnsub = null;
+
+function isUserDocActiveNow(ud) {
+  if (!ud || ud.isOnline !== true) return false;
+  const lastMs = Number(ud.lastActiveMs || 0);
+  return lastMs > 0 && (Date.now() - lastMs) < 120000;
+}
+
+async function setMyOnlinePresence(online = true) {
+  if (!user) return;
+  try {
+    await updateDoc(doc(db, 'users', user.uid), {
+      isOnline: !!online,
+      lastActiveMs: Date.now()
+    });
+  } catch (_) {}
+}
+
+function startPresenceTracking() {
+  stopPresenceTracking();
+  if (!user) return;
+  setMyOnlinePresence(true);
+  presenceHeartbeatTimer = setInterval(() => {
+    if (user && !document.hidden) setMyOnlinePresence(true);
+  }, 45000);
+}
+
+function stopPresenceTracking() {
+  if (presenceHeartbeatTimer) {
+    clearInterval(presenceHeartbeatTimer);
+    presenceHeartbeatTimer = null;
+  }
+}
+
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) stopAllReelsAudio();
+  if (document.hidden) {
+    stopAllReelsAudio();
+    setMyOnlinePresence(false);
+  } else if (user) {
+    setMyOnlinePresence(true);
+  }
 });
-window.addEventListener('pagehide', stopAllReelsAudio);
+window.addEventListener('pagehide', () => { stopAllReelsAudio(); setMyOnlinePresence(false); });
+window.addEventListener('beforeunload', () => { setMyOnlinePresence(false); });
 window.addEventListener('blur', stopAllReelsAudio);
 
 let screenHistoryStack = ['feed'];
@@ -750,6 +794,8 @@ window.go = id => {
 };
 
 window.logout = async () => {
+  stopPresenceTracking();
+  await setMyOnlinePresence(false);
   try { await GoogleAuth.signOut(); } catch (_) {}
   await signOut(auth);
 };
@@ -2771,7 +2817,9 @@ async function getMutualFriendsList() {
       uid,
       name: ud.displayName || 'Member',
       username: ud.username || '',
-      photoURL: ud.photoURL || ''
+      photoURL: ud.photoURL || '',
+      isOnlineNow: isUserDocActiveNow(ud),
+      lastActiveMs: Number(ud.lastActiveMs || 0)
     };
   }));
   mutualFriendsCache = friends;
@@ -3154,13 +3202,17 @@ function renderInboxThreads() {
     const relTime = formatChatRelTime(t.lastTimeMs);
     const subText = t.lastPreview
       ? `${esc(t.lastPreview)}${relTime ? ` · ${relTime}` : ''}`
-      : (t.isGroup ? 'Group chat • Tap to message' : 'Active now • Tap to chat');
+      : (t.isGroup
+          ? 'Group chat • Tap to message'
+          : (t.isOnlineNow
+              ? 'Active now'
+              : (t.lastActiveMs ? `Active ${formatChatRelTime(t.lastActiveMs)} ago` : 'Tap to message')));
     return `<div class="row chat-thread-row" data-tidx="${idx}" style="cursor:pointer;${sel ? 'background:rgba(0,149,246,0.14)' : ''}" onclick="${clickAction}">
       <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">
         ${checkBox}
         <div class="chat-av-wrap">
           ${avatarHtml(t.photoURL, t.name)}
-          ${!t.isGroup ? '<span class="chat-online-dot"></span>' : ''}
+          ${!t.isGroup && t.isOnlineNow ? '<span class="chat-online-dot"></span>' : ''}
         </div>
         <div style="min-width:0;flex:1">
           <div style="display:flex;align-items:center"><b style="font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${t.unreadFromOther ? 'font-weight:800' : 'font-weight:600'}">${esc(t.name)}</b>${badge}</div>
@@ -3214,6 +3266,8 @@ async function loadChats() {
           otherUid: f.uid,
           name: f.name,
           photoURL: f.photoURL,
+          isOnlineNow: !!f.isOnlineNow,
+          lastActiveMs: Number(f.lastActiveMs || 0),
           members: [user.uid, f.uid]
         };
       })
@@ -3580,7 +3634,19 @@ window.openChat = (otherUid, otherName, otherPhoto = '') => {
       $('chatTitle').innerHTML = `${esc(otherName)}${verifiedBadgeHtml(getCachedBadgeArg(otherUid) || isV, true, otherUid)}`;
     }
   });
-  $('chatSubtitle').textContent = 'Active now • Tap for details';
+  $('chatSubtitle').textContent = 'Tap for details';
+  if (chatOtherUserUnsub) { chatOtherUserUnsub(); chatOtherUserUnsub = null; }
+  chatOtherUserUnsub = onSnapshot(doc(db, 'users', otherUid), uSnap => {
+    if (!uSnap.exists() || activeChatMeta.otherUid !== otherUid) return;
+    const ud = uSnap.data() || {};
+    if (isUserDocActiveNow(ud)) {
+      $('chatSubtitle').innerHTML = `<span style="color:#22c55e;font-weight:700">● Active now</span> • Tap for details`;
+    } else if (ud.lastActiveMs) {
+      $('chatSubtitle').textContent = `Active ${formatChatRelTime(Number(ud.lastActiveMs))} ago • Tap for details`;
+    } else {
+      $('chatSubtitle').textContent = 'Offline • Tap for details';
+    }
+  }, () => {});
   const chHdr = esc((otherName || 'Q')[0].toUpperCase());
   $('chatHeaderAvatar').innerHTML = otherPhoto ? `<img src="${esc(otherPhoto)}" alt="${chHdr}" onerror="const p=this.parentElement;this.remove();if(p)p.textContent='${chHdr}'">` : chHdr;
   $('messages').innerHTML = '<div class="muted small" style="text-align:center">Loading...</div>';
@@ -3608,6 +3674,7 @@ window.closeChat = () => {
   if ($('messageText')) { $('messageText').value = ''; $('messageText').placeholder = 'Message...'; }
   syncChatInputBarState();
   if (chatUnsub) { chatUnsub(); chatUnsub = null; }
+  if (chatOtherUserUnsub) { chatOtherUserUnsub(); chatOtherUserUnsub = null; }
   $('chatExtrasDrawer')?.classList.add('hidden');
   $('chatStickerTray')?.classList.add('hidden');
   go('inbox');
