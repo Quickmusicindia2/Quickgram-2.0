@@ -67,11 +67,12 @@ header{height:54px;position:sticky;top:0;z-index:10;background:#000000f2;backdro
 .previewbox{margin:10px 0;border-radius:10px;overflow:hidden;border:1px solid var(--line);position:relative}
 .previewbox img{width:100%;max-height:320px;object-fit:cover;display:block}
 .removeimg{position:absolute;top:8px;right:8px;background:#000b;border:0;color:#fff;border-radius:50%;width:30px;height:30px}
-.msg-wrap{display:flex;flex-direction:column;gap:8px;padding:12px;flex:1;min-height:0;overflow-y:auto}
-.msg{max-width:76%;padding:10px 14px;border-radius:18px;line-height:1.4;word-wrap:break-word;font-size:14px;user-select:none;-webkit-user-select:none}
-.msg.me{align-self:flex-end;background:#3797f0;color:#fff;border-bottom-right-radius:4px}
-.msg.them{align-self:flex-start;background:#262626;color:#fff;border-bottom-left-radius:4px}
-.msg img{max-width:100%;border-radius:12px;display:block;margin-bottom:4px}
+.msg-wrap{display:flex;flex-direction:column;gap:7px;padding:14px 12px;flex:1;min-height:0;overflow-y:auto}
+.msg{max-width:76%;padding:10px 14px;border-radius:20px;line-height:1.42;word-wrap:break-word;font-size:14.5px;user-select:none;-webkit-user-select:none;box-shadow:0 1px 2px rgba(0,0,0,0.06)}
+.msg.me{align-self:flex-end;background:linear-gradient(135deg,#0095f6,#5b51d8);color:#fff;border-bottom-right-radius:6px}
+.msg.them{align-self:flex-start;background:#262626;color:#fff;border-bottom-left-radius:6px}
+body.light-theme .msg.them{background:#efefef;color:#111}
+.msg img{max-width:100%;border-radius:14px;display:block;margin-bottom:4px}
 /* Fullscreen Instagram Story Viewer */
 .story-full{position:fixed;inset:0;background:#000!important;z-index:35;display:none;flex-direction:column;justify-content:space-between;padding:0;overflow:hidden}
 .story-full.show{display:flex}
@@ -277,25 +278,35 @@ body.light-theme .hl-ring.new-btn{border-color:#b8b8b8;color:#000}
 .se-music-row.selected{border:1.5px solid #0095f6;background:#172a3a}
 
 /* Instagram Chat Inbox, Circle Notes, Group Chats & Video/Audio Call */
-.inbox-top-bar{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line)}
-.inbox-search-wrap{padding:8px 14px 4px}
-.inbox-search-input{width:100%;background:#262626;border:0;border-radius:12px;padding:9px 14px;color:#fff;font-size:14px;outline:none}
-body.light-theme .inbox-search-input{background:#efefef;color:#000}
+.inbox-top-bar{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 10px;background:var(--bg);position:sticky;top:0;z-index:8}
+.inbox-search-wrap{padding:4px 14px 6px}
+.inbox-search-box{position:relative;display:flex;align-items:center}
+.inbox-search-ico{position:absolute;left:13px;color:var(--muted);pointer-events:none;display:grid;place-items:center}
+.inbox-search-input{width:100%;background:#1e1f24;border:1px solid rgba(255,255,255,0.06);border-radius:14px;padding:10px 14px 10px 38px;color:#fff;font-size:14px;outline:none}
+body.light-theme .inbox-search-input{background:#f1f2f6;color:#111;border:1px solid #e6e8ee}
 
-.notes-bar{display:flex;align-items:flex-start;gap:14px;padding:14px 14px 10px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
+.notes-bar{display:flex;align-items:flex-end;gap:16px;padding:12px 14px 12px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
 .notes-bar::-webkit-scrollbar{display:none}
-.note-item{min-width:74px;max-width:82px;text-align:center;cursor:pointer;flex-shrink:0;position:relative}
-.note-bubble{background:#262626;color:#fff;font-size:11px;line-height:1.25;padding:6px 9px;border-radius:14px;margin-bottom:-8px;position:relative;z-index:2;box-shadow:0 3px 10px rgba(0,0,0,0.28);max-width:82px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:26px;border:1px solid rgba(255,255,255,0.12)}
-body.light-theme .note-bubble{background:#ffffff;color:#111;border:1px solid #e2e2e2;box-shadow:0 3px 10px rgba(0,0,0,0.08)}
-.note-av{width:62px;height:62px;border-radius:50%;margin:0 auto 4px;overflow:hidden;background:#262626;display:grid;place-items:center;font-weight:700;font-size:20px;border:2px solid transparent}
+.note-item{min-width:72px;max-width:80px;text-align:center;cursor:pointer;flex-shrink:0;position:relative}
+.note-bubble{background:#26262c;color:#fff;font-size:11.5px;font-weight:500;line-height:1.25;padding:6px 10px;border-radius:16px;margin-bottom:-6px;position:relative;z-index:2;box-shadow:0 4px 14px rgba(0,0,0,0.3);max-width:82px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:26px;border:1px solid rgba(255,255,255,0.12)}
+body.light-theme .note-bubble{background:#ffffff;color:#111;border:1px solid #e8eaef;box-shadow:0 4px 14px rgba(15,23,42,0.09)}
+.note-av{width:64px;height:64px;border-radius:50%;margin:0 auto 5px;overflow:hidden;background:linear-gradient(135deg,#2a2b34,#1b1c22);display:grid;place-items:center;font-weight:700;font-size:21px;border:2px solid transparent}
+body.light-theme .note-av{background:linear-gradient(135deg,#eef0f5,#dfe3ec);color:#111}
 .note-item.has-note .note-av{border-color:#0095f6}
 .note-av img{width:100%;height:100%;object-fit:cover;display:block}
-.note-name{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0.88}
+.note-name{font-size:11.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt);opacity:0.9}
 
-.inbox-tabs{display:flex;align-items:center;gap:8px;padding:10px 14px 6px;overflow-x:auto;scrollbar-width:none}
+.inbox-tabs{display:flex;align-items:center;justify-content:flex-start!important;gap:8px;padding:10px 14px 8px;overflow-x:auto;scrollbar-width:none;width:100%}
 .inbox-tabs::-webkit-scrollbar{display:none}
-.inbox-tab-pill{background:#222;color:#ddd;border:0;border-radius:999px;padding:7px 14px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+.inbox-tab-pill{background:#1f2026;color:#d4d4dc;border:0;border-radius:999px;padding:7px 14px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0}
 .inbox-tab-pill.active{background:#fff;color:#000}
+.inbox-sec-hdr{display:flex;align-items:center;justify-content:space-between;padding:6px 16px 4px;font-size:14.5px;font-weight:800}
+.chat-thread-row{padding:10px 16px!important;transition:background .12s;border-radius:12px;margin:1px 6px}
+.chat-thread-row:active{background:rgba(128,128,128,0.1)}
+.chat-av-wrap{position:relative;flex-shrink:0}
+.chat-av-wrap .avatar{width:52px!important;height:52px!important;font-size:19px!important;font-weight:700!important;background:linear-gradient(135deg,#4f5bd5,#d62976);color:#fff!important;border:1.5px solid rgba(128,128,128,0.15)}
+.chat-online-dot{position:absolute;bottom:2px;right:2px;width:13px;height:13px;border-radius:50%;background:#22c55e;border:2.5px solid var(--bg)}
+.chat-unread-dot{width:8px;height:8px;border-radius:50%;background:#0095f6;flex-shrink:0}
 .qg-vbadge{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;margin-left:4px;vertical-align:-2.5px;flex-shrink:0;cursor:pointer}
 .qg-vbadge svg{width:100%;height:100%;display:block}
 .qg-vbadge-sm{width:14px;height:14px;margin-left:3px;vertical-align:-2px}
@@ -901,28 +912,45 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 <!-- Direct Messages Inbox -->
 <section id="inbox" class="screen">
   <div class="inbox-top-bar">
-    <div style="display:flex;align-items:center;gap:12px">
-      <button class="h-btn" onclick="go('feed')" style="display:flex;align-items:center;justify-content:center;padding:4px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg></button>
-      <b id="inboxUsernameHdr" style="font-size:18px">Messages</b>
+    <div style="display:flex;align-items:center;gap:10px;min-width:0">
+      <button class="h-btn" onclick="go('feed')" style="display:flex;align-items:center;justify-content:center;padding:4px" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg></button>
+      <div style="display:flex;align-items:center;gap:5px;min-width:0">
+        <b id="inboxUsernameHdr" style="font-size:19px;font-weight:800;letter-spacing:-0.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Messages</b>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="opacity:.7;flex-shrink:0"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
     </div>
-    <div style="display:flex;align-items:center;gap:10px">
-      <button class="h-btn" style="font-size:18px" onclick="toggleInboxSelectMode()" title="Select chats">☑️</button>
-      <button class="h-btn" style="font-size:21px" onclick="openNewChatComposer()" title="New message or Group">✏️</button>
+    <div style="display:flex;align-items:center;gap:6px">
+      <button class="h-btn" onclick="toggleInboxSelectMode()" title="Manage chats" aria-label="Manage chats">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><polyline points="3 6 4 7 6 5"/><polyline points="3 12 4 13 6 11"/><polyline points="3 18 4 19 6 17"/></svg>
+      </button>
+      <button class="h-btn" onclick="openNewChatComposer()" title="New message or Group" aria-label="New message">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+      </button>
     </div>
   </div>
 
   <div class="inbox-search-wrap">
-    <input id="inboxSearchInput" class="inbox-search-input" placeholder="Search friends or groups..." oninput="filterInboxChats()">
+    <div class="inbox-search-box">
+      <span class="inbox-search-ico">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      </span>
+      <input id="inboxSearchInput" class="inbox-search-input" placeholder="Search friends or groups..." oninput="filterInboxChats()">
+    </div>
   </div>
 
   <div id="friendsNotesBar" class="notes-bar"></div>
 
-  <div class="inbox-tabs">
+  <div class="inbox-tabs" id="inboxTabsRow">
     <button id="itab-primary" class="inbox-tab-pill active" onclick="switchInboxTab('primary')">Primary</button>
     <button id="itab-general" class="inbox-tab-pill" onclick="switchInboxTab('general')">General</button>
     <button id="itab-channels" class="inbox-tab-pill" onclick="switchInboxTab('channels')">Channels</button>
     <button id="itab-groups" class="inbox-tab-pill" onclick="switchInboxTab('groups')">Groups</button>
     <button id="itab-requests" class="inbox-tab-pill" onclick="switchInboxTab('requests')">Requests</button>
+  </div>
+
+  <div class="inbox-sec-hdr">
+    <span>Messages</span>
+    <span class="xs muted" style="font-weight:500">Hold row for options</span>
   </div>
 
   <div id="inboxSelectBar" class="hidden" style="display:flex;align-items:center;justify-content:space-between;padding:8px 14px;background:#1b2838;color:#fff;font-size:13px">

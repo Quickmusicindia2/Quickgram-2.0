@@ -844,9 +844,10 @@ window.shareOwnProfile = () => {
 };
 
 function avatarHtml(photoURL, name, cls = 'avatar') {
+  const ch = esc((name || 'Q').trim()[0]?.toUpperCase() || 'Q');
   return photoURL
-    ? `<div class="${cls}"><img src="${photoURL}" alt="Avatar"></div>`
-    : `<div class="${cls}">${esc((name || 'Q')[0].toUpperCase())}</div>`;
+    ? `<div class="${cls}"><img src="${esc(photoURL)}" alt="${ch}" onerror="const p=this.parentElement;this.remove();if(p)p.textContent='${ch}'"></div>`
+    : `<div class="${cls}">${ch}</div>`;
 }
 
 let selectedStoryMediaType = 'image';
@@ -2765,6 +2766,7 @@ async function getMutualFriendsList() {
   const friends = await Promise.all(mutualIds.map(async uid => {
     const uSnap = await getDoc(doc(db, 'users', uid));
     const ud = uSnap.data() || {};
+    cacheUserVerification(uid, ud);
     return {
       uid,
       name: ud.displayName || 'Member',
@@ -2792,7 +2794,7 @@ async function loadFriendsNotesBar(friends) {
     let html = `
       <div class="note-item ${myNoteData ? 'has-note' : ''}" onclick="openMyNoteEditor()">
         <div class="note-bubble">${esc(myNoteData?.text || 'Note...')}</div>
-        <div class="note-av">${myPhoto ? `<img src="${myPhoto}" alt="You">` : esc(myName[0].toUpperCase())}</div>
+        <div class="note-av">${myPhoto ? `<img src="${esc(myPhoto)}" alt="Y" onerror="const p=this.parentElement;this.remove();if(p)p.textContent='${esc(myName[0].toUpperCase())}'">` : esc(myName[0].toUpperCase())}</div>
         <div class="note-name">Your note</div>
       </div>`;
 
@@ -2807,10 +2809,11 @@ async function loadFriendsNotesBar(friends) {
     }));
 
     friendNotes.filter(Boolean).forEach(({ friend, note }) => {
+      const fCh = esc((friend.name || 'Q')[0].toUpperCase());
       html += `
         <div class="note-item has-note" onclick="viewFriendNote('${friend.uid}', '${esc(friend.name).replace(/'/g, "\'")}', '${esc(note.text || '').replace(/'/g, "\'")}')">
           <div class="note-bubble">${esc(note.text || '')}</div>
-          <div class="note-av">${friend.photoURL ? `<img src="${friend.photoURL}" alt="${esc(friend.name)}">` : esc(friend.name[0].toUpperCase())}</div>
+          <div class="note-av">${friend.photoURL ? `<img src="${esc(friend.photoURL)}" alt="${fCh}" onerror="const p=this.parentElement;this.remove();if(p)p.textContent='${fCh}'">` : fCh}</div>
           <div class="note-name">${esc(friend.name)}</div>
         </div>`;
     });
@@ -3059,8 +3062,33 @@ window.deleteMessageRequest = async chatId => {
   renderInboxThreads();
 };
 
+function formatChatRelTime(ms) {
+  if (!ms) return '';
+  const sec = Math.max(1, Math.floor((Date.now() - ms) / 1000));
+  if (sec < 60) return 'now';
+  const min = Math.floor(sec / 60);
+  if (min < 60) return `${min}m`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr}h`;
+  return `${Math.floor(hr / 24)}d`;
+}
+
+function summarizeThreadMsg(m, isMe) {
+  if (!m) return 'Tap to send a message';
+  const prefix = isMe ? 'You: ' : '';
+  if (m.imageData) return `${prefix}📷 Photo`;
+  if (m.videoData) return `${prefix}🎬 Video`;
+  if (m.audioData) return `${prefix}🎤 Voice message`;
+  if (m.locationData) return `${prefix}📍 Location`;
+  if (m.text) return `${prefix}${m.text}`;
+  return `${prefix}Sent a message`;
+}
+
 function renderInboxThreads() {
   const q = ($('inboxSearchInput')?.value || '').trim().toLowerCase();
+  if (currentInboxTab === 'primary' && $('inboxTabsRow')) {
+    $('inboxTabsRow').scrollLeft = 0;
+  }
 
   if (currentInboxTab === 'channels') {
     renderInboxChannelsTab(q);
@@ -3121,19 +3149,27 @@ function renderInboxThreads() {
       : (t.isGroup
           ? `openGroupChat('${t.chatId}', '${esc(t.name).replace(/'/g, "\'")}', ${JSON.stringify(t.members || []).replace(/"/g, '&quot;')})`
           : `openChat('${t.otherUid}', '${esc(t.name).replace(/'/g, "\'")}', '${esc(t.photoURL || '').replace(/'/g, "'")}')`);
-    const badge = t.isGroup ? `<span style="font-size:10px;background:#0095f6;color:#fff;padding:1px 6px;border-radius:6px;margin-left:5px">GROUP (${(t.members || []).length})</span>` : '';
+    const badge = t.isGroup ? `<span style="font-size:10px;background:#0095f6;color:#fff;padding:1.5px 6px;border-radius:6px;margin-left:5px;font-weight:700">GROUP • ${(t.members || []).length}</span>` : verifiedBadgeHtml(getCachedBadgeArg(t.otherUid), true, t.otherUid);
     const checkBox = inboxSelectMode ? `<span style="font-size:18px;margin-right:6px">${sel ? '☑️' : '⬜'}</span>` : '';
+    const relTime = formatChatRelTime(t.lastTimeMs);
+    const subText = t.lastPreview
+      ? `${esc(t.lastPreview)}${relTime ? ` · ${relTime}` : ''}`
+      : (t.isGroup ? 'Group chat • Tap to message' : 'Active now • Tap to chat');
     return `<div class="row chat-thread-row" data-tidx="${idx}" style="cursor:pointer;${sel ? 'background:rgba(0,149,246,0.14)' : ''}" onclick="${clickAction}">
-      <div style="display:flex;align-items:center;gap:12px;min-width:0">
+      <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">
         ${checkBox}
-        ${avatarHtml(t.photoURL, t.name)}
-        <div style="min-width:0">
-          <div style="display:flex;align-items:center"><b>${esc(t.name)}</b>${badge}</div>
-          <div class="muted small">${t.isGroup ? 'Group chat • Hold for options' : 'Hold for Primary/General/Delete'}</div>
+        <div class="chat-av-wrap">
+          ${avatarHtml(t.photoURL, t.name)}
+          ${!t.isGroup ? '<span class="chat-online-dot"></span>' : ''}
+        </div>
+        <div style="min-width:0;flex:1">
+          <div style="display:flex;align-items:center"><b style="font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${t.unreadFromOther ? 'font-weight:800' : 'font-weight:600'}">${esc(t.name)}</b>${badge}</div>
+          <div class="small" style="margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${t.unreadFromOther ? 'color:var(--txt);font-weight:700' : 'color:var(--muted)'}">${subText}</div>
         </div>
       </div>
-      <div style="display:flex;align-items:center;gap:10px">
-        <button type="button" class="h-btn" style="padding:6px" onclick="event.stopPropagation();${t.isGroup ? `openGroupChat('${t.chatId}', '${esc(t.name).replace(/'/g, "\'")}', ${JSON.stringify(t.members || []).replace(/"/g, '&quot;')});startCall('video')` : `openChat('${t.otherUid}', '${esc(t.name).replace(/'/g, "\'")}', '${esc(t.photoURL || '').replace(/'/g, "'")}');startCall('video')`}" title="Video Call" aria-label="Video Call"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg></button>
+      <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+        ${t.unreadFromOther ? '<span class="chat-unread-dot"></span>' : ''}
+        <button type="button" class="h-btn" style="padding:6px;opacity:.75" onclick="event.stopPropagation();${t.isGroup ? `openGroupChat('${t.chatId}', '${esc(t.name).replace(/'/g, "\'")}', ${JSON.stringify(t.members || []).replace(/"/g, '&quot;')});startCall('video')` : `openChat('${t.otherUid}', '${esc(t.name).replace(/'/g, "\'")}', '${esc(t.photoURL || '').replace(/'/g, "'")}');startCall('video')`}" title="Video Call" aria-label="Video Call"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg></button>
       </div>
     </div>`;
   }).join('');
@@ -3241,6 +3277,18 @@ async function loadChats() {
     } catch (_) {}
 
     allInboxThreads = [...groupThreads, ...directThreads];
+    await Promise.all(allInboxThreads.map(async t => {
+      try {
+        const mSnap = await getDocs(query(collection(db, 'chats', t.chatId, 'messages'), orderBy('createdAt', 'desc'), limit(1)));
+        if (!mSnap.empty) {
+          const lm = mSnap.docs[0].data();
+          t.lastPreview = summarizeThreadMsg(lm, lm.senderId === user.uid);
+          t.lastTimeMs = lm.createdAt?.seconds ? lm.createdAt.seconds * 1000 : (lm.createdAtMs || 0);
+          t.unreadFromOther = lm.senderId !== user.uid && (!Array.isArray(lm.seenBy) || !lm.seenBy.includes(user.uid));
+        }
+      } catch (_) {}
+    }));
+    allInboxThreads.sort((a, b) => (b.lastTimeMs || 0) - (a.lastTimeMs || 0));
     renderInboxThreads();
   } catch (e) { $('chatList').innerHTML = `<div class="card muted">Error: ${esc(e.message)}</div>`; }
 }
@@ -3533,7 +3581,8 @@ window.openChat = (otherUid, otherName, otherPhoto = '') => {
     }
   });
   $('chatSubtitle').textContent = 'Active now • Tap for details';
-  $('chatHeaderAvatar').innerHTML = otherPhoto ? `<img src="${otherPhoto}" alt="Avatar">` : esc((otherName || 'Q')[0].toUpperCase());
+  const chHdr = esc((otherName || 'Q')[0].toUpperCase());
+  $('chatHeaderAvatar').innerHTML = otherPhoto ? `<img src="${esc(otherPhoto)}" alt="${chHdr}" onerror="const p=this.parentElement;this.remove();if(p)p.textContent='${chHdr}'">` : chHdr;
   $('messages').innerHTML = '<div class="muted small" style="text-align:center">Loading...</div>';
   go('chat');
   bindMessagesStream(activeChatId);
