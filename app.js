@@ -5258,18 +5258,17 @@ async function syncSubscriptionUI(uData = null) {
     }
   }
 
+  const supRow = $('prioritySupportRow');
   const supSub = $('prioritySupportSub');
   const supBtn = $('prioritySupportBtn');
+  if (supRow) supRow.classList.toggle('hidden', !isPro);
   if (supSub && supBtn) {
     if (isCurrentUserAdmin()) {
       supSub.textContent = 'Open Inbox to reply to subscriber support chats';
       supBtn.textContent = 'Support Queue';
-    } else if (isVerified) {
+    } else if (isPro) {
       supSub.textContent = 'Active • Direct 1-on-1 priority chat with Admin';
       supBtn.textContent = 'Chat Now';
-    } else {
-      supSub.textContent = 'Included with Starter & Creator Pro plans';
-      supBtn.textContent = 'Unlock';
     }
   }
 }
@@ -5292,7 +5291,7 @@ window.openIdentityShieldModal = async (targetUid = '') => {
   const featuresHtml = tier === 'creator_699'
     ? '<li>🚀 Verified ✓ + PRO Badge across Feed, Reels, Search & Chat</li><li>📈 Reels & Explore Reach Boost Active</li><li>🗓️ Unlimited Scheduled Posts & Drafts</li><li>📊 Full Insights & Analytics Dashboard</li><li>📢 Broadcast Channels & Pinned Highlights</li><li>⚡ 24/7 Priority VIP Support</li>'
     : (active
-        ? '<li>✓ Verified ✓ Badge on Profile, Posts, Reels & Chat</li><li>🛡 Identity Shield & Account Trust Protection</li><li>🔗 Bio Link & Story Highlights Enabled</li><li>⚡ 24/7 Priority VIP Support</li>'
+        ? '<li>✓ Verified ✓ Badge on Profile, Posts, Reels & Chat</li><li>🛡 Identity Shield & Account Trust Protection</li><li>🔗 Bio Link & Story Highlights Enabled</li>'
         : '<li>Upgrade to Starter Verified (₹99) or Creator Pro (₹699) to protect your identity and unlock creator tools.</li>');
 
   $('verifiedPlansBody').innerHTML = `
@@ -5759,8 +5758,8 @@ window.openPrioritySupportChat = async () => {
     const s = await getDoc(doc(db, 'users', user.uid));
     if (s.exists()) d = s.data() || {};
   } catch (_) {}
-  if (!hasVerifiedPlanAccess(d)) {
-    if (typeof window.qgToast === 'function') window.qgToast('Priority VIP Support is included with Verified Plans ⚡');
+  if (!hasCreatorProAccess(d)) {
+    if (typeof window.qgToast === 'function') window.qgToast('Priority VIP Support is exclusive to Creator Pro ⚡');
     openVerifiedPlansModal();
     return;
   }
