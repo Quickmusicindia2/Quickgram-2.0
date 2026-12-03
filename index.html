@@ -633,7 +633,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 <style id="qg-auth-ui">
   #auth.screen.active { display:flex !important; flex-direction:column; justify-content:center; min-height:calc(100dvh - 20px); padding:18px 14px 28px; background:radial-gradient(circle at 50% 0%, rgba(214,41,118,0.08), transparent 55%), radial-gradient(circle at 85% 90%, rgba(0,149,246,0.08), transparent 50%); }
   #auth .qg-login-card { width:100%; max-width:392px; margin:0 auto !important; padding:28px 22px 22px !important; border-radius:24px !important; border:1px solid #e8eaef !important; background:#ffffff !important; box-shadow:0 14px 40px rgba(15,23,42,0.08) !important; text-align:center; }
-  .qg-auth-emblem { width:58px; height:58px; margin:0 auto 12px; border-radius:18px; background:linear-gradient(135deg,#feda75 0%,#fa7e1e 28%,#d62976 62%,#962fbf 85%,#4f5bd5 100%); display:grid; place-items:center; color:#fff; box-shadow:0 8px 22px rgba(214,41,118,0.28); }
+  .qg-auth-emblem { width:68px; height:68px; margin:0 auto 12px; border-radius:20px; overflow:hidden; background:#fff; box-shadow:0 8px 22px rgba(214,41,118,0.28); }
   .qg-auth-wordmark { font-family:'Billabong',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; font-size:38px; font-weight:800; letter-spacing:-0.6px; margin-bottom:4px; background:linear-gradient(90deg,#111827,#262626); -webkit-background-clip:text; color:#111827; }
   #auth .field, #createAccountModal .field { border-radius:13px !important; padding:12px 14px !important; border:1px solid #e0e3ea !important; background:#f7f8fa !important; font-size:14.5px !important; margin-bottom:11px !important; }
   #auth .field:focus, #createAccountModal .field:focus { background:#ffffff !important; border-color:#0095f6 !important; box-shadow:0 0 0 3.5px rgba(0,149,246,0.14) !important; }
@@ -672,7 +672,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 <section id="auth" class="screen">
   <div class="qg-login-card">
     <div class="qg-auth-emblem">
-      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
+      <img src="./assets/icon.png" alt="Quickgram" style="width:100%;height:100%;object-fit:cover;display:block">
     </div>
     <div class="qg-auth-wordmark">Quickgram</div>
     <p id="authSubtitle" class="muted small" style="margin:0 0 20px;line-height:1.4">Log in to see photos, reels and stories from your friends.</p>
@@ -703,15 +703,14 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 
     <div style="margin-top:14px;border-top:1px solid #eef0f4;padding-top:16px">
       <button type="button" class="auth-create-outline-btn" onclick="openCreateAccountModal()" id="authToggle">Create new account</button>
-      <button type="button" class="auth-preview-pill" onclick="enterPreviewMode()"><span>👁️</span><span>Live Preview Mode (Explore UI)</span></button>
     </div>
   </div>
 </section>
 <div id="createAccountModal" class="hidden" style="position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.68);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:18px">
   <div class="card" style="width:100%;max-width:392px;padding:26px 22px 22px !important;text-align:center;position:relative;background:#fff !important;color:#111;border-radius:24px !important;box-shadow:0 16px 42px rgba(0,0,0,0.35) !important">
     <button type="button" onclick="closeCreateAccountModal()" style="position:absolute;top:14px;right:14px;background:#f3f4f6;border:0;width:30px;height:30px;border-radius:50%;font-size:15px;font-weight:700;color:#555;cursor:pointer;display:grid;place-items:center">✕</button>
-    <div class="qg-auth-emblem" style="width:48px;height:48px;border-radius:14px;margin-bottom:8px">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
+    <div class="qg-auth-emblem" style="width:54px;height:54px;border-radius:16px;margin-bottom:8px">
+      <img src="./assets/icon.png" alt="Quickgram" style="width:100%;height:100%;object-fit:cover;display:block">
     </div>
     <div class="qg-auth-wordmark" style="font-size:30px">Quickgram</div>
     <p class="muted small" style="margin:0 0 16px;line-height:1.4">Sign up to see photos and reels from your friends.</p>
