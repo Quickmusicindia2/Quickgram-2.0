@@ -42,8 +42,8 @@ function ensureTopGradeUI() {
     .btn:active, .btn2:active { transform:scale(.97) !important; }
     .field, input.field, textarea.field { border-radius:12px !important; padding:11px 12px !important; border:1px solid #dbdbdb !important; background:#fafafa !important; font-size:14px !important; }
     .field:focus { border-color:var(--qg-blue) !important; background:#fff !important; outline:none !important; box-shadow:0 0 0 3px rgba(0,149,246,.12) !important; }
-    .tile { border-radius:10px !important; overflow:hidden !important; }
-    .tile img { transition:transform .2s ease !important; }
+    .tile { border-radius:0 !important; padding:0 !important; background:var(--panel2,#efefef) !important; overflow:hidden !important; }
+    .tile img { margin:0 !important; transition:transform .2s ease !important; }
     .tile:active img { transform:scale(1.05) !important; }
     .ig-qcard, .ig-mitem { border-radius:12px !important; }
     .ig-mitem { padding:12px 10px !important; font-size:14px !important; }
@@ -1745,14 +1745,46 @@ window.closeStoryViewer = () => {
   renderStoriesBar();
 };
 
+function formatProfileLinkInner(website) {
+  const cleanUrl = String(website || '').replace(/^https?:\/\//i, '').replace(/\/$/, '');
+  return `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(cleanUrl)}</span>`;
+}
+
 window.switchProfileTab = tab => {
-  const isPosts = tab === 'posts';
-  $('tabMyPosts').classList.toggle('active', isPosts);
-  $('tabSavedPosts').classList.toggle('active', !isPosts);
-  $('myPosts').classList.toggle('hidden', !isPosts);
-  $('savedPostsGrid').classList.toggle('hidden', isPosts);
-  if (!isPosts) loadSavedPostsGrid();
+  const active = tab === 'reels' ? 'reels' : (tab === 'saved' ? 'saved' : 'posts');
+  $('tabMyPosts')?.classList.toggle('active', active === 'posts');
+  $('tabMyReels')?.classList.toggle('active', active === 'reels');
+  $('tabSavedPosts')?.classList.toggle('active', active === 'saved');
+  $('myPosts')?.classList.toggle('hidden', active !== 'posts');
+  $('myReelsGrid')?.classList.toggle('hidden', active !== 'reels');
+  $('savedPostsGrid')?.classList.toggle('hidden', active !== 'saved');
+  if (active === 'reels') loadMyReelsGrid();
+  else if (active === 'saved') loadSavedPostsGrid();
 };
+
+async function loadMyReelsGrid() {
+  const grid = $('myReelsGrid');
+  if (!grid || !user) return;
+  grid.innerHTML = '<div class="muted small" style="padding:16px;grid-column:1/-1;text-align:center">Loading reels...</div>';
+  try {
+    const rSnap = await getDocs(query(collection(db, 'reels'), where('authorId', '==', user.uid), limit(30)));
+    const docs = rSnap.docs.sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0));
+    if (!docs.length) {
+      grid.innerHTML = '<div class="muted small" style="padding:24px;grid-column:1/-1;text-align:center">No Reels shared yet.</div>';
+      return;
+    }
+    grid.innerHTML = docs.map(x => {
+      const r = x.data();
+      const thumbSrc = r.coverData || (r.mediaType !== 'video' ? r.mediaData : '');
+      const mediaThumb = thumbSrc
+        ? `<img src="${esc(thumbSrc)}" alt="Reel">`
+        : `<video src="${esc(r.mediaData)}" muted playsinline preload="metadata"></video>`;
+      return `<div class="tile" style="aspect-ratio:3/4" onclick="qgOpenReelFromFeed('${x.id}')">${mediaThumb}<span class="ig-reel-tile-play">▶ ${r.likeCount || 0}</span></div>`;
+    }).join('');
+  } catch (_) {
+    grid.innerHTML = '<div class="muted small" style="padding:24px;grid-column:1/-1;text-align:center">Could not load reels.</div>';
+  }
+}
 
 async function loadSavedPostsGrid() {
   const grid = $('savedPostsGrid');
@@ -1774,23 +1806,35 @@ async function loadProfile() {
   const name = d.displayName || user.displayName || 'Member';
   const photo = d.photoURL || user.photoURL || '';
   const isPrivate = d.isPrivate !== false;
-  const uname = d.username ? '@' + d.username : '';
-  $('profTopUsername').textContent = uname || (name + (isPrivate ? ' 🔒' : ''));
-  const pBtn = $('privacyToggleBtn');
-  if (pBtn) { pBtn.textContent = isPrivate ? 'Private 🔒' : 'Public 🌐'; pBtn.classList.toggle('active-state', isPrivate); }
-  syncAdminControlsVisibility();
+  const uname = d.username ? d.username : '';
   const selfVerActive = isAccountBadgeActive(d);
   const selfTier = getAccountVerifiedTier(d);
   verifiedUsersCache.set(user.uid, selfVerActive);
   verifiedTierCache.set(user.uid, selfTier);
+  $('profLockIco')?.classList.toggle('hidden', !isPrivate);
+  if ($('profTopUsername')) {
+    $('profTopUsername').innerHTML = `${esc(uname || name)}${verifiedBadgeHtml(selfTier || selfVerActive, true, user.uid)}`;
+  }
+  const pBtn = $('privacyToggleBtn');
+  if (pBtn) { pBtn.textContent = isPrivate ? 'Private 🔒' : 'Public 🌐'; pBtn.classList.toggle('active-state', isPrivate); }
+  syncAdminControlsVisibility();
   syncSubscriptionUI(d);
   $('myName').innerHTML = `${esc(name)}${verifiedBadgeHtml(selfTier || selfVerActive, false, user.uid)}`;
   $('myBio').textContent = d.bio || '';
   const linkEl = $('myLink');
-  if (d.website) { linkEl.textContent = '🔗 ' + d.website; linkEl.href = d.website.startsWith('http') ? d.website : 'https://' + d.website; }
-  else { linkEl.textContent = ''; }
-  if (photo) $('myAvatar').innerHTML = `<img src="${photo}" alt="Avatar">`;
-  else $('myAvatar').textContent = (name || 'Q')[0].toUpperCase();
+  if (linkEl) {
+    if (d.website) {
+      linkEl.innerHTML = formatProfileLinkInner(d.website);
+      linkEl.href = d.website.startsWith('http') ? d.website : 'https://' + d.website;
+      linkEl.classList.remove('hidden');
+    } else {
+      linkEl.innerHTML = '';
+      linkEl.classList.add('hidden');
+    }
+  }
+  const myCh = esc((name || 'Q')[0].toUpperCase());
+  if (photo) $('myAvatar').innerHTML = `<img src="${esc(photo)}" alt="${myCh}" onerror="const p=this.parentElement;this.remove();if(p)p.textContent='${myCh}'">`;
+  else $('myAvatar').textContent = myCh;
   const navPic = $('navProfilePic');
   if (navPic) {
     if (photo) navPic.innerHTML = `<img src="${photo}" alt="Profile" style="width:100%;height:100%;object-fit:cover;display:block">`;
@@ -1843,14 +1887,17 @@ window.openUserProfile = async uid => {
     const upLinkEl = $('upLink');
     if (upLinkEl) {
       if (ud.website) {
-        upLinkEl.textContent = '🔗 ' + ud.website;
+        upLinkEl.innerHTML = formatProfileLinkInner(ud.website);
         upLinkEl.href = ud.website.startsWith('http') ? ud.website : 'https://' + ud.website;
+        upLinkEl.classList.remove('hidden');
       } else {
-        upLinkEl.textContent = '';
+        upLinkEl.innerHTML = '';
+        upLinkEl.classList.add('hidden');
       }
     }
-    if (ud.photoURL) $('upAvatar').innerHTML = `<img src="${ud.photoURL}" alt="Avatar">`;
-    else $('upAvatar').textContent = (name || 'Q')[0].toUpperCase();
+    const upCh = esc((name || 'Q')[0].toUpperCase());
+    if (ud.photoURL) $('upAvatar').innerHTML = `<img src="${esc(ud.photoURL)}" alt="${upCh}" onerror="const p=this.parentElement;this.remove();if(p)p.textContent='${upCh}'">`;
+    else $('upAvatar').textContent = upCh;
     $('upFollowerCount').textContent = fSnap?.size || 0;
     $('upFollowingCount').textContent = gSnap?.size || 0;
     const isFollowing = isFollowingSnap?.exists() || false;
@@ -9316,7 +9363,7 @@ function renderHighlightsBar(containerId, highlights, includeNewBtn) {
   if (!bar) return;
   const newBtnHtml = includeNewBtn ? `
     <div class="hl-item" onclick="openHighlightCreator()">
-      <div class="hl-ring new-btn">+</div>
+      <div class="hl-ring new-btn"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></div>
       <div class="hl-label">New</div>
     </div>` : '';
 
