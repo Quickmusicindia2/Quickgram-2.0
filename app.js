@@ -180,7 +180,8 @@ if (configured) {
     if(_sp) _sp.remove();
     user = u;
     if (u) {
-      await ensureUser();
+      const allowed = await ensureUser();
+      if (!allowed) return;
       await Promise.all([loadBlockedSet(), loadSavedSet()]);
       await loadProfile();
       go('feed');
@@ -474,6 +475,20 @@ window.submitForgotPassword = async () => {
   }
 };
 
+async function enforceBanLockoutIfNeeded(userData) {
+  if (!userData || !userData.isBanned || isCurrentUserAdmin()) return false;
+  const reason = userData.banReason ? `Reason: ${userData.banReason}` : 'Your account has been suspended by Quickgram Administration.';
+  stopPresenceTracking();
+  try { await GoogleAuth.signOut(); } catch (_) {}
+  try { await signOut(auth); } catch (_) {}
+  const msgEl = $('authMsg');
+  if (msgEl) msgEl.textContent = `Account suspended — ${reason}`;
+  const rEl = $('bannedNoticeReason');
+  if (rEl) rEl.textContent = reason;
+  $('bannedNoticeModal')?.classList.add('show');
+  return true;
+}
+
 async function ensureUser() {
   let r = doc(db, 'users', user.uid), s = await getDoc(r);
   if (!s.exists()) {
@@ -489,9 +504,14 @@ async function ensureUser() {
       isPrivate: true,
       createdAt: serverTimestamp()
     });
-  } else if (user.email && !s.data().email) {
-    await updateDoc(r, { email: user.email });
+  } else {
+    const uData = s.data() || {};
+    if (await enforceBanLockoutIfNeeded(uData)) return false;
+    if (user.email && !uData.email) {
+      await updateDoc(r, { email: user.email });
+    }
   }
+  return true;
 }
 
 async function loadBlockedSet() {
@@ -1860,6 +1880,7 @@ async function loadSavedPostsGrid() {
 
 async function loadProfile() {
   let s = await getDoc(doc(db, 'users', user.uid)), d = s.data() || {};
+  if (await enforceBanLockoutIfNeeded(d)) return;
   const name = d.displayName || user.displayName || 'Member';
   const photo = d.photoURL || user.photoURL || '';
   const isPrivate = d.isPrivate !== false;
@@ -5984,29 +6005,555 @@ window.dismantleVerifiedPlan = async () => {
 };
 
 
-window.renderAdminPendingUtrSubmissions = async () => {
+// ===== Royal VIP Admin Command Center (UPI & Pay, Creator Pro Badges, ID Ban, Profile Editor) =====
+let activeAdminTab = 'upi';
+let activeAdminUpiFilter = 'all';
+let activeAdminBanFilter = 'all';
+let adminSearchQuery = '';
+let adminUsersCache = [];
+let adminSubmissionsCache = [];
+let adminEditingProfileUid = '';
+let adminEditingPhotoData = null; // null = keep existing, '' = remove, dataUrl = new photo
+let adminBanPromptUid = '';
+
+function adminAvatarHtml(u) {
+  const name = u?.displayName || u?.username || 'Q';
+  const ch = esc(name.trim()[0]?.toUpperCase() || 'Q');
+  return u?.photoURL
+    ? `<div class="vip-av"><img src="${esc(u.photoURL)}" alt="${ch}" onerror="const p=this.parentElement;this.remove();if(p)p.textContent='${ch}'"></div>`
+    : `<div class="vip-av">${ch}</div>`;
+}
+
+function getFilteredAdminUsers(queryTxt = adminSearchQuery) {
+  const qLower = (queryTxt || '').trim().toLowerCase().replace(/^@/, '');
+  return adminUsersCache
+    .filter(u => {
+      if (!qLower) return true;
+      return (u.displayName || '').toLowerCase().includes(qLower)
+        || (u.username || '').toLowerCase().includes(qLower)
+        || (u.email || '').toLowerCase().includes(qLower)
+        || (u.uid || '').toLowerCase().includes(qLower);
+    })
+    .slice(0, 40);
+}
+
+window.refreshAdminCommandCenter = async () => {
   if (!isCurrentUserAdmin()) return;
-  const box = $('adminPendingUtrBox');
-  if (!box) return;
   try {
-    const snap = await getDocs(query(collection(db, 'paymentSubmissions'), where('status', '==', 'pending'), limit(20)));
-    if (snap.empty) {
-      box.innerHTML = '<div class="xs muted">No pending UTR submissions.</div>';
-      return;
+    const [uSnap, pSnap, upiSnap] = await Promise.all([
+      getDocs(query(collection(db, 'users'), limit(120))),
+      getDocs(query(collection(db, 'paymentSubmissions'), limit(80))),
+      getDoc(doc(db, 'appConfig', 'upi')).catch(() => null)
+    ]);
+    adminUsersCache = uSnap.docs.map(d => ({ uid: d.id, ...d.data() }));
+    adminSubmissionsCache = pSnap.docs
+      .map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => {
+        const ta = a.createdAt?.seconds ? a.createdAt.seconds * 1000 : Number(a.createdAtMs || 0);
+        const tb = b.createdAt?.seconds ? b.createdAt.seconds * 1000 : Number(b.createdAtMs || 0);
+        return tb - ta;
+      });
+    if (upiSnap && upiSnap.exists()) {
+      const cfg = upiSnap.data() || {};
+      try {
+        if (cfg.upiId) localStorage.setItem('qg_upi_id', cfg.upiId);
+        if (cfg.qrData) localStorage.setItem('qg_upi_qr', cfg.qrData);
+      } catch (_) {}
     }
-    box.innerHTML = `<div class="small" style="margin-bottom:6px"><b>Pending UTR / Screenshot Submissions (${snap.size})</b></div>` + snap.docs.map(d => {
-      const p = d.data() || {};
-      const imgHtml = p.screenshotData ? `<div style="margin:6px 0"><img src="${p.screenshotData}" alt="Proof" style="max-width:100%;max-height:140px;border-radius:8px"></div>` : '';
-      return `
-        <div class="card" style="margin:0 0 8px;padding:10px">
-          <div class="small"><b>${esc(p.userName || p.uid)}</b> • ₹${esc(p.amountRupees)} (${esc(p.planTitle || p.planKey)})</div>
-          <div class="xs muted">UTR / Ref: <b>${esc(p.utrNumber)}</b> ${p.referenceNote ? '• Note: ' + esc(p.referenceNote) : ''}</div>
-          ${imgHtml}
-          <button type="button" class="btn" style="padding:7px 12px;font-size:12px" onclick="approveUtrSubmission('${d.id}', '${esc(p.uid)}', '${esc(p.planKey)}', ${Number(p.days || 30)}, '${esc(p.tierKey || 'starter_99')}')">Approve & Activate Plan</button>
+  } catch (e) {
+    if (typeof window.qgToast === 'function') window.qgToast('Sync warning: ' + (e.message || 'Check connection'));
+  }
+  renderAdminCommandCenterShell();
+};
+
+window.switchAdminTab = tab => {
+  activeAdminTab = tab || 'upi';
+  adminBanPromptUid = '';
+  if (tab !== 'profiles') {
+    adminEditingProfileUid = '';
+    adminEditingPhotoData = null;
+  }
+  renderAdminCommandCenterShell();
+};
+
+window.setAdminUpiFilter = flt => {
+  activeAdminUpiFilter = flt || 'all';
+  renderAdminActiveTabContent();
+};
+
+window.setAdminBanFilter = flt => {
+  activeAdminBanFilter = flt || 'all';
+  renderAdminActiveTabContent();
+};
+
+window.onAdminSearchInput = val => {
+  adminSearchQuery = val || '';
+  renderAdminActiveTabContent(true);
+};
+
+function renderAdminCommandCenterShell() {
+  const body = $('adminVerificationBody');
+  if (!body) return;
+  const pendingCount = adminSubmissionsCache.filter(x => (x.status || 'pending') === 'pending').length;
+  const vipCount = adminUsersCache.filter(u => isAccountBadgeActive(u)).length;
+  const banCount = adminUsersCache.filter(u => !!u.isBanned).length;
+
+  const tabs = [
+    { key: 'upi', ico: '₹', label: 'UPI & Pay' },
+    { key: 'badges', ico: '👑', label: 'Creator Pro' },
+    { key: 'bans', ico: '🚫', label: 'ID Ban' },
+    { key: 'profiles', ico: '✏️', label: 'Edit Profile' }
+  ];
+
+  body.innerHTML = `
+    <div class="vip-stats-grid">
+      <div class="vip-stat" onclick="switchAdminTab('upi')">
+        <div class="vip-stat-val">${pendingCount}</div>
+        <div class="vip-stat-lbl">Pending UPI</div>
+      </div>
+      <div class="vip-stat" onclick="switchAdminTab('badges')">
+        <div class="vip-stat-val">${vipCount}</div>
+        <div class="vip-stat-lbl">VIP Badges</div>
+      </div>
+      <div class="vip-stat" onclick="switchAdminTab('bans')">
+        <div class="vip-stat-val">${banCount}</div>
+        <div class="vip-stat-lbl">Banned IDs</div>
+      </div>
+    </div>
+    <div class="vip-tabs">
+      ${tabs.map(t => `<button type="button" class="vip-tab ${activeAdminTab === t.key ? 'active' : ''}" onclick="switchAdminTab('${t.key}')"><span class="vip-tab-ico">${t.ico}</span><span>${t.label}</span></button>`).join('')}
+    </div>
+    <div id="adminTabContent"></div>
+  `;
+  renderAdminActiveTabContent();
+}
+
+function renderAdminActiveTabContent(preserveFocus = false) {
+  const box = $('adminTabContent');
+  if (!box) return;
+  if (activeAdminTab === 'upi') renderAdminUpiTab(box, preserveFocus);
+  else if (activeAdminTab === 'badges') renderAdminBadgesTab(box, preserveFocus);
+  else if (activeAdminTab === 'bans') renderAdminBansTab(box, preserveFocus);
+  else if (activeAdminTab === 'profiles') renderAdminProfilesTab(box, preserveFocus);
+}
+
+function renderAdminUpiTab(box, preserveFocus = false) {
+  const curUpi = getQuickgramUpiId();
+  const curQr = getQuickgramUpiQr();
+  const approvedTotal = adminSubmissionsCache
+    .filter(p => p.status === 'approved')
+    .reduce((sum, p) => sum + Number(p.amountRupees || 0), 0);
+  const qLower = (adminSearchQuery || '').trim().toLowerCase();
+  const filteredSubs = adminSubmissionsCache.filter(p => {
+    const st = p.status || 'pending';
+    if (activeAdminUpiFilter !== 'all' && st !== activeAdminUpiFilter) return false;
+    if (!qLower) return true;
+    return (p.userName || '').toLowerCase().includes(qLower)
+      || (p.utrNumber || '').toLowerCase().includes(qLower)
+      || (p.referenceNote || '').toLowerCase().includes(qLower)
+      || (p.uid || '').toLowerCase().includes(qLower);
+  });
+
+  const subsHtml = filteredSubs.length
+    ? filteredSubs.map(p => {
+        const st = p.status || 'pending';
+        const stClass = st === 'approved' ? 'vip-st-ok' : (st === 'rejected' ? 'vip-st-ban' : 'vip-st-pend');
+        const stLabel = st === 'approved' ? 'APPROVED ✓' : (st === 'rejected' ? 'REJECTED' : 'PENDING');
+        const ts = p.createdAt?.seconds ? new Date(p.createdAt.seconds * 1000).toLocaleString() : 'Recent';
+        const imgHtml = p.screenshotData ? `<div style="margin:8px 0"><img src="${p.screenshotData}" alt="Proof" style="max-width:100%;max-height:170px;border-radius:10px;border:1px solid rgba(212,175,55,0.28);cursor:pointer" onclick="this.style.maxHeight=this.style.maxHeight==='none'?'170px':'none'"></div>` : '';
+        const actionRow = st === 'pending'
+          ? `<div style="display:flex;gap:8px;margin-top:8px">
+               <button type="button" class="vip-btn-emerald" style="flex:1" onclick="approveUtrSubmission('${esc(p.id)}', '${esc(p.uid)}', '${esc(p.planKey)}', ${Number(p.days || 30)}, '${esc(p.tierKey || 'starter_99')}')">Approve &amp; Activate ✓</button>
+               <button type="button" class="vip-btn-ban" onclick="rejectUtrSubmission('${esc(p.id)}')">Reject ✕</button>
+             </div>`
+          : '';
+        return `
+          <div class="vip-card">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+              <div style="min-width:0">
+                <b style="color:#fff;font-size:14px">${esc(p.userName || p.uid || 'User')}</b>
+                <div class="vip-muted" style="margin-top:2px">₹${esc(p.amountRupees || 0)} • ${esc(p.planTitle || p.planKey || 'Verified Plan')}</div>
+              </div>
+              <span class="vip-status ${stClass}">${stLabel}</span>
+            </div>
+            <div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.08);font-size:12px">
+              <div>UTR / Ref: <b style="color:#fceabb;font-family:monospace">${esc(p.utrNumber || 'N/A')}</b></div>
+              ${p.upiIdUsed ? `<div class="vip-muted">Paid to: ${esc(p.upiIdUsed)}</div>` : ''}
+              ${p.referenceNote ? `<div class="vip-muted">Note: ${esc(p.referenceNote)}</div>` : ''}
+              <div class="vip-muted">${esc(ts)} • UID: ${esc((p.uid || '').slice(0, 12))}...</div>
+            </div>
+            ${imgHtml}
+            ${actionRow}
+          </div>
+        `;
+      }).join('')
+    : `<div class="vip-card" style="text-align:center;padding:20px"><div class="vip-muted">No UPI submissions match "${esc(activeAdminUpiFilter)}".</div></div>`;
+
+  if (!preserveFocus || !$('adminUpiListWrap')) {
+    box.innerHTML = `
+      <div class="vip-card">
+        <div class="vip-card-title">
+          <span>💳 Receiving UPI &amp; QR Setup</span>
+          <span class="vip-status vip-st-gold">Revenue: ₹${approvedTotal.toLocaleString()}</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input id="qgAdminUpiInput" class="vip-input" style="flex:1" value="${esc(curUpi)}" placeholder="yourname@upi">
+          <button type="button" class="vip-btn-gold" onclick="saveQuickgramUpiSettings()">Save UPI</button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+          <label class="vip-btn-ghost" style="flex:1;cursor:pointer">
+            📷 Upload / Change QR Code
+            <input type="file" accept="image/*" class="hidden" onchange="handleAdminQrUpload(event)">
+          </label>
+          ${curQr ? `<button type="button" class="vip-btn-ban" onclick="clearAdminUpiQr()">Remove QR</button>` : ''}
+        </div>
+        <div id="qgAdminQrPreview" style="text-align:center;margin-top:10px">${curQr ? `<img src="${curQr}" alt="QR" style="width:120px;height:120px;object-fit:contain;background:#fff;padding:6px;border-radius:12px;border:2px solid rgba(212,175,55,0.5)">` : ''}</div>
+      </div>
+
+      <div class="vip-subpills">
+        ${['all', 'pending', 'approved', 'rejected'].map(f => `<button type="button" class="vip-subpill ${activeAdminUpiFilter === f ? 'active' : ''}" onclick="setAdminUpiFilter('${f}')">${f[0].toUpperCase() + f.slice(1)}</button>`).join('')}
+      </div>
+      <input id="adminUpiSearchInp" class="vip-input" style="margin-bottom:10px" value="${esc(adminSearchQuery)}" placeholder="Search UTR number, name, note, or UID..." oninput="onAdminSearchInput(this.value)">
+      <div id="adminUpiListWrap">${subsHtml}</div>
+    `;
+  } else {
+    $('adminUpiListWrap').innerHTML = subsHtml;
+  }
+}
+
+window.clearAdminUpiQr = async () => {
+  if (!isCurrentUserAdmin()) return;
+  try {
+    localStorage.removeItem('qg_upi_qr');
+    await setDoc(doc(db, 'appConfig', 'upi'), { upiId: getQuickgramUpiId(), qrData: '', updatedAt: serverTimestamp() }, { merge: true });
+    if (typeof window.qgToast === 'function') window.qgToast('QR Code removed');
+    renderAdminActiveTabContent();
+  } catch (e) { alert(e.message); }
+};
+
+function renderAdminBadgesTab(box, preserveFocus = false) {
+  const rows = getFilteredAdminUsers();
+  const listHtml = rows.length
+    ? rows.map(u => {
+        const isV = isAccountBadgeActive(u);
+        const uTier = getAccountVerifiedTier(u);
+        const untilTxt = (u.verifiedUntil && u.verifiedUntil !== 'lifetime') ? new Date(Number(u.verifiedUntil)).toLocaleDateString() : (isV ? 'Lifetime' : '');
+        const badgeTag = isV
+          ? `${verifiedBadgeHtml(uTier, true, u.uid)} <span class="vip-status vip-st-gold">${esc(uTier === 'creator_699' ? 'Creator Pro' : 'Starter')} • ${esc(untilTxt)}</span>`
+          : `<span class="vip-muted">Standard Account</span>`;
+        const revokeBtn = isV ? `<button type="button" class="vip-btn-ban" onclick="adminRevokeVerification('${esc(u.uid)}')">Remove ✓</button>` : '';
+        return `
+          <div class="vip-card">
+            <div class="vip-user-row">
+              ${adminAvatarHtml(u)}
+              <div style="min-width:0;flex:1">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <b style="color:#fff">${esc(u.displayName || 'Member')}</b>
+                  ${u.username ? `<span class="vip-muted">@${esc(u.username)}</span>` : ''}
+                </div>
+                <div class="vip-muted" style="word-break:break-all;font-size:11px">UID: ${esc(u.uid)}</div>
+                <div style="margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">${badgeTag}</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
+              <button type="button" class="vip-btn-ghost" style="flex:1" onclick="adminGrantFreeVerification('${esc(u.uid)}', 30, 'free_30d', 'starter_99')">Starter 30d ✓</button>
+              <button type="button" class="vip-btn-pro" style="flex:1" onclick="adminGrantFreeVerification('${esc(u.uid)}', 365, 'creator_699_free', 'creator_699')">Creator Pro ✓</button>
+              <button type="button" class="vip-btn-gold" style="flex:1" onclick="adminGrantFreeVerification('${esc(u.uid)}', 0, 'free_lifetime', 'creator_699')">Lifetime PRO 👑</button>
+              ${revokeBtn}
+            </div>
+          </div>
+        `;
+      }).join('')
+    : `<div class="vip-card" style="text-align:center;padding:20px"><div class="vip-muted">No matching users found.</div></div>`;
+
+  if (!preserveFocus || !$('adminBadgesListWrap')) {
+    box.innerHTML = `
+      <input id="adminUserSearchInp" class="vip-input" style="margin-bottom:10px" value="${esc(adminSearchQuery)}" placeholder="Search user for Creator Pro / Verified badge..." oninput="onAdminSearchInput(this.value)">
+      <div id="adminBadgesListWrap">${listHtml}</div>
+    `;
+  } else {
+    $('adminBadgesListWrap').innerHTML = listHtml;
+  }
+}
+
+function renderAdminBansTab(box, preserveFocus = false) {
+  const rows = getFilteredAdminUsers().filter(u => activeAdminBanFilter === 'banned' ? !!u.isBanned : true);
+  const listHtml = rows.length
+    ? rows.map(u => {
+        const isSelfOrAdmin = u.uid === user?.uid || u.uid === QUICKGRAM_ADMIN_UID || (u.email || '').toLowerCase() === 'dangerking0d@gmail.com';
+        const isBanned = !!u.isBanned;
+        const banTime = u.bannedAt ? new Date(Number(u.bannedAt)).toLocaleDateString() : '';
+        const promptOpen = adminBanPromptUid === u.uid && !isBanned;
+        const reasonLine = isBanned
+          ? `<div style="margin-top:6px;padding:7px 10px;border-radius:10px;background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.3);font-size:12px;color:#fca5a5">Reason: ${esc(u.banReason || 'Policy violation')} ${banTime ? `• ${esc(banTime)}` : ''}</div>`
+          : '';
+        const promptHtml = promptOpen
+          ? `<div style="margin-top:10px;padding:10px;border-radius:12px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.35)">
+               <div class="vip-subpills" style="margin-bottom:6px">
+                 ${['Fake / Spam Account', 'Abuse / Harassment', 'Payment Fraud'].map(r => `<button type="button" class="vip-subpill" onclick="const inp=$('adminBanReasonInp');if(inp)inp.value='${r}'">${r}</button>`).join('')}
+               </div>
+               <input id="adminBanReasonInp" class="vip-input" placeholder="Enter ban reason..." style="margin-bottom:8px">
+               <div style="display:flex;gap:8px">
+                 <button type="button" class="vip-btn-ghost" style="flex:1" onclick="toggleAdminBanPrompt('')">Cancel</button>
+                 <button type="button" class="vip-btn-ban" style="flex:1" onclick="adminBanUser('${esc(u.uid)}')">Confirm Ban 🚫</button>
+               </div>
+             </div>`
+          : '';
+        const actionBtn = isSelfOrAdmin
+          ? `<span class="vip-status vip-st-gold">ADMIN PROTECTED</span>`
+          : (isBanned
+              ? `<button type="button" class="vip-btn-emerald" onclick="adminUnbanUser('${esc(u.uid)}')">Unban ID ✓</button>`
+              : `<button type="button" class="vip-btn-ban" onclick="toggleAdminBanPrompt('${esc(u.uid)}')">Ban ID 🚫</button>`);
+        return `
+          <div class="vip-card">
+            <div class="vip-user-row">
+              ${adminAvatarHtml(u)}
+              <div style="min-width:0;flex:1">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <b style="color:#fff">${esc(u.displayName || 'Member')}</b>
+                  <span class="vip-status ${isBanned ? 'vip-st-ban' : 'vip-st-ok'}">${isBanned ? 'BANNED' : 'ACTIVE'}</span>
+                </div>
+                <div class="vip-muted">${u.username ? '@' + esc(u.username) + ' • ' : ''}${esc(u.email || u.uid)}</div>
+              </div>
+              ${actionBtn}
+            </div>
+            ${reasonLine}
+            ${promptHtml}
+          </div>
+        `;
+      }).join('')
+    : `<div class="vip-card" style="text-align:center;padding:20px"><div class="vip-muted">No ${activeAdminBanFilter === 'banned' ? 'banned' : 'matching'} users found.</div></div>`;
+
+  if (!preserveFocus || !$('adminBansListWrap')) {
+    box.innerHTML = `
+      <div class="vip-subpills">
+        <button type="button" class="vip-subpill ${activeAdminBanFilter === 'all' ? 'active' : ''}" onclick="setAdminBanFilter('all')">All Users</button>
+        <button type="button" class="vip-subpill ${activeAdminBanFilter === 'banned' ? 'active' : ''}" onclick="setAdminBanFilter('banned')">Banned Only</button>
+      </div>
+      <input id="adminBanSearchInp" class="vip-input" style="margin-bottom:10px" value="${esc(adminSearchQuery)}" placeholder="Search user to Ban or Unban..." oninput="onAdminSearchInput(this.value)">
+      <div id="adminBansListWrap">${listHtml}</div>
+    `;
+  } else {
+    $('adminBansListWrap').innerHTML = listHtml;
+  }
+}
+
+window.toggleAdminBanPrompt = uid => {
+  adminBanPromptUid = (adminBanPromptUid === uid) ? '' : uid;
+  renderAdminActiveTabContent();
+};
+
+window.adminBanUser = async targetUid => {
+  if (!isCurrentUserAdmin() || !targetUid) return;
+  if (targetUid === user?.uid || targetUid === QUICKGRAM_ADMIN_UID) {
+    alert('Admin account cannot be banned.');
+    return;
+  }
+  const reason = ($('adminBanReasonInp')?.value || '').trim() || 'Violated Quickgram community guidelines';
+  try {
+    await updateDoc(doc(db, 'users', targetUid), {
+      isBanned: true,
+      banReason: reason,
+      bannedAt: Date.now(),
+      bannedBy: user.uid,
+      isOnline: false
+    });
+    adminBanPromptUid = '';
+    const idx = adminUsersCache.findIndex(u => u.uid === targetUid);
+    if (idx !== -1) Object.assign(adminUsersCache[idx], { isBanned: true, banReason: reason, bannedAt: Date.now() });
+    if (typeof window.qgToast === 'function') window.qgToast('User ID banned 🚫');
+    renderAdminCommandCenterShell();
+  } catch (e) { alert('Ban failed: ' + e.message); }
+};
+
+window.adminUnbanUser = async targetUid => {
+  if (!isCurrentUserAdmin() || !targetUid) return;
+  try {
+    await updateDoc(doc(db, 'users', targetUid), {
+      isBanned: false,
+      banReason: '',
+      unbannedAt: Date.now()
+    });
+    const idx = adminUsersCache.findIndex(u => u.uid === targetUid);
+    if (idx !== -1) Object.assign(adminUsersCache[idx], { isBanned: false, banReason: '' });
+    if (typeof window.qgToast === 'function') window.qgToast('User ID unbanned ✓');
+    renderAdminCommandCenterShell();
+  } catch (e) { alert('Unban failed: ' + e.message); }
+};
+
+function renderAdminProfilesTab(box, preserveFocus = false) {
+  if (adminEditingProfileUid) {
+    const u = adminUsersCache.find(x => x.uid === adminEditingProfileUid);
+    if (!u) {
+      adminEditingProfileUid = '';
+    } else {
+      const previewPhoto = adminEditingPhotoData === '' ? '' : (adminEditingPhotoData || u.photoURL || '');
+      const ch = esc((u.displayName || u.username || 'Q').trim()[0]?.toUpperCase() || 'Q');
+      const avMarkup = previewPhoto
+        ? `<img src="${esc(previewPhoto)}" alt="${ch}" style="width:100%;height:100%;object-fit:cover;display:block">`
+        : ch;
+      box.innerHTML = `
+        <div class="vip-card">
+          <div class="vip-card-title">
+            <span>✏️ Editing User Profile</span>
+            <button type="button" class="vip-btn-ghost" onclick="closeAdminProfileEditor()">← Back to List</button>
+          </div>
+          <div class="vip-muted" style="margin-bottom:12px;word-break:break-all">UID: ${esc(u.uid)} ${u.email ? '• ' + esc(u.email) : ''}</div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:14px">
+            <div id="adminEditAvatarPreview" style="width:78px;height:78px;border-radius:50%;overflow:hidden;border:2px solid #d4af37;background:linear-gradient(135deg,#3b2d10,#151720);color:#fceabb;display:grid;place-items:center;font-size:28px;font-weight:900">${avMarkup}</div>
+            <div style="display:flex;gap:8px">
+              <label class="vip-btn-gold" style="cursor:pointer">
+                📷 Change Photo
+                <input type="file" id="adminTargetPhotoInp" accept="image/*" class="hidden" onchange="handleAdminTargetPhoto(event)">
+              </label>
+              <button type="button" class="vip-btn-ghost" onclick="removeAdminTargetPhoto()">Remove Photo</button>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:9px">
+            <div>
+              <div class="vip-muted" style="margin-bottom:4px">Display Name</div>
+              <input id="adminEditNameInp" class="vip-input" value="${esc(u.displayName || '')}" maxlength="40" placeholder="Full Name">
+            </div>
+            <div>
+              <div class="vip-muted" style="margin-bottom:4px">Username</div>
+              <input id="adminEditUnameInp" class="vip-input" value="${esc(u.username || '')}" maxlength="30" placeholder="username">
+            </div>
+            <div>
+              <div class="vip-muted" style="margin-bottom:4px">Bio</div>
+              <textarea id="adminEditBioInp" class="vip-input" rows="2" maxlength="150" placeholder="Bio">${esc(u.bio || '')}</textarea>
+            </div>
+            <div>
+              <div class="vip-muted" style="margin-bottom:4px">Website / Link</div>
+              <input id="adminEditLinkInp" class="vip-input" value="${esc(u.website || '')}" maxlength="120" placeholder="https://...">
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div>
+                <div class="vip-muted" style="margin-bottom:4px">Pronouns</div>
+                <input id="adminEditPronounsInp" class="vip-input" value="${esc(u.pronouns || '')}" maxlength="25" placeholder="he/him">
+              </div>
+              <div>
+                <div class="vip-muted" style="margin-bottom:4px">Privacy</div>
+                <select id="adminEditPrivacyInp" class="vip-input">
+                  <option value="private" ${u.isPrivate !== false ? 'selected' : ''}>Private</option>
+                  <option value="public" ${u.isPrivate === false ? 'selected' : ''}>Public</option>
+                </select>
+              </div>
+            </div>
+            <button id="adminSaveProfileBtn" type="button" class="vip-btn-gold" style="width:100%;padding:12px;font-size:13.5px;margin-top:4px" onclick="adminSaveUserProfile('${esc(u.uid)}')">Save Profile Changes ✓</button>
+          </div>
         </div>
       `;
-    }).join('');
-  } catch (_) {}
+      return;
+    }
+  }
+
+  const rows = getFilteredAdminUsers();
+  const listHtml = rows.length
+    ? rows.map(u => `
+        <div class="vip-card">
+          <div class="vip-user-row">
+            ${adminAvatarHtml(u)}
+            <div style="min-width:0;flex:1">
+              <b style="color:#fff">${esc(u.displayName || 'Member')}</b>
+              <div class="vip-muted">${u.username ? '@' + esc(u.username) + ' • ' : ''}${esc((u.bio || 'No bio').slice(0, 42))}</div>
+            </div>
+            <button type="button" class="vip-btn-gold" onclick="openAdminEditUserProfile('${esc(u.uid)}')">Edit ✏️</button>
+          </div>
+        </div>
+      `).join('')
+    : `<div class="vip-card" style="text-align:center;padding:20px"><div class="vip-muted">No matching users found.</div></div>`;
+
+  if (!preserveFocus || !$('adminProfilesListWrap')) {
+    box.innerHTML = `
+      <input id="adminProfileSearchInp" class="vip-input" style="margin-bottom:10px" value="${esc(adminSearchQuery)}" placeholder="Search user to edit Name, Username, Bio or Photo..." oninput="onAdminSearchInput(this.value)">
+      <div id="adminProfilesListWrap">${listHtml}</div>
+    `;
+  } else {
+    $('adminProfilesListWrap').innerHTML = listHtml;
+  }
+}
+
+window.openAdminEditUserProfile = targetUid => {
+  adminEditingProfileUid = targetUid || '';
+  adminEditingPhotoData = null;
+  renderAdminActiveTabContent();
+};
+
+window.closeAdminProfileEditor = () => {
+  adminEditingProfileUid = '';
+  adminEditingPhotoData = null;
+  renderAdminActiveTabContent();
+};
+
+window.handleAdminTargetPhoto = event => {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (!file) return;
+  compressImage(file, 600, 0.9, dataUrl => {
+    adminEditingPhotoData = dataUrl;
+    const prev = $('adminEditAvatarPreview');
+    if (prev) prev.innerHTML = `<img src="${dataUrl}" alt="Avatar" style="width:100%;height:100%;object-fit:cover;display:block">`;
+  });
+};
+
+window.removeAdminTargetPhoto = () => {
+  adminEditingPhotoData = '';
+  const u = adminUsersCache.find(x => x.uid === adminEditingProfileUid);
+  const ch = esc((u?.displayName || u?.username || 'Q').trim()[0]?.toUpperCase() || 'Q');
+  const prev = $('adminEditAvatarPreview');
+  if (prev) prev.innerHTML = ch;
+};
+
+window.adminSaveUserProfile = async targetUid => {
+  if (!isCurrentUserAdmin() || !targetUid) return;
+  const newName = ($('adminEditNameInp')?.value || '').trim();
+  const newUname = ($('adminEditUnameInp')?.value || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+  const newBio = ($('adminEditBioInp')?.value || '').trim();
+  const newLink = ($('adminEditLinkInp')?.value || '').trim();
+  const newPronouns = ($('adminEditPronounsInp')?.value || '').trim();
+  const isPrivate = ($('adminEditPrivacyInp')?.value || 'private') === 'private';
+
+  if (newName.length < 2) { alert('Name must be at least 2 characters.'); return; }
+  if (newUname.length < 3) { alert('Username must be at least 3 characters.'); return; }
+
+  const btn = $('adminSaveProfileBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+  try {
+    const targetDoc = await getDoc(doc(db, 'users', targetUid));
+    const curData = targetDoc.exists() ? (targetDoc.data() || {}) : {};
+    if (curData.username !== newUname) {
+      const unameSnap = await getDocs(query(collection(db, 'users'), where('username', '==', newUname), limit(1)));
+      if (!unameSnap.empty && unameSnap.docs[0].id !== targetUid) {
+        throw Error('Username @' + newUname + ' is already taken.');
+      }
+    }
+    const patch = {
+      displayName: newName,
+      username: newUname,
+      bio: newBio,
+      website: newLink,
+      pronouns: newPronouns,
+      isPrivate
+    };
+    if (adminEditingPhotoData !== null) patch.photoURL = adminEditingPhotoData;
+
+    await updateDoc(doc(db, 'users', targetUid), patch);
+    const idx = adminUsersCache.findIndex(x => x.uid === targetUid);
+    if (idx !== -1) Object.assign(adminUsersCache[idx], patch);
+    adminEditingProfileUid = '';
+    adminEditingPhotoData = null;
+    if (typeof window.qgToast === 'function') window.qgToast('User profile updated ✓');
+    renderAdminCommandCenterShell();
+    if (targetUid === user?.uid) await loadProfile();
+  } catch (e) {
+    alert('Profile update failed: ' + e.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Save Profile Changes ✓'; }
+  }
+};
+
+window.renderAdminPendingUtrSubmissions = async () => {
+  await refreshAdminCommandCenter();
 };
 
 window.approveUtrSubmission = async (subId, targetUid, planKey, days, tierKey) => {
@@ -6026,15 +6573,23 @@ window.approveUtrSubmission = async (subId, targetUid, planKey, days, tierKey) =
       proInsightsEnabled: isCreatorPro,
       lastPaymentStatus: 'approved'
     });
-    await updateDoc(doc(db, 'paymentSubmissions', subId), { status: 'approved' });
+    await updateDoc(doc(db, 'paymentSubmissions', subId), { status: 'approved', reviewedAt: Date.now() });
     verifiedUsersCache.set(targetUid, true);
     verifiedTierCache.set(targetUid, tierKey);
-    alert('✓ Plan approved & activated!');
-    await renderAdminPendingUtrSubmissions();
-    await renderAdminVerificationUsers();
+    if (typeof window.qgToast === 'function') window.qgToast('✓ Plan approved & activated!');
+    await refreshAdminCommandCenter();
   } catch (e) {
     alert(e.message);
   }
+};
+
+window.rejectUtrSubmission = async subId => {
+  if (!isCurrentUserAdmin() || !subId) return;
+  try {
+    await updateDoc(doc(db, 'paymentSubmissions', subId), { status: 'rejected', reviewedAt: Date.now() });
+    if (typeof window.qgToast === 'function') window.qgToast('Submission rejected');
+    await refreshAdminCommandCenter();
+  } catch (e) { alert(e.message); }
 };
 
 window.openPrioritySupportChat = async () => {
@@ -6123,84 +6678,24 @@ window.openProInsightsModal = async () => {
 };
 window.qgOpenInsights = window.openProInsightsModal;
 
-window.openAdminVerificationPanel = async (searchQ = '') => {
+window.openAdminVerificationPanel = async (searchQ = '', tab = 'upi') => {
   if (!isCurrentUserAdmin()) {
     alert(`Admin access is restricted.`);
     return;
   }
-  const curUpi = getQuickgramUpiId();
-  const curQr = getQuickgramUpiQr();
-  $('adminVerificationBody').innerHTML = `
-    <div class="small muted" style="margin-bottom:8px">Admin</div>
-    <div class="card" style="margin:0 0 10px;padding:10px">
-      <b class="small">My UPI ID & QR Code</b>
-      <div style="display:flex;gap:6px;margin-top:6px">
-        <input id="qgAdminUpiInput" class="field" style="margin:0;flex:1" value="${esc(curUpi)}" placeholder="yourname@upi">
-        <button type="button" class="btn" style="width:auto;padding:8px 12px" onclick="saveQuickgramUpiSettings()">Save UPI</button>
-      </div>
-      <label class="btn2" style="display:block;text-align:center;margin-top:8px;cursor:pointer">
-        📷 Upload / Change QR Code Image
-        <input type="file" accept="image/*" class="hidden" onchange="handleAdminQrUpload(event)">
-      </label>
-      <div id="qgAdminQrPreview" style="text-align:center;margin-top:6px">${curQr ? `<img src="${curQr}" alt="QR" style="width:110px;height:110px;object-fit:contain;background:#fff;padding:4px;border-radius:8px">` : ''}</div>
-    </div>
-    <div id="adminPendingUtrBox" style="margin-bottom:10px"></div>
-    <input id="adminUserSearchInp" class="field" value="${esc(searchQ)}" placeholder="Search user by name, @username, or UID..." oninput="renderAdminVerificationUsers(this.value)">
-    <div id="adminVerificationUsersList" style="max-height:42vh;overflow-y:auto"></div>
-  `;
-  renderAdminPendingUtrSubmissions();
+  activeAdminTab = tab || activeAdminTab || 'upi';
+  adminSearchQuery = searchQ || '';
+  adminEditingProfileUid = '';
+  adminEditingPhotoData = null;
+  adminBanPromptUid = '';
+  $('adminVerificationBody').innerHTML = '<div style="text-align:center;padding:36px;color:#d4af37;font-weight:700">Loading Royal VIP Command Center...</div>';
   $('adminVerificationModal')?.classList.add('show');
-  await renderAdminVerificationUsers(searchQ);
+  await refreshAdminCommandCenter();
 };
 
 window.renderAdminVerificationUsers = async (filterTxt = '') => {
-  if (!isCurrentUserAdmin()) return;
-  const box = $('adminVerificationUsersList');
-  if (!box) return;
-  box.innerHTML = '<div class="muted small" style="padding:10px">Loading users...</div>';
-  const qLower = (filterTxt || '').trim().toLowerCase().replace(/^@/, '');
-  try {
-    const snap = await getDocs(query(collection(db, 'users'), limit(60)));
-    const rows = snap.docs
-      .map(docSnap => ({ uid: docSnap.id, ...docSnap.data() }))
-      .filter(u => {
-        if (!qLower) return true;
-        return (u.displayName || '').toLowerCase().includes(qLower)
-          || (u.username || '').toLowerCase().includes(qLower)
-          || (u.email || '').toLowerCase().includes(qLower)
-          || u.uid.toLowerCase().includes(qLower);
-      })
-      .slice(0, 20);
-
-    if (!rows.length) {
-      box.innerHTML = '<div class="muted small" style="padding:12px;text-align:center">No matching users found.</div>';
-      return;
-    }
-
-    box.innerHTML = rows.map(u => {
-      const isV = isAccountBadgeActive(u);
-      const uTier = getAccountVerifiedTier(u);
-      const badgeTag = isV ? `${verifiedBadgeHtml(uTier, true, u.uid)} <span class="xs" style="color:#0095f6;font-weight:700">Verified (${esc(u.verifiedPlan || 'Active')})</span>` : `<span class="xs muted">Not verified</span>`;
-      const revokeBtn = isV ? `<button type="button" class="btn2 btn-danger" style="padding:7px 10px;font-size:12px" onclick="adminRevokeVerification('${u.uid}')">Remove ✓</button>` : '';
-      return `<div class="qg-admin-box">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-          <div style="min-width:0">
-            <b>${esc(u.displayName || 'Member')}</b> ${u.username ? `<span class="muted small">@${esc(u.username)}</span>` : ''}
-            <div class="xs muted" style="word-break:break-all">UID: ${esc(u.uid)}</div>
-            <div style="margin-top:3px">${badgeTag}</div>
-          </div>
-        </div>
-        <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
-          <button type="button" class="btn" style="flex:1;padding:7px 10px;font-size:12px" onclick="adminGrantFreeVerification('${u.uid}', 30, 'free_30d', 'starter_99')">Starter 30d ✓</button>
-          <button type="button" class="btn" style="flex:1;padding:7px 10px;font-size:12px;background:linear-gradient(90deg,#0095f6,#833ab4)" onclick="adminGrantFreeVerification('${u.uid}', 365, 'creator_699_free', 'creator_699')">Creator Pro ✓</button>
-          <button type="button" class="btn qg-btn-green" style="flex:1" onclick="adminGrantFreeVerification('${u.uid}', 0, 'free_lifetime', 'creator_699')">Lifetime PRO ✓</button>
-          ${revokeBtn}
-        </div>
-      </div>`;
-    }).join('');
-  } catch (e) {
-    box.innerHTML = `<div class="muted small" style="padding:10px">${esc(e.message)}</div>`;
-  }
+  adminSearchQuery = filterTxt || '';
+  renderAdminActiveTabContent();
 };
 
 window.adminGrantFreeVerification = async (targetUid, days, planLabel, tierKey = 'starter_99') => {
@@ -6212,7 +6707,7 @@ window.adminGrantFreeVerification = async (targetUid, days, planLabel, tierKey =
     const isCreatorPro = tierKey === 'creator_699' || String(planLabel).includes('creator') || String(planLabel).includes('lifetime');
     const finalTier = isCreatorPro ? 'creator_699' : 'starter_99';
     const untilVal = (Number(days) > 0) ? (Date.now() + Number(days) * 24 * 60 * 60 * 1000) : 'lifetime';
-    await updateDoc(doc(db, 'users', targetUid), {
+    const patch = {
       isVerified: true,
       verifiedTier: finalTier,
       verifiedUntil: untilVal,
@@ -6220,12 +6715,14 @@ window.adminGrantFreeVerification = async (targetUid, days, planLabel, tierKey =
       creatorReachBoost: isCreatorPro,
       unlimitedScheduling: isCreatorPro,
       proInsightsEnabled: isCreatorPro
-    });
+    };
+    await updateDoc(doc(db, 'users', targetUid), patch);
     verifiedUsersCache.set(targetUid, true);
     verifiedTierCache.set(targetUid, finalTier);
-    alert(`✓ ${isCreatorPro ? 'Creator Pro ✓ PRO' : 'Starter Verified ✓'} granted!`);
-    const curQ = $('adminUserSearchInp')?.value || '';
-    await renderAdminVerificationUsers(curQ);
+    const idx = adminUsersCache.findIndex(x => x.uid === targetUid);
+    if (idx !== -1) Object.assign(adminUsersCache[idx], patch);
+    if (typeof window.qgToast === 'function') window.qgToast(`✓ ${isCreatorPro ? 'Creator Pro ✓ PRO' : 'Starter Verified ✓'} granted!`);
+    renderAdminCommandCenterShell();
     if (targetUid === user?.uid) await loadProfile();
   } catch (e) {
     alert('Failed to update verification: ' + e.message);
@@ -6235,7 +6732,7 @@ window.adminGrantFreeVerification = async (targetUid, days, planLabel, tierKey =
 window.adminRevokeVerification = async targetUid => {
   if (!isCurrentUserAdmin()) return;
   try {
-    await updateDoc(doc(db, 'users', targetUid), {
+    const patch = {
       isVerified: false,
       verifiedTier: '',
       verifiedUntil: 0,
@@ -6243,12 +6740,14 @@ window.adminRevokeVerification = async targetUid => {
       creatorReachBoost: false,
       unlimitedScheduling: false,
       proInsightsEnabled: false
-    });
+    };
+    await updateDoc(doc(db, 'users', targetUid), patch);
     verifiedUsersCache.set(targetUid, false);
     verifiedTierCache.set(targetUid, '');
-    alert('Verification badge removed.');
-    const curQ = $('adminUserSearchInp')?.value || '';
-    await renderAdminVerificationUsers(curQ);
+    const idx = adminUsersCache.findIndex(x => x.uid === targetUid);
+    if (idx !== -1) Object.assign(adminUsersCache[idx], patch);
+    if (typeof window.qgToast === 'function') window.qgToast('Verification badge removed');
+    renderAdminCommandCenterShell();
     if (targetUid === user?.uid) await loadProfile();
   } catch (e) {
     alert('Failed to revoke verification: ' + e.message);

@@ -371,6 +371,49 @@ body.light-theme .note-av{background:linear-gradient(135deg,#eef0f5,#dfe3ec);col
 .hl-pin-badge{position:absolute;top:-2px;right:4px;background:#0095f6;color:#fff;width:18px;height:18px;border-radius:50%;font-size:10px;display:grid;place-items:center;border:1.5px solid #fff;z-index:2}
 .qg-plan-card{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
 .qg-admin-box{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px}
+/* Royal VIP Admin Command Center UI */
+#adminVerificationModal{align-items:stretch;justify-content:center;background:#040508!important;z-index:55}
+#adminVerificationModal .vip-sheet{width:min(480px,100%);height:100dvh;max-height:100dvh;background:radial-gradient(circle at 50% 0%,#231a08 0%,#0b0c12 36%,#050609 100%);color:#f7f3e8;display:flex;flex-direction:column;border-radius:0;padding:0;overflow:hidden;border-left:1px solid rgba(212,175,55,0.16);border-right:1px solid rgba(212,175,55,0.16)}
+.vip-top{display:flex;align-items:center;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;border-bottom:1px solid rgba(212,175,55,0.22);background:linear-gradient(180deg,rgba(212,175,55,0.12),rgba(10,11,16,0.92))}
+.vip-title-wrap{display:flex;align-items:center;gap:9px;min-width:0}
+.vip-crown-ico{width:34px;height:34px;border-radius:12px;background:linear-gradient(135deg,#f6d365 0%,#d4af37 55%,#9f7922 100%);color:#140e02;display:grid;place-items:center;font-size:17px;box-shadow:0 4px 16px rgba(212,175,55,0.38);flex-shrink:0}
+.vip-badge-pill{display:inline-flex;align-items:center;gap:4px;font-size:9.5px;font-weight:900;letter-spacing:.9px;color:#140e02;background:linear-gradient(90deg,#fceabb,#f8b500);padding:2px 8px;border-radius:999px;text-transform:uppercase}
+.vip-icon-btn{width:34px;height:34px;border-radius:50%;border:1px solid rgba(212,175,55,0.28);background:rgba(255,255,255,0.06);color:#f7e4a3;font-size:16px;font-weight:700;cursor:pointer;display:grid;place-items:center}
+.vip-icon-btn:active{transform:scale(0.93)}
+.vip-body{flex:1;overflow-y:auto;padding:12px 14px calc(28px + env(safe-area-inset-bottom))}
+.vip-stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.vip-stat{background:linear-gradient(160deg,rgba(255,255,255,0.06),rgba(212,175,55,0.04));border:1px solid rgba(212,175,55,0.22);border-radius:14px;padding:10px 8px;text-align:center;cursor:pointer;transition:transform .12s,border-color .12s}
+.vip-stat:active{transform:scale(0.97)}
+.vip-stat-val{font-size:18px;font-weight:900;background:linear-gradient(90deg,#fceabb,#d4af37);-webkit-background-clip:text;-webkit-text-fill-color:transparent;line-height:1.15}
+.vip-stat-lbl{font-size:10.5px;font-weight:700;color:#b8b2a0;margin-top:3px;letter-spacing:.2px}
+.vip-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:14px;background:rgba(255,255,255,0.04);padding:5px;border-radius:16px;border:1px solid rgba(212,175,55,0.2)}
+.vip-tab{border:0;background:transparent;color:#bfb8a6;border-radius:12px;padding:9px 4px;font-size:11px;font-weight:800;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;transition:all .15s ease;white-space:nowrap}
+.vip-tab.active{background:linear-gradient(135deg,#f6d365 0%,#d4af37 65%,#b3871c 100%);color:#140e02;box-shadow:0 4px 16px rgba(212,175,55,0.35)}
+.vip-tab-ico{font-size:15px;line-height:1}
+.vip-card{background:linear-gradient(165deg,rgba(255,255,255,0.055),rgba(14,15,22,0.94));border:1px solid rgba(212,175,55,0.22);border-radius:16px;padding:13px;margin-bottom:10px;box-shadow:0 8px 24px rgba(0,0,0,0.38)}
+.vip-card-title{font-size:13.5px;font-weight:800;color:#f8dfa0;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.vip-input{width:100%;background:rgba(6,7,11,0.88);border:1px solid rgba(212,175,55,0.28);border-radius:12px;padding:10px 12px;color:#fff;font-size:13.5px;outline:none;box-sizing:border-box}
+.vip-input:focus{border-color:#f5d061;box-shadow:0 0 0 3px rgba(212,175,55,0.16)}
+.vip-input::placeholder{color:#7d796e}
+.vip-subpills{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.vip-subpill{background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);color:#d7d2c4;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:700;cursor:pointer}
+.vip-subpill.active{background:rgba(212,175,55,0.2);border-color:#d4af37;color:#fceabb}
+.vip-btn-gold{background:linear-gradient(135deg,#f6d365 0%,#d4af37 65%,#b3871c 100%);color:#140e02;border:0;border-radius:11px;padding:8px 13px;font-size:12px;font-weight:900;cursor:pointer;box-shadow:0 4px 14px rgba(212,175,55,0.28);display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.vip-btn-pro{background:linear-gradient(135deg,#0095f6,#6a4cff,#c13584);color:#fff;border:0;border-radius:11px;padding:8px 12px;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.vip-btn-emerald{background:linear-gradient(135deg,#10b981,#047857);color:#fff;border:0;border-radius:11px;padding:8px 12px;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.vip-btn-ban{background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;border:0;border-radius:11px;padding:8px 12px;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.vip-btn-ghost{background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.16);color:#f3efe4;border-radius:11px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.vip-user-row{display:flex;align-items:center;gap:10px}
+.vip-av{width:44px;height:44px;border-radius:50%;overflow:hidden;border:1.5px solid rgba(212,175,55,0.55);background:linear-gradient(135deg,#3b2d10,#151720);color:#fceabb;display:grid;place-items:center;font-weight:800;font-size:16px;flex-shrink:0}
+.vip-av img{width:100%;height:100%;object-fit:cover;display:block}
+.vip-status{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;letter-spacing:.3px}
+.vip-st-ok{background:rgba(16,185,129,0.16);color:#34d399;border:1px solid rgba(16,185,129,0.35)}
+.vip-st-pend{background:rgba(245,158,11,0.16);color:#fbbf24;border:1px solid rgba(245,158,11,0.35)}
+.vip-st-ban{background:rgba(239,68,68,0.18);color:#f87171;border:1px solid rgba(239,68,68,0.38)}
+.vip-st-gold{background:rgba(212,175,55,0.18);color:#fde08d;border:1px solid rgba(212,175,55,0.4)}
+.vip-muted{color:#9c9687;font-size:12px}
+#bannedNoticeModal{z-index:95;align-items:center;justify-content:center;background:rgba(0,0,0,0.88)!important}
+#bannedNoticeModal .vip-ban-sheet{width:min(380px,92%);border-radius:22px;background:linear-gradient(180deg,#1f0d12,#0c0d12);border:1px solid rgba(239,68,68,0.45);padding:24px 20px;text-align:center;color:#fff;box-shadow:0 20px 50px rgba(0,0,0,0.75)}
 .chat-thread-row{position:relative;user-select:none;-webkit-user-select:none;touch-action:pan-y}
 .msg-req-card{margin:10px 14px;padding:12px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
 .msg-req-actions{display:flex;gap:8px;margin-top:10px}
@@ -1125,9 +1168,9 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 <section id="settings" class="screen">
   <div class="title-bar"><div style="display:flex;align-items:center;gap:12px"><button class="h-btn" onclick="go('profile')" style="display:flex;align-items:center;justify-content:center;padding:4px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg></button><span style="font-size:18px;font-weight:700">Settings and privacy</span></div></div>
   <div class="card">
-    <div id="adminVerificationRow" class="row hidden" style="display:none;background:rgba(0,149,246,0.1);border-radius:10px;margin-bottom:6px">
-      <div><b>🛡 Admin Verification Panel</b><div class="xs muted">Approve UTRs, grant or revoke badges</div></div>
-      <button type="button" class="btn qg-btn-blue" onclick="openAdminVerificationPanel()">Open</button>
+    <div id="adminVerificationRow" class="row hidden" style="display:none;background:linear-gradient(135deg,rgba(212,175,55,0.18),rgba(20,16,8,0.85));border:1px solid rgba(212,175,55,0.45);border-radius:12px;margin-bottom:8px;padding:10px 12px">
+      <div><b style="color:#d4af37">👑 Royal VIP Admin Panel</b><div class="xs muted">UPI &amp; QR, Creator Pro, ID Ban &amp; Profile Editor</div></div>
+      <button type="button" class="btn" style="background:linear-gradient(135deg,#f6d365,#d4af37)!important;color:#140e02!important;font-weight:900!important;width:auto!important;padding:8px 14px!important" onclick="openAdminVerificationPanel()">Open</button>
     </div>
     <div id="prioritySupportRow" class="row hidden" style="background:rgba(0,149,246,0.08);border-radius:10px;margin-bottom:6px;gap:10px">
       <div style="min-width:0;flex:1">
@@ -1217,13 +1260,34 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   </div>
 </div>
 
-<div id="adminVerificationModal" class="modal" style="z-index:55" onclick="if(event.target===this)this.classList.remove('show')">
-  <div class="sheet">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-      <b>🛡 Admin Verification Panel</b>
-      <button class="h-btn" onclick="$('adminVerificationModal').classList.remove('show')">✕</button>
+<div id="adminVerificationModal" class="modal" style="z-index:55">
+  <div class="vip-sheet">
+    <div class="vip-top">
+      <div class="vip-title-wrap">
+        <div class="vip-crown-ico">👑</div>
+        <div style="min-width:0">
+          <div style="display:flex;align-items:center;gap:6px">
+            <b style="font-size:15.5px;color:#fff;letter-spacing:-0.2px">Royal VIP Admin</b>
+            <span class="vip-badge-pill">VIP</span>
+          </div>
+          <div style="font-size:11px;color:#b8b09c">UPI, Creator Pro, ID Ban &amp; Profile Control</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <button type="button" class="vip-icon-btn" onclick="refreshAdminCommandCenter()" title="Refresh">↻</button>
+        <button type="button" class="vip-icon-btn" onclick="$('adminVerificationModal').classList.remove('show')" title="Close">✕</button>
+      </div>
     </div>
-    <div id="adminVerificationBody"></div>
+    <div id="adminVerificationBody" class="vip-body"></div>
+  </div>
+</div>
+
+<div id="bannedNoticeModal" class="modal">
+  <div class="vip-ban-sheet">
+    <div style="font-size:44px;margin-bottom:8px">🚫</div>
+    <b style="font-size:18px;display:block;margin-bottom:6px">Account Suspended</b>
+    <div id="bannedNoticeReason" style="font-size:13px;color:#fca5a5;line-height:1.5;margin-bottom:16px">This account has been banned by Quickgram Administration.</div>
+    <button type="button" class="vip-btn-ban" style="width:100%;padding:11px" onclick="$('bannedNoticeModal').classList.remove('show')">OK</button>
   </div>
 </div>
 
