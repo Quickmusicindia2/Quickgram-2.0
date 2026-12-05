@@ -28,8 +28,14 @@ function ensureTopGradeUI() {
   st.id = 'qg-top-ui';
   st.textContent = `
     :root { --qg-blue:#0095f6; --qg-pink:#ff2e63; --qg-grad:linear-gradient(135deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5); }
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important; background:#fafafa !important; }
-    .post, article.post, .card { border-radius:16px !important; overflow:hidden !important; box-shadow:0 2px 12px rgba(0,0,0,0.06) !important; border:1px solid #efefef !important; background:#fff !important; margin-bottom:14px !important; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important; }
+    body.light-theme { background:#fafafa !important; color:#111 !important; }
+    body:not(.light-theme) { background:#000 !important; color:#fafafa !important; --bg:#000; --panel:#121216; --panel2:#1c1c22; --txt:#fafafa; --muted:#a1a1aa; --line:#27272f; }
+    body:not(.light-theme) .post, body:not(.light-theme) article.post, body:not(.light-theme) .card { background:#121216 !important; border:1px solid #23232b !important; color:#fafafa !important; }
+    body:not(.light-theme) .sheet { background:#18181f !important; color:#fafafa !important; }
+    body:not(.light-theme) .field, body:not(.light-theme) input.field, body:not(.light-theme) textarea.field { background:#1c1c24 !important; border:1px solid #2e2e38 !important; color:#fff !important; }
+    body:not(.light-theme) .btn2 { background:#23232d !important; color:#fff !important; }
+    body.light-theme .post, body.light-theme article.post, body.light-theme .card { border-radius:16px !important; overflow:hidden !important; box-shadow:0 2px 12px rgba(0,0,0,0.06) !important; border:1px solid #efefef !important; background:#fff !important; margin-bottom:14px !important; }
     .postimg img, .postimg video { border-radius:0 !important; object-fit:cover !important; }
     .posthead { padding:10px 12px !important; }
     .posthead b { font-size:13.5px !important; letter-spacing:.1px !important; }
@@ -38,18 +44,16 @@ function ensureTopGradeUI() {
     .actions button:active { transform:scale(1.25) !important; }
     .caption { padding:0 12px 10px !important; font-size:13.5px !important; line-height:1.45 !important; }
     .btn { background:var(--qg-blue) !important; color:#fff !important; border-radius:12px !important; font-weight:700 !important; padding:11px 16px !important; box-shadow:0 4px 14px rgba(0,149,246,.28) !important; border:none !important; }
-    .btn2 { border-radius:12px !important; font-weight:600 !important; padding:10px 14px !important; background:#efefef !important; border:none !important; }
+    body.light-theme .btn2 { border-radius:12px !important; font-weight:600 !important; padding:10px 14px !important; background:#efefef !important; border:none !important; }
     .btn:active, .btn2:active { transform:scale(.97) !important; }
-    .field, input.field, textarea.field { border-radius:12px !important; padding:11px 12px !important; border:1px solid #dbdbdb !important; background:#fafafa !important; font-size:14px !important; }
-    .field:focus { border-color:var(--qg-blue) !important; background:#fff !important; outline:none !important; box-shadow:0 0 0 3px rgba(0,149,246,.12) !important; }
+    body.light-theme .field, body.light-theme input.field, body.light-theme textarea.field { border-radius:12px !important; padding:11px 12px !important; border:1px solid #dbdbdb !important; background:#fafafa !important; font-size:14px !important; }
+    .field:focus { border-color:var(--qg-blue) !important; outline:none !important; box-shadow:0 0 0 3px rgba(0,149,246,.12) !important; }
     .tile { border-radius:0 !important; padding:0 !important; background:var(--panel2,#efefef) !important; overflow:hidden !important; }
     .tile img { margin:0 !important; transition:transform .2s ease !important; }
     .tile:active img { transform:scale(1.05) !important; }
     .ig-qcard, .ig-mitem { border-radius:12px !important; }
     .ig-mitem { padding:12px 10px !important; font-size:14px !important; }
-    .ig-mitem:active { background:#f2f2f2 !important; }
     .h-btn { width:36px !important; height:36px !important; display:grid !important; place-items:center !important; border-radius:50% !important; }
-    .h-btn:active { background:#efefef !important; }
     #feedList { padding:6px 8px 90px !important; }
     .qg-feed-video-wrap { border-radius:12px !important; overflow:hidden !important; }
     .small.muted, .xs.muted { color:#8e8e8e !important; }
@@ -57,6 +61,25 @@ function ensureTopGradeUI() {
   `;
   document.head.appendChild(st);
 }
+window.toggleAppTheme = () => {
+  const isNowLight = !document.body.classList.contains('light-theme');
+  document.body.classList.toggle('light-theme', isNowLight);
+  try { localStorage.setItem('qg_theme', isNowLight ? 'light' : 'dark'); } catch (_) {}
+  const b = document.getElementById('themeToggleBtn');
+  if (b) b.textContent = isNowLight ? '☀️ Light Mode' : '🌙 Dark Mode';
+};
+(function initAppTheme() {
+  try {
+    const saved = localStorage.getItem('qg_theme');
+    if (saved === 'dark') document.body.classList.remove('light-theme');
+    else if (saved === 'light') document.body.classList.add('light-theme');
+    document.addEventListener('DOMContentLoaded', () => {
+      const b = document.getElementById('themeToggleBtn');
+      const isLight = document.body.classList.contains('light-theme');
+      if (b) b.textContent = isLight ? '☀️ Light Mode' : '🌙 Dark Mode';
+    });
+  } catch (_) {}
+})();
 try { ensureTopGradeUI(); } catch (_) {}
 document.addEventListener('DOMContentLoaded', () => { try { ensureTopGradeUI(); } catch (_) {} });
 async function uploadToCloudflare(file, fileName) {
@@ -161,6 +184,9 @@ async function migrateOldPostToCloudflare(postId, postData) {
 
 let app, auth, db, user = null, signup = false, commentPost = null;
 let selectedImageData = '', selectedAvatarData = '', selectedStoryData = '';
+let selectedPostImages = [];
+let activeCommentReply = null;
+let activeShareTarget = null;
 let activeChatId = null, chatUnsub = null;
 let activeStories = [], currentStoryIdx = 0, storyTimer = null;
 let viewedUserId = null, viewedUserName = '', blockedSet = new Set(), savedSet = new Set();
@@ -857,25 +883,92 @@ function compressImage(file, maxDim, quality, cb) {
   reader.readAsDataURL(file);
 }
 
-window.handlePhotoSelect = event => {
-  const file = event.target.files?.[0];
-  event.target.value = '';
-  if (!file) return;
-  if (typeof window.openUnifiedStudioWithFile === 'function') {
-    window.openUnifiedStudioWithFile(file, 'post');
+function formatLinkifiedText(raw) {
+  let s = esc(raw || '');
+  s = s.replace(/(^|\s)#([a-zA-Z0-9_]+)/g, '$1<span class="qg-link-tag" onclick="event.stopPropagation();openHashtagExplore(\'$2\')">#$2</span>');
+  s = s.replace(/(^|\s)@([a-zA-Z0-9_.]+)/g, '$1<span class="qg-link-tag" onclick="event.stopPropagation();openUserProfileByUsername(\'$2\')">@$2</span>');
+  return s;
+}
+
+window.openUserProfileByUsername = async uname => {
+  const clean = String(uname || '').replace(/^@+/, '').trim().toLowerCase();
+  if (!clean) return;
+  try {
+    const qSnap = await getDocs(query(collection(db, 'users'), where('username', '==', clean), limit(1)));
+    if (!qSnap.empty) { openUserProfile(qSnap.docs[0].id); return; }
+  } catch (_) {}
+  go('discover');
+  if ($('searchBox')) { $('searchBox').value = clean; searchUsers(); }
+};
+
+window.openHashtagExplore = tag => {
+  const clean = String(tag || '').replace(/^#+/, '').trim();
+  go('discover');
+  if ($('searchBox')) {
+    $('searchBox').value = '#' + clean;
+    searchUsers();
+  }
+};
+
+window.renderCarouselCreateStrip = () => {
+  const strip = $('carouselCreateStrip');
+  const mainImg = $('photoPreview');
+  const wrap = $('photoPreviewWrap');
+  if (!strip || !wrap || !mainImg) return;
+  if (!selectedPostImages.length) {
+    wrap.classList.add('hidden');
+    strip.classList.add('hidden');
+    strip.innerHTML = '';
+    mainImg.src = '';
+    selectedImageData = '';
     return;
   }
-  $('postMsg').textContent = 'Preparing photo...';
-  const reader = new FileReader();
-  reader.onload = e => {
-    $('postMsg').textContent = '';
-    initCropper(e.target.result, 'post');
-  };
-  reader.readAsDataURL(file);
+  selectedImageData = selectedPostImages[0];
+  mainImg.src = selectedImageData;
+  wrap.classList.remove('hidden');
+  if (selectedPostImages.length > 1) {
+    strip.classList.remove('hidden');
+    strip.innerHTML = selectedPostImages.map((src, i) => `
+      <div class="qg-carousel-thumb" onclick="if($('photoPreview'))$('photoPreview').src='${src}'">
+        <img src="${src}" alt="Slide ${i + 1}">
+        <button type="button" onclick="event.stopPropagation();removeCarouselPhoto(${i})">✕</button>
+      </div>
+    `).join('');
+  } else {
+    strip.classList.add('hidden');
+    strip.innerHTML = '';
+  }
+};
+
+window.removeCarouselPhoto = idx => {
+  selectedPostImages.splice(idx, 1);
+  renderCarouselCreateStrip();
+};
+
+window.handlePhotoSelect = event => {
+  const files = [...(event.target.files || [])].slice(0, 10);
+  event.target.value = '';
+  if (!files.length) return;
+  if (files.length === 1 && typeof window.openUnifiedStudioWithFile === 'function') {
+    window.openUnifiedStudioWithFile(files[0], 'post');
+    return;
+  }
+  $('postMsg').textContent = `Preparing ${files.length} photo(s)...`;
+  Promise.all(files.map(f => new Promise(res => compressImage(f, 1080, 0.9, url => res(url)))))
+    .then(urls => {
+      selectedPostImages = urls.filter(Boolean);
+      $('postMsg').textContent = '';
+      renderCarouselCreateStrip();
+    });
 };
 
 window.clearPhoto = () => {
-  selectedImageData = ''; $('photoInput').value = ''; $('photoPreview').src = ''; $('photoPreviewWrap').classList.add('hidden');
+  selectedImageData = '';
+  selectedPostImages = [];
+  if ($('photoInput')) $('photoInput').value = '';
+  if ($('photoPreview')) $('photoPreview').src = '';
+  if ($('carouselCreateStrip')) { $('carouselCreateStrip').innerHTML = ''; $('carouselCreateStrip').classList.add('hidden'); }
+  $('photoPreviewWrap')?.classList.add('hidden');
 };
 
 window.openEditProfile = async () => {
@@ -963,17 +1056,215 @@ let selectedStoryFilterName = 'Normal';
 let selectedStoryMusic = '';
 let selectedStoryMusicUrl = '';
 let selectedStoryMusicId = '';
+let selectedStoryMusicStartSec = 0;
+let selectedStoryMusicDurationSec = 15;
+let selectedStoryInteractive = null; // { type: 'poll'|'quiz'|'question'|'slider', question, options, correctIdx, emoji }
 let selectedStoryMention = '';
 let storyAiLabelEnabled = false;
 let storyAudienceMode = 'followers';
 
-let selectedPostMusic = { id: '', title: '', artist: '', url: '' };
+let selectedPostMusic = { id: '', title: '', artist: '', url: '', startSec: 0, durSec: 30 };
+let selectedReelAudioStartSec = 0, selectedReelAudioDurSec = 30;
 let activeStoryAudioEl = null;
 let activePostAudioEl = null;
 let activePostAudioId = '';
 let activeLibraryPreviewEl = null;
 let activeLibraryPreviewUrl = '';
 let activeLibraryPreviewBtn = null;
+
+function fmtMmSs(sec) {
+  const s = Math.max(0, Math.floor(Number(sec) || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function attachLoopedMusicRange(audioEl, startSec = 0, durSec = 30) {
+  if (!audioEl) return;
+  const start = Math.max(0, Number(startSec) || 0);
+  const dur = Math.max(5, Number(durSec) || 30);
+  const end = start + dur;
+  const seekToStart = () => {
+    try {
+      const target = (isFinite(audioEl.duration) && audioEl.duration > 1 && start >= audioEl.duration) ? 0 : start;
+      audioEl.currentTime = target;
+    } catch (_) {}
+  };
+  audioEl.addEventListener('loadedmetadata', seekToStart, { once: true });
+  seekToStart();
+  audioEl.addEventListener('timeupdate', () => {
+    if (audioEl.currentTime < start - 0.3 || audioEl.currentTime >= end) {
+      seekToStart();
+    }
+  });
+}
+
+let mcwState = null;
+
+function renderMcwWaveformBars(totalDur) {
+  const wrap = $('mcwWaveWrap');
+  if (!wrap) return;
+  const barCount = 46;
+  const seedHeights = [];
+  for (let i = 0; i < barCount; i++) {
+    const h = 24 + Math.round(Math.abs(Math.sin(i * 0.63 + 1.1) * 32 + Math.cos(i * 1.15) * 16));
+    seedHeights.push(Math.min(62, Math.max(16, h)));
+  }
+  const existingBox = $('mcwWindowBox');
+  wrap.innerHTML = seedHeights.map((h, i) => `<div class="mcw-bar" data-idx="${i}" style="height:${h}px"></div>`).join('') + '<div id="mcwWindowBox" class="mcw-window-box"></div>';
+  bindMcwWaveformDrag();
+  updateMcwHighlightUI(totalDur);
+}
+
+function updateMcwHighlightUI(totalDurOverride = null) {
+  if (!mcwState) return;
+  const total = Math.max(mcwState.clipSec, Number(totalDurOverride || mcwState.totalDur) || 60);
+  const start = Math.max(0, Math.min(total - mcwState.clipSec, mcwState.startSec));
+  mcwState.startSec = start;
+  const leftPct = (start / total) * 100;
+  const widthPct = Math.min(100 - leftPct, Math.max(8, (mcwState.clipSec / total) * 100));
+  const winBox = $('mcwWindowBox');
+  if (winBox) {
+    winBox.style.left = `${leftPct}%`;
+    winBox.style.width = `${widthPct}%`;
+  }
+  const wrap = $('mcwWaveWrap');
+  if (wrap) {
+    const bars = wrap.querySelectorAll('.mcw-bar');
+    bars.forEach((b, i) => {
+      const pct = (i / Math.max(1, bars.length - 1)) * 100;
+      b.classList.toggle('in-win', pct >= leftPct && pct <= leftPct + widthPct);
+    });
+  }
+  if ($('mcwRangeLbl')) $('mcwRangeLbl').textContent = `${fmtMmSs(start)} – ${fmtMmSs(start + mcwState.clipSec)}`;
+  if ($('mcwStartTimeLbl')) $('mcwStartTimeLbl').textContent = fmtMmSs(start);
+  if ($('mcwTotalTimeLbl')) $('mcwTotalTimeLbl').textContent = fmtMmSs(total);
+  const slider = $('mcwOffsetSlider');
+  if (slider) {
+    slider.max = String(Math.max(0, Number((total - mcwState.clipSec).toFixed(1))));
+    slider.value = String(Number(start.toFixed(1)));
+  }
+}
+
+function bindMcwWaveformDrag() {
+  const wrap = $('mcwWaveWrap');
+  if (!wrap || wrap._mcwBound) return;
+  wrap._mcwBound = true;
+  let dragging = false;
+  const moveAt = clientX => {
+    if (!mcwState) return;
+    const r = wrap.getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, (clientX - r.left) / Math.max(r.width, 1)));
+    const maxStart = Math.max(0, mcwState.totalDur - mcwState.clipSec);
+    setMusicClipStartSec(Math.min(maxStart, frac * mcwState.totalDur));
+  };
+  wrap.addEventListener('pointerdown', e => { dragging = true; moveAt(e.clientX); });
+  window.addEventListener('pointermove', e => { if (dragging && $('musicClipWindowModal')?.classList.contains('show')) moveAt(e.clientX); });
+  window.addEventListener('pointerup', () => { dragging = false; });
+}
+
+window.openMusicClipWindow = ({ audioId = '', title = 'Song', artist = '', url = '', defaultDur = 30, startSec = 0, onConfirm = null }) => {
+  if (!url) {
+    if (onConfirm) onConfirm({ audioId, title, artist, url, startSec: 0, clipSec: defaultDur });
+    return;
+  }
+  window.stopSharedPostAndPreviewAudio();
+  closeMusicClipWindow(true);
+  const aud = new Audio(url);
+  mcwState = {
+    audioId, title, artist, url,
+    clipSec: defaultDur === 15 ? 15 : 30,
+    startSec: Number(startSec) || 0,
+    totalDur: 60,
+    audio: aud,
+    onConfirm
+  };
+  if ($('mcwTrackTitle')) $('mcwTrackTitle').textContent = title;
+  if ($('mcwTrackArtist')) $('mcwTrackArtist').textContent = artist || 'Quickgram Music';
+  $('mcwDur15')?.classList.toggle('active', mcwState.clipSec === 15);
+  $('mcwDur30')?.classList.toggle('active', mcwState.clipSec === 30);
+  if ($('mcwPlayBtn')) $('mcwPlayBtn').textContent = '❚❚ Pause';
+
+  renderMcwWaveformBars(60);
+  $('musicClipWindowModal')?.classList.add('show');
+
+  aud.addEventListener('loadedmetadata', () => {
+    if (!mcwState || mcwState.audio !== aud) return;
+    const realDur = (isFinite(aud.duration) && aud.duration > 2) ? aud.duration : 60;
+    mcwState.totalDur = realDur;
+    if (realDur < mcwState.clipSec) mcwState.clipSec = Math.max(5, Math.floor(realDur));
+    updateMcwHighlightUI(realDur);
+    try { aud.currentTime = mcwState.startSec; } catch (_) {}
+  });
+  aud.addEventListener('timeupdate', () => {
+    if (!mcwState || mcwState.audio !== aud) return;
+    if (aud.currentTime >= mcwState.startSec + mcwState.clipSec || aud.currentTime < mcwState.startSec - 0.4) {
+      try { aud.currentTime = mcwState.startSec; } catch (_) {}
+    }
+  });
+  aud.play().catch(() => {
+    if ($('mcwPlayBtn')) $('mcwPlayBtn').textContent = '▶ Play';
+  });
+};
+
+window.setMusicClipDuration = sec => {
+  if (!mcwState) return;
+  mcwState.clipSec = Math.min(mcwState.totalDur || 30, Number(sec) === 15 ? 15 : 30);
+  $('mcwDur15')?.classList.toggle('active', Number(sec) === 15);
+  $('mcwDur30')?.classList.toggle('active', Number(sec) !== 15);
+  updateMcwHighlightUI();
+  if (mcwState.audio) {
+    try { mcwState.audio.currentTime = mcwState.startSec; } catch (_) {}
+  }
+};
+
+window.setMusicClipStartSec = val => {
+  if (!mcwState) return;
+  const maxStart = Math.max(0, (mcwState.totalDur || 60) - mcwState.clipSec);
+  mcwState.startSec = Math.max(0, Math.min(maxStart, Number(val) || 0));
+  updateMcwHighlightUI();
+  if (mcwState.audio) {
+    try {
+      mcwState.audio.currentTime = mcwState.startSec;
+      if (mcwState.audio.paused) {
+        mcwState.audio.play().catch(() => {});
+        if ($('mcwPlayBtn')) $('mcwPlayBtn').textContent = '❚❚ Pause';
+      }
+    } catch (_) {}
+  }
+};
+
+window.toggleMusicClipPlay = () => {
+  if (!mcwState || !mcwState.audio) return;
+  if (mcwState.audio.paused) {
+    mcwState.audio.play().catch(() => {});
+    if ($('mcwPlayBtn')) $('mcwPlayBtn').textContent = '❚❚ Pause';
+  } else {
+    mcwState.audio.pause();
+    if ($('mcwPlayBtn')) $('mcwPlayBtn').textContent = '▶ Play';
+  }
+};
+
+window.closeMusicClipWindow = (silent = false) => {
+  if (mcwState?.audio) {
+    try { mcwState.audio.pause(); mcwState.audio.currentTime = 0; } catch (_) {}
+  }
+  mcwState = null;
+  if (!silent) $('musicClipWindowModal')?.classList.remove('show');
+};
+
+window.confirmMusicClipWindow = () => {
+  if (!mcwState) { $('musicClipWindowModal')?.classList.remove('show'); return; }
+  const payload = {
+    audioId: mcwState.audioId,
+    title: mcwState.title,
+    artist: mcwState.artist,
+    url: mcwState.url,
+    startSec: Number(mcwState.startSec.toFixed(1)),
+    clipSec: mcwState.clipSec
+  };
+  const cb = mcwState.onConfirm;
+  closeMusicClipWindow(false);
+  if (cb) cb(payload);
+};
 
 window.stopSharedPostAndPreviewAudio = () => {
   if (activeLibraryPreviewEl) {
@@ -1043,18 +1334,89 @@ function getCloseFriendsSet() {
   }
 }
 
+async function syncCloseFriendsToFirestore(listArr) {
+  try { localStorage.setItem('qg_close_friends', JSON.stringify(listArr || [])); } catch (_) {}
+  if (!user) return;
+  try {
+    const uids = (listArr || []).map(x => typeof x === 'string' ? x : x?.uid).filter(Boolean);
+    await updateDoc(doc(db, 'users', user.uid), { closeFriendsUids: uids });
+  } catch (_) {}
+}
+
+window.toggleViewedCloseFriend = async () => {
+  if (!viewedUserId || !user) return;
+  let arr = [];
+  try { arr = JSON.parse(localStorage.getItem('qg_close_friends') || '[]'); } catch (_) { arr = []; }
+  const idx = arr.findIndex(x => (typeof x === 'string' ? x : x?.uid) === viewedUserId);
+  if (idx >= 0) arr.splice(idx, 1);
+  else arr.push({ uid: viewedUserId, name: viewedUserName || 'Friend' });
+  await syncCloseFriendsToFirestore(arr);
+  const cfBtn = $('upCloseFriendBtn');
+  const isNowCF = idx < 0;
+  if (cfBtn) {
+    cfBtn.textContent = isNowCF ? '💚 Close Friend' : '💚';
+    cfBtn.classList.toggle('active-state', isNowCF);
+  }
+  if (typeof window.qgToast === 'function') window.qgToast(isNowCF ? 'Added to Close Friends 💚' : 'Removed from Close Friends');
+};
+
+window.qgOpenCloseFriends = async () => {
+  if (!user) return;
+  const openList = async () => {
+    const [uSnap, folSnap] = await Promise.all([
+      getDocs(query(collection(db, 'users'), limit(80))),
+      getDocs(collection(db, 'users', user.uid, 'followers')).catch(() => ({ docs: [] }))
+    ]);
+    const cfSet = getCloseFriendsSet();
+    const folIds = new Set(folSnap.docs.map(d => d.id));
+    const users = uSnap.docs
+      .map(d => ({ uid: d.id, ...d.data() }))
+      .filter(u => u.uid !== user.uid && !blockedSet.has(u.uid))
+      .sort((a, b) => (Number(cfSet.has(b.uid)) - Number(cfSet.has(a.uid))) || (Number(folIds.has(b.uid)) - Number(folIds.has(a.uid))));
+
+    const rowsHtml = users.slice(0, 40).map(u => {
+      const added = cfSet.has(u.uid);
+      return `<div class="row" style="padding:8px 4px;border-bottom:1px solid var(--line)">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
+          ${avatarHtml(u.photoURL, u.displayName)}
+          <div style="min-width:0"><b>${esc(u.displayName || 'Member')}</b><div class="xs muted">${u.username ? '@' + esc(u.username) : ''}</div></div>
+        </div>
+        <button type="button" class="${added ? 'btn qg-btn-green' : 'btn2'}" style="padding:6px 12px;font-size:12px" onclick="toggleCfFromManager('${esc(u.uid)}', '${esc(u.displayName || 'Friend').replace(/'/g, "\\'")}', this)">${added ? '💚 Added' : 'Add'}</button>
+      </div>`;
+    }).join('') || '<div class="muted small" style="padding:14px;text-align:center">No users found.</div>';
+
+    window.qgOpenSheet?.('Close Friends 💚', `<p class="muted small" style="margin:0 0 10px">Only Close Friends can view your green-ring stories.</p><div style="max-height:52vh;overflow-y:auto">${rowsHtml}</div>`);
+  };
+  openList();
+};
+
+window.toggleCfFromManager = async (uid, name, btn) => {
+  let arr = [];
+  try { arr = JSON.parse(localStorage.getItem('qg_close_friends') || '[]'); } catch (_) { arr = []; }
+  const idx = arr.findIndex(x => (typeof x === 'string' ? x : x?.uid) === uid);
+  if (idx >= 0) arr.splice(idx, 1);
+  else arr.push({ uid, name });
+  await syncCloseFriendsToFirestore(arr);
+  const added = idx < 0;
+  if (btn) {
+    btn.className = added ? 'btn qg-btn-green' : 'btn2';
+    btn.textContent = added ? '💚 Added' : 'Add';
+  }
+  if (typeof window.qgToast === 'function') window.qgToast(added ? 'Added to Close Friends 💚' : 'Removed from Close Friends');
+};
+
 window.toggleStoryAudienceMode = () => {
   storyAudienceMode = (storyAudienceMode === 'close_friends') ? 'followers' : 'close_friends';
-  const btn = $('seAudienceBtn');
-  if (btn) {
+  [$('seAudienceBtn'), $('seAudienceBtn2')].forEach(btn => {
+    if (!btn) return;
     if (storyAudienceMode === 'close_friends') {
-      btn.textContent = '💚 Close Friends';
+      btn.textContent = btn.id === 'seAudienceBtn2' ? '💚' : '💚 Close Friends';
       btn.classList.add('active');
     } else {
-      btn.textContent = '🌍 Followers';
+      btn.textContent = btn.id === 'seAudienceBtn2' ? '🌍' : '🌍 Followers';
       btn.classList.remove('active');
     }
-  }
+  });
   if (typeof window.qgToast === 'function') {
     window.qgToast(storyAudienceMode === 'close_friends' ? 'Audience: Close Friends 💚' : 'Audience: All Followers 🌍');
   }
@@ -1093,28 +1455,24 @@ function renderStoryFilterStrip() {
 async function renderStoryMusicList() {
   const box = $('storyMusicList');
   if (!box) return;
-  box.innerHTML = '<div class="muted small" style="padding:10px;text-align:center">Loading Cloudflare Music Library...</div>';
+  box.innerHTML = '<div class="muted small" style="padding:10px;text-align:center">Loading uploaded Music Library...</div>';
   const dbTracks = await fetchQuickgramMusicLibrary();
-  const list = [
-    ...dbTracks.map(t => ({
-      id: t.audioId,
-      label: `${t.title}${t.artist ? ' — ' + t.artist : ''}`,
-      url: t.audioUrl,
-      isCloud: true
-    })),
-    ...STORY_TRACKS.map(name => ({ id: '', label: name, url: '', isCloud: false }))
-  ];
-  box.innerHTML = list.map(item => {
-    const active = selectedStoryMusic === item.label;
-    const safeLabel = esc(item.label).replace(/'/g, "\\'");
-    const safeUrl = esc(item.url || '').replace(/'/g, "\\'");
-    const safeId = esc(item.id || '').replace(/'/g, "\\'");
-    const playBtn = item.url
+  if (!dbTracks.length) {
+    box.innerHTML = '<div class="muted small" style="padding:14px;text-align:center">No songs uploaded yet. Upload songs from the Admin Music tab!</div>';
+    return;
+  }
+  box.innerHTML = dbTracks.map(t => {
+    const label = `${t.title}${t.artist ? ' — ' + t.artist : ''}`;
+    const active = selectedStoryMusic === label;
+    const safeLabel = esc(label).replace(/'/g, "\\'");
+    const safeUrl = esc(t.audioUrl || '').replace(/'/g, "\\'");
+    const safeId = esc(t.audioId || '').replace(/'/g, "\\'");
+    const playBtn = t.audioUrl
       ? `<button type="button" class="se-tool-btn" style="padding:4px 9px;font-size:11px;margin-right:6px" onclick="event.stopPropagation();toggleSharedAudioPreview('${safeUrl}', this)">▶</button>`
       : '';
     return `<div class="se-music-row ${active ? 'selected' : ''}" onclick="selectStoryMusicTrack('${safeLabel}', '${safeUrl}', '${safeId}')">
-      <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${item.isCloud ? '☁️ ' : '🎵 '}<b>${esc(item.label)}</b></span>
-      <span style="display:flex;align-items:center;flex-shrink:0">${playBtn}<span style="font-size:12px;color:#4da6ff">${active ? '✓ Added' : 'Add'}</span></span>
+      <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🎵 <b>${esc(label)}</b></span>
+      <span style="display:flex;align-items:center;flex-shrink:0">${playBtn}<span style="font-size:12px;color:#4da6ff">${active ? '✓ Selected' : 'Add'}</span></span>
     </div>`;
   }).join('');
 }
@@ -1323,26 +1681,139 @@ window.applyStoryFilter = (name, css) => {
 };
 
 window.selectStoryMusicTrack = (track, audioUrl = '', audioId = '') => {
-  if (selectedStoryMusic === track) {
+  if (selectedStoryMusic === track && !audioUrl) {
     selectedStoryMusic = '';
     selectedStoryMusicUrl = '';
     selectedStoryMusicId = '';
-  } else {
-    selectedStoryMusic = track;
-    selectedStoryMusicUrl = audioUrl || '';
-    selectedStoryMusicId = audioId || '';
+    selectedStoryMusicStartSec = 0;
+    selectedStoryMusicDurationSec = 15;
+    window.stopSharedPostAndPreviewAudio();
+    renderStoryMusicList();
+    syncStoryBadges();
+    return;
   }
-  window.stopSharedPostAndPreviewAudio();
-  renderStoryMusicList();
-  syncStoryBadges();
+  if (!audioUrl) {
+    selectedStoryMusic = track;
+    selectedStoryMusicUrl = '';
+    selectedStoryMusicId = '';
+    selectedStoryMusicStartSec = 0;
+    selectedStoryMusicDurationSec = 15;
+    renderStoryMusicList();
+    syncStoryBadges();
+    return;
+  }
+  const [songTitle, songArtist] = String(track || '').split(' — ');
+  openMusicClipWindow({
+    audioId,
+    title: songTitle || track,
+    artist: songArtist || 'Quickgram Music',
+    url: audioUrl,
+    defaultDur: 15,
+    startSec: selectedStoryMusicId === audioId ? selectedStoryMusicStartSec : 0,
+    onConfirm: ({ startSec, clipSec }) => {
+      selectedStoryMusic = track;
+      selectedStoryMusicUrl = audioUrl;
+      selectedStoryMusicId = audioId;
+      selectedStoryMusicStartSec = startSec;
+      selectedStoryMusicDurationSec = clipSec;
+      renderStoryMusicList();
+      syncStoryBadges();
+      closeStoryEditorSubPanels();
+      if (typeof window.qgToast === 'function') window.qgToast(`Music clip ${fmtMmSs(startSec)}–${fmtMmSs(startSec + clipSec)} added 🎵`);
+    }
+  });
 };
 
 window.setCustomStoryMusic = val => {
   selectedStoryMusic = val.trim();
   selectedStoryMusicUrl = '';
   selectedStoryMusicId = '';
+  selectedStoryMusicStartSec = 0;
+  selectedStoryMusicDurationSec = 15;
   syncStoryBadges();
 };
+
+window.openInteractiveStickerForm = type => {
+  const form = $('seInteractiveForm');
+  if (!form) return;
+  form.classList.remove('hidden');
+  if (type === 'poll') {
+    form.innerHTML = `
+      <b class="small" style="display:block;margin-bottom:6px">📊 Poll Sticker</b>
+      <input id="seStkQ" class="field" maxlength="80" placeholder="Ask a question..." style="margin-bottom:6px">
+      <div style="display:flex;gap:6px;margin-bottom:8px">
+        <input id="seStkOpt1" class="field" value="YES" maxlength="20" style="margin:0;flex:1">
+        <input id="seStkOpt2" class="field" value="NO" maxlength="20" style="margin:0;flex:1">
+      </div>
+      <div style="display:flex;gap:6px"><button type="button" class="se-tool-btn" style="flex:1;justify-content:center;background:#0095f6" onclick="saveInteractiveSticker('poll')">Add Poll ✓</button><button type="button" class="se-tool-btn" onclick="clearInteractiveSticker()">Remove</button></div>`;
+  } else if (type === 'quiz') {
+    form.innerHTML = `
+      <b class="small" style="display:block;margin-bottom:6px">❓ Quiz Sticker</b>
+      <input id="seStkQ" class="field" maxlength="80" placeholder="Ask a quiz question..." style="margin-bottom:6px">
+      <input id="seStkOpt1" class="field" placeholder="Option A (Correct)" maxlength="30" style="margin-bottom:6px">
+      <input id="seStkOpt2" class="field" placeholder="Option B" maxlength="30" style="margin-bottom:6px">
+      <input id="seStkOpt3" class="field" placeholder="Option C (optional)" maxlength="30" style="margin-bottom:8px">
+      <div style="display:flex;gap:6px"><button type="button" class="se-tool-btn" style="flex:1;justify-content:center;background:#0095f6" onclick="saveInteractiveSticker('quiz')">Add Quiz ✓</button><button type="button" class="se-tool-btn" onclick="clearInteractiveSticker()">Remove</button></div>`;
+  } else if (type === 'question') {
+    form.innerHTML = `
+      <b class="small" style="display:block;margin-bottom:6px">💬 Question Sticker</b>
+      <input id="seStkQ" class="field" value="Ask me anything..." maxlength="80" placeholder="Prompt..." style="margin-bottom:8px">
+      <div style="display:flex;gap:6px"><button type="button" class="se-tool-btn" style="flex:1;justify-content:center;background:#0095f6" onclick="saveInteractiveSticker('question')">Add Box ✓</button><button type="button" class="se-tool-btn" onclick="clearInteractiveSticker()">Remove</button></div>`;
+  } else {
+    form.innerHTML = `
+      <b class="small" style="display:block;margin-bottom:6px">🔥 Emoji Slider</b>
+      <input id="seStkQ" class="field" value="Rate this vibe!" maxlength="80" placeholder="Prompt..." style="margin-bottom:6px">
+      <div style="display:flex;gap:6px;margin-bottom:8px;justify-content:center">
+        ${['🔥', '❤️', '😂', '😮', '💯'].map(em => `<button type="button" class="se-tool-btn" onclick="$('seStkEmoji').value='${em}'">${em}</button>`).join('')}
+        <input id="seStkEmoji" type="hidden" value="🔥">
+      </div>
+      <div style="display:flex;gap:6px"><button type="button" class="se-tool-btn" style="flex:1;justify-content:center;background:#0095f6" onclick="saveInteractiveSticker('slider')">Add Slider ✓</button><button type="button" class="se-tool-btn" onclick="clearInteractiveSticker()">Remove</button></div>`;
+  }
+};
+
+window.saveInteractiveSticker = type => {
+  const q = ($('seStkQ')?.value || '').trim() || (type === 'question' ? 'Ask me anything...' : 'What do you think?');
+  if (type === 'poll') {
+    selectedStoryInteractive = {
+      type: 'poll',
+      question: q,
+      options: [($('seStkOpt1')?.value || 'YES').trim(), ($('seStkOpt2')?.value || 'NO').trim()]
+    };
+  } else if (type === 'quiz') {
+    const opts = [$('seStkOpt1')?.value, $('seStkOpt2')?.value, $('seStkOpt3')?.value].map(x => (x || '').trim()).filter(Boolean);
+    if (opts.length < 2) { alert('Enter at least 2 quiz options.'); return; }
+    selectedStoryInteractive = { type: 'quiz', question: q, options: opts, correctIdx: 0 };
+  } else if (type === 'question') {
+    selectedStoryInteractive = { type: 'question', question: q };
+  } else {
+    selectedStoryInteractive = { type: 'slider', question: q, emoji: $('seStkEmoji')?.value || '🔥' };
+  }
+  syncStoryInteractivePreview();
+  closeStoryEditorSubPanels();
+};
+
+window.clearInteractiveSticker = () => {
+  selectedStoryInteractive = null;
+  syncStoryInteractivePreview();
+  $('seInteractiveForm')?.classList.add('hidden');
+};
+
+function syncStoryInteractivePreview() {
+  const prev = $('seInteractivePreview');
+  if (!prev) return;
+  if (!selectedStoryInteractive) { prev.classList.add('hidden'); prev.innerHTML = ''; return; }
+  const s = selectedStoryInteractive;
+  let bodyHtml = `<div class="sv-interactive-q">${esc(s.question)}</div>`;
+  if (s.type === 'poll' || s.type === 'quiz') {
+    bodyHtml += (s.options || []).map((o, i) => `<div class="sv-opt-btn"><span>${esc(o)}</span>${s.type === 'quiz' && i === s.correctIdx ? '<span style="color:#16a34a">✓</span>' : ''}</div>`).join('');
+  } else if (s.type === 'question') {
+    bodyHtml += `<div style="background:#f3f4f6;color:#6b7280;border-radius:10px;padding:9px;font-size:12px">Type something...</div>`;
+  } else {
+    bodyHtml += `<div style="font-size:20px">${esc(s.emoji || '🔥')} ━━━━━━━</div>`;
+  }
+  prev.innerHTML = bodyHtml;
+  prev.classList.remove('hidden');
+}
 
 window.insertStorySticker = stickerTxt => {
   const inp = $('storyTextInput');
@@ -1400,13 +1871,19 @@ window.openStoryEditor = (mode, payloadData = '') => {
   selectedStoryMusic = '';
   selectedStoryMusicUrl = '';
   selectedStoryMusicId = '';
+  selectedStoryMusicStartSec = 0;
+  selectedStoryMusicDurationSec = 15;
+  selectedStoryInteractive = null;
+  syncStoryInteractivePreview();
+  $('seInteractiveForm')?.classList.add('hidden');
   selectedStoryMention = '';
   storyAiLabelEnabled = false;
   storyAudienceMode = 'followers';
-  if ($('seAudienceBtn')) {
-    $('seAudienceBtn').textContent = '🌍 Followers';
-    $('seAudienceBtn').classList.remove('active');
-  }
+  [$('seAudienceBtn'), $('seAudienceBtn2')].forEach(b => {
+    if (!b) return;
+    b.textContent = b.id === 'seAudienceBtn2' ? '🌍' : '🌍 Followers';
+    b.classList.remove('active');
+  });
   if ($('seAiLabelStatus')) $('seAiLabelStatus').textContent = 'OFF';
   if ($('storyCustomMusicInput')) $('storyCustomMusicInput').value = '';
   if ($('storyMentionInput')) $('storyMentionInput').value = '';
@@ -1588,9 +2065,13 @@ window.publishStory = async () => {
       music: selectedStoryMusic || '',
       musicUrl: selectedStoryMusicUrl || '',
       musicId: selectedStoryMusicId || '',
+      musicStartSec: Number(selectedStoryMusicStartSec || 0),
+      musicDurationSec: Number(selectedStoryMusicDurationSec || 15),
+      interactiveSticker: selectedStoryInteractive || null,
       mention: selectedStoryMention || '',
       aiLabeled: !!storyAiLabelEnabled,
       audience: storyAudienceMode || 'followers',
+      allowedCloseFriends: storyAudienceMode === 'close_friends' ? [...getCloseFriendsSet()] : [],
       text: combinedText,
       expiresAt: Date.now() + 24 * 60 * 60 * 1000,
       createdAt: serverTimestamp()
@@ -1637,8 +2118,10 @@ async function loadStories() {
         if ((data.expiresAt || 0) <= now) return;
         const isClose = data.audience === 'close_friends';
         const isAuthor = data.authorId === user.uid;
-        // Author always sees their own story; others see it if not restricted to close_friends, or if in close friends list
-        if (isClose && !isAuthor && !cfSet.has(data.authorId)) return;
+        if (isClose && !isAuthor) {
+          const allowed = Array.isArray(data.allowedCloseFriends) ? data.allowedCloseFriends : null;
+          if (allowed ? !allowed.includes(user.uid) : !cfSet.has(data.authorId)) return;
+        }
         list.push({ id: d.id, ...data });
       });
     }
@@ -1743,7 +2226,8 @@ function renderStoriesBar() {
     const storiesArr = grp.stories || [];
     const hasStories = storiesArr.length > 0;
     const hasUnseen = hasStories && storiesArr.some(s => !isSingleStorySeen(s, seenStoryIds));
-    const ringClass = hasUnseen ? 'story-ring-neon' : 'story-ring-seen';
+    const hasUnseenCf = hasUnseen && storiesArr.some(s => !isSingleStorySeen(s, seenStoryIds) && s.audience === 'close_friends');
+    const ringClass = hasUnseenCf ? 'story-ring-cf' : (hasUnseen ? 'story-ring-neon' : 'story-ring-seen');
     let clickAction = hasStories ? `viewUserStories(${gIdx})` : (isMe ? 'openCreateStory()' : `viewUserStories(${gIdx})`);
     let plusBadge = '';
     if (isMe) {
@@ -1897,9 +2381,180 @@ markSingleStorySeen(st);
     storyTimer = setTimeout(() => nextStory(), 5000);
   }
 
+let storyHoldPaused = false;
+window.pauseStoryHold = () => {
+  if (storyHoldPaused) return;
+  storyHoldPaused = true;
+  if (storyTimer) { clearTimeout(storyTimer); storyTimer = null; }
+  const vid = $('activeStoryVideo');
+  if (vid && !vid.paused) try { vid.pause(); } catch (_) {}
+  if (activeStoryAudioEl && !activeStoryAudioEl.paused) try { activeStoryAudioEl.pause(); } catch (_) {}
+};
+
+window.resumeStoryHold = () => {
+  if (!storyHoldPaused) return;
+  storyHoldPaused = false;
+  const st = activeStories[currentStoryIdx];
+  if (!st || !$('storyViewer')?.classList.contains('show')) return;
+  const vid = $('activeStoryVideo');
+  if (vid && vid.paused) try { vid.play().catch(() => {}); } catch (_) {}
+  if (activeStoryAudioEl && activeStoryAudioEl.paused) try { activeStoryAudioEl.play().catch(() => {}); } catch (_) {}
+  if (!vid) {
+    if (storyTimer) clearTimeout(storyTimer);
+    storyTimer = setTimeout(() => nextStory(), 3200);
+  }
+};
+
+window.handleStoryStageTap = e => {
+  const box = $('svMedia');
+  if (!box) { nextStory(); return; }
+  const r = box.getBoundingClientRect();
+  const relX = (e?.clientX || r.right) - r.left;
+  if (relX < r.width * 0.3) prevStory();
+  else nextStory();
+};
+
+window.prevStory = () => {
+  if (currentStoryIdx > 0) {
+    currentStoryIdx--;
+    renderStoryViewer();
+  } else if (currentUserGroupIdx > 0) {
+    currentUserGroupIdx--;
+    activeStories = groupedStoryUsers[currentUserGroupIdx]?.stories || [];
+    currentStoryIdx = Math.max(0, activeStories.length - 1);
+    renderStoryViewer();
+  }
+};
+
+window.sendStoryQuickReaction = async emoji => {
+  const st = activeStories[currentStoryIdx];
+  if (!st || !user || st.authorId === user.uid || !emoji) return;
+  try {
+    const meSnap = await getDoc(doc(db, 'users', user.uid));
+    const md = meSnap.data() || {};
+    await setDoc(doc(db, 'stories', st.id, 'views', user.uid), {
+      uid: user.uid,
+      displayName: md.displayName || user.displayName || 'Member',
+      photoURL: md.photoURL || user.photoURL || '',
+      reaction: emoji,
+      viewedAt: serverTimestamp()
+    }, { merge: true });
+    const chatId = [user.uid, st.authorId].sort().join('_');
+    await addDoc(collection(db, 'chats', chatId, 'messages'), {
+      senderId: user.uid,
+      senderName: md.displayName || 'Member',
+      text: `Reacted ${emoji} to your story`,
+      seen: false,
+      hiddenFor: [],
+      createdAt: serverTimestamp()
+    });
+    if (typeof window.qgToast === 'function') window.qgToast(`Sent ${emoji}`);
+  } catch (_) {}
+};
+
+async function renderStoryViewerInteractive(st) {
+  const card = $('svInteractiveCard');
+  if (!card) return;
+  if (!st?.interactiveSticker) { card.classList.add('hidden'); card.innerHTML = ''; return; }
+  const s = st.interactiveSticker;
+  let views = [];
+  try {
+    const snap = await getDocs(collection(db, 'stories', st.id, 'views'));
+    views = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
+  } catch (_) {}
+  const myView = views.find(v => v.uid === user?.uid) || {};
+  let bodyHtml = `<div class="sv-interactive-q">${esc(s.question || '')}</div>`;
+
+  if (s.type === 'poll' || s.type === 'quiz') {
+    const picked = typeof myView.voteIdx === 'number' ? myView.voteIdx : -1;
+    const totalVotes = views.filter(v => typeof v.voteIdx === 'number').length;
+    bodyHtml += (s.options || []).map((opt, idx) => {
+      const cnt = views.filter(v => v.voteIdx === idx).length;
+      const pct = totalVotes > 0 ? Math.round((cnt / totalVotes) * 100) : 0;
+      let cls = 'sv-opt-btn';
+      if (picked >= 0) {
+        if (s.type === 'quiz') {
+          if (idx === s.correctIdx) cls += ' correct';
+          else if (idx === picked) cls += ' wrong';
+        } else if (idx === picked) cls += ' picked';
+      }
+      const pctTag = picked >= 0 ? `<span style="position:relative;z-index:2">${pct}%</span>` : '';
+      const fillBar = picked >= 0 ? `<div class="sv-opt-fill" style="width:${pct}%"></div>` : '';
+      return `<button type="button" class="${cls}" onclick="submitStoryInteractiveVote('${esc(st.id)}', ${idx})">${fillBar}<span style="position:relative;z-index:2">${esc(opt)}</span>${pctTag}</button>`;
+    }).join('');
+  } else if (s.type === 'question') {
+    if (myView.questionReply) {
+      bodyHtml += `<div style="background:#dcfce7;color:#166534;padding:8px 10px;border-radius:10px;font-size:12px;font-weight:700">✓ Replied: "${esc(myView.questionReply)}"</div>`;
+    } else {
+      bodyHtml += `<div style="display:flex;gap:6px"><input id="svQuestionInp" class="field" style="margin:0;flex:1;padding:8px 10px;font-size:12.5px" placeholder="Write answer..." onfocus="pauseStoryHold()" onblur="resumeStoryHold()"><button type="button" class="btn" style="width:auto;padding:8px 12px;font-size:12px" onclick="submitStoryQuestionReply('${esc(st.id)}')">Send</button></div>`;
+    }
+  } else if (s.type === 'slider') {
+    const val = typeof myView.sliderValue === 'number' ? myView.sliderValue : 65;
+    const vals = views.filter(v => typeof v.sliderValue === 'number').map(v => v.sliderValue);
+    const avg = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : val;
+    bodyHtml += `<div style="display:flex;align-items:center;gap:8px"><span style="font-size:20px">${esc(s.emoji || '🔥')}</span><input type="range" min="0" max="100" value="${val}" style="flex:1;accent-color:#d62976" onchange="submitStorySliderVote('${esc(st.id)}', this.value)"><span class="xs muted">${avg}%</span></div>`;
+  }
+  card.innerHTML = bodyHtml;
+  card.classList.remove('hidden');
+}
+
+window.submitStoryInteractiveVote = async (storyId, idx) => {
+  if (!user || !storyId) return;
+  try {
+    const md = (await getDoc(doc(db, 'users', user.uid))).data() || {};
+    await setDoc(doc(db, 'stories', storyId, 'views', user.uid), {
+      uid: user.uid,
+      displayName: md.displayName || user.displayName || 'Member',
+      photoURL: md.photoURL || user.photoURL || '',
+      voteIdx: idx,
+      viewedAt: serverTimestamp()
+    }, { merge: true });
+    if (activeStories[currentStoryIdx]?.id === storyId) {
+      await renderStoryViewerInteractive(activeStories[currentStoryIdx]);
+    }
+  } catch (_) {}
+};
+
+window.submitStoryQuestionReply = async storyId => {
+  const txt = ($('svQuestionInp')?.value || '').trim();
+  if (!txt || !user || !storyId) return;
+  try {
+    const md = (await getDoc(doc(db, 'users', user.uid))).data() || {};
+    await setDoc(doc(db, 'stories', storyId, 'views', user.uid), {
+      uid: user.uid,
+      displayName: md.displayName || user.displayName || 'Member',
+      photoURL: md.photoURL || user.photoURL || '',
+      questionReply: txt,
+      viewedAt: serverTimestamp()
+    }, { merge: true });
+    if (activeStories[currentStoryIdx]?.id === storyId) {
+      await renderStoryViewerInteractive(activeStories[currentStoryIdx]);
+    }
+    if (typeof window.qgToast === 'function') window.qgToast('Reply sent ✓');
+  } catch (_) {}
+};
+
+window.submitStorySliderVote = async (storyId, val) => {
+  if (!user || !storyId) return;
+  try {
+    const md = (await getDoc(doc(db, 'users', user.uid))).data() || {};
+    await setDoc(doc(db, 'stories', storyId, 'views', user.uid), {
+      uid: user.uid,
+      displayName: md.displayName || user.displayName || 'Member',
+      photoURL: md.photoURL || user.photoURL || '',
+      sliderValue: Number(val),
+      viewedAt: serverTimestamp()
+    }, { merge: true });
+    if (activeStories[currentStoryIdx]?.id === storyId) {
+      await renderStoryViewerInteractive(activeStories[currentStoryIdx]);
+    }
+  } catch (_) {}
+};
+
   $('svCaption').textContent = (st.imageData || isVideoStory) ? (st.text || '') : '';
   const isMine = st.authorId === user.uid;
   $('svReplyBar').classList.toggle('hidden', isMine);
+  $('svQuickReactBar')?.classList.toggle('hidden', isMine);
   const ownerAct = $('svOwnerActions');
   if (ownerAct) ownerAct.classList.toggle('hidden', !isMine);
   const lbl = $('svActivityLabel');
@@ -1914,6 +2569,7 @@ markSingleStorySeen(st);
     if (isVideoStory && $('activeStoryVideo')) $('activeStoryVideo').muted = true;
     activeStoryAudioEl = new Audio(st.musicUrl);
     activeStoryAudioEl.loop = true;
+    attachLoopedMusicRange(activeStoryAudioEl, Number(st.musicStartSec || 0), Number(st.musicDurationSec || 15));
     activeStoryAudioEl.play().catch(() => {
       if (activeStoryAudioEl) activeStoryAudioEl.muted = true;
       if (mMute) mMute.textContent = '🔇';
@@ -1925,6 +2581,7 @@ markSingleStorySeen(st);
   } else {
     mPill?.classList.add('hidden');
   }
+  renderStoryViewerInteractive(st);
   recordAndCountStoryView(st, isMine);
 }
 
@@ -1966,6 +2623,7 @@ window.sendStoryReply = async () => {
     hiddenFor: [],
     createdAt: serverTimestamp()
   });
+  createActivityNotification(st.authorId, `replied to your story: "${txt.slice(0, 40)}"`, 'story', st.id || '').catch(() => {});
   alert('Reply sent to ' + st.authorName + '!');
 };
 
@@ -1982,6 +2640,8 @@ function formatProfileLinkInner(website) {
   return `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(cleanUrl)}</span>`;
 }
 
+let activeSavedCollectionFilter = 'All';
+
 window.switchProfileTab = tab => {
   const active = tab === 'reels' ? 'reels' : (tab === 'saved' ? 'saved' : 'posts');
   $('tabMyPosts')?.classList.toggle('active', active === 'posts');
@@ -1989,48 +2649,92 @@ window.switchProfileTab = tab => {
   $('tabSavedPosts')?.classList.toggle('active', active === 'saved');
   $('myPosts')?.classList.toggle('hidden', active !== 'posts');
   $('myReelsGrid')?.classList.toggle('hidden', active !== 'reels');
-  $('savedPostsGrid')?.classList.toggle('hidden', active !== 'saved');
+  $('savedPostsWrap')?.classList.toggle('hidden', active !== 'saved');
   if (active === 'reels') loadMyReelsGrid();
   else if (active === 'saved') loadSavedPostsGrid();
 };
 
-async function loadMyReelsGrid() {
-  const grid = $('myReelsGrid');
-  if (!grid || !user) return;
-  grid.innerHTML = '<div class="muted small" style="padding:16px;grid-column:1/-1;text-align:center">Loading reels...</div>';
+window.setSavedCollectionFilter = col => {
+  activeSavedCollectionFilter = col || 'All';
+  loadSavedPostsGrid();
+};
+
+window.createNewSavedCollection = () => {
+  const name = prompt('New Collection Name (e.g. Travel, Memes, Ideas):');
+  if (!name || !name.trim()) return;
+  const clean = name.trim().slice(0, 28);
+  let customCols = [];
+  try { customCols = JSON.parse(localStorage.getItem('qg_custom_cols_' + (user?.uid || 'a')) || '[]'); } catch (_) {}
+  if (!customCols.includes(clean)) customCols.push(clean);
+  try { localStorage.setItem('qg_custom_cols_' + (user?.uid || 'a'), JSON.stringify(customCols)); } catch (_) {}
+  activeSavedCollectionFilter = clean;
+  loadSavedPostsGrid();
+};
+
+window.assignSavedItemCollection = async (savedDocId) => {
+  if (!user || !savedDocId) return;
+  let customCols = ['Favorites', 'Travel', 'Inspiration'];
   try {
-    const rSnap = await getDocs(query(collection(db, 'reels'), where('authorId', '==', user.uid), limit(30)));
-    const docs = rSnap.docs.sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0));
-    if (!docs.length) {
-      grid.innerHTML = '<div class="muted small" style="padding:24px;grid-column:1/-1;text-align:center">No Reels shared yet.</div>';
-      return;
-    }
-    grid.innerHTML = docs.map(x => {
-      const r = x.data();
-      const thumbSrc = r.coverData || (r.mediaType !== 'video' ? r.mediaData : '');
-      const mediaThumb = thumbSrc
-        ? `<img src="${esc(thumbSrc)}" alt="Reel">`
-        : `<video src="${esc(r.mediaData)}" muted playsinline preload="metadata"></video>`;
-      return `<div class="tile" style="aspect-ratio:3/4" onclick="qgOpenReelFromFeed('${x.id}')">${mediaThumb}<span class="ig-reel-tile-play">▶ ${r.likeCount || 0}</span></div>`;
-    }).join('');
-  } catch (_) {
-    grid.innerHTML = '<div class="muted small" style="padding:24px;grid-column:1/-1;text-align:center">Could not load reels.</div>';
-  }
-}
+    const arr = JSON.parse(localStorage.getItem('qg_custom_cols_' + user.uid) || '[]');
+    customCols = Array.from(new Set([...customCols, ...arr]));
+  } catch (_) {}
+  const picked = prompt(`Enter Collection name (${customCols.join(', ')}):`, customCols[0] || 'Favorites');
+  if (!picked || !picked.trim()) return;
+  const colName = picked.trim().slice(0, 28);
+  try {
+    const arr = JSON.parse(localStorage.getItem('qg_custom_cols_' + user.uid) || '[]');
+    if (!arr.includes(colName)) { arr.push(colName); localStorage.setItem('qg_custom_cols_' + user.uid, JSON.stringify(arr)); }
+    await setDoc(doc(db, 'users', user.uid, 'saved', savedDocId), { collectionName: colName }, { merge: true });
+    if (typeof window.qgToast === 'function') window.qgToast(`Moved to ${colName} 📁`);
+    loadSavedPostsGrid();
+  } catch (e) { alert(e.message); }
+};
 
 async function loadSavedPostsGrid() {
   const grid = $('savedPostsGrid');
+  const colBar = $('savedCollectionsBar');
+  if (!grid || !user) return;
   grid.innerHTML = '<div class="muted small" style="padding:16px;grid-column:1/-1;text-align:center">Loading saved...</div>';
-  await loadSavedSet();
-  if (!savedSet.size) { grid.innerHTML = '<div class="muted small" style="padding:24px;grid-column:1/-1;text-align:center">No saved posts yet.</div>'; return; }
-  const postSnaps = await Promise.all([...savedSet].map(pid => getDoc(doc(db, 'posts', pid))));
-  const valid = postSnaps.filter(s => s.exists());
-  grid.innerHTML = valid.map(x => {
-    const data = x.data();
+  const savedDocsSnap = await getDocs(collection(db, 'users', user.uid, 'saved')).catch(() => ({ docs: [] }));
+  savedSet = new Set(savedDocsSnap.docs.map(d => d.id));
+  const savedMetaMap = new Map(savedDocsSnap.docs.map(d => [d.id, d.data() || {}]));
+
+  let customCols = [];
+  try { customCols = JSON.parse(localStorage.getItem('qg_custom_cols_' + user.uid) || '[]'); } catch (_) {}
+  const dbCols = savedDocsSnap.docs.map(d => d.data()?.collectionName).filter(Boolean);
+  const allCols = ['All', 'Favorites', ...Array.from(new Set([...customCols, ...dbCols])).filter(c => c !== 'All' && c !== 'Favorites')];
+  if (colBar) {
+    colBar.innerHTML = allCols.map(c => `<button type="button" class="qg-saved-col-pill ${activeSavedCollectionFilter === c ? 'active' : ''}" onclick="setSavedCollectionFilter('${esc(c).replace(/'/g, "\\'")}')">${esc(c)}</button>`).join('') +
+      `<button type="button" class="qg-saved-col-pill" onclick="createNewSavedCollection()">+ Collection</button>`;
+  }
+
+  const matchingKeys = [...savedSet].filter(k => {
+    if (activeSavedCollectionFilter === 'All') return true;
+    return (savedMetaMap.get(k)?.collectionName || '') === activeSavedCollectionFilter;
+  });
+
+  if (!matchingKeys.length) {
+    grid.innerHTML = `<div class="muted small" style="padding:24px;grid-column:1/-1;text-align:center">No saved items in "${esc(activeSavedCollectionFilter)}".</div>`;
+    return;
+  }
+  const resolved = await Promise.all(matchingKeys.map(async key => {
+    const isReel = key.startsWith('reel_');
+    const targetId = isReel ? key.slice(5) : key;
+    const snap = await getDoc(doc(db, isReel ? 'reels' : 'posts', targetId)).catch(() => null);
+    return snap?.exists() ? { key, isReel, targetId, data: snap.data() } : null;
+  }));
+  const valid = resolved.filter(Boolean);
+  grid.innerHTML = valid.map(item => {
+    const data = item.data;
+    const colBtn = `<span class="qg-tile-pin" style="bottom:6px;top:auto;right:6px;cursor:pointer" onclick="event.stopPropagation();assignSavedItemCollection('${esc(item.key)}')" title="Move to Collection">📁</span>`;
+    if (item.isReel) {
+      const thumb = data.coverData || (data.mediaType !== 'video' ? data.mediaData : '');
+      return `<div class="tile" onclick="qgOpenReelFromFeed('${item.targetId}')">${colBtn}${thumb ? `<img src="${esc(thumb)}" alt="Saved Reel">` : `<video src="${esc(data.mediaData)}" muted playsinline preload="metadata"></video>`}<span class="ig-reel-tile-play">▶</span></div>`;
+    }
     return data.imageData
-      ? `<div class="tile" onclick="openSinglePost('${x.id}')"><img src="${data.imageData}" alt="Post"></div>`
-      : `<div class="tile" onclick="openSinglePost('${x.id}')">${esc((data.caption || 'Post').slice(0, 35))}</div>`;
-  }).join('') || '<div class="muted small" style="padding:24px;grid-column:1/-1;text-align:center">No saved posts available.</div>';
+      ? `<div class="tile" onclick="openSinglePost('${item.targetId}')">${colBtn}<img src="${data.imageData}" alt="Post"></div>`
+      : `<div class="tile" onclick="openSinglePost('${item.targetId}')">${colBtn}${esc((data.caption || 'Post').slice(0, 35))}</div>`;
+  }).join('') || '<div class="muted small" style="padding:24px;grid-column:1/-1;text-align:center">No saved items available.</div>';
 }
 
 async function loadProfile() {
@@ -2075,13 +2779,19 @@ async function loadProfile() {
   }
 
   let p = await getDocs(query(collection(db, 'posts'), where('authorId', '==', user.uid), limit(30)));
-  const sortedPosts = p.docs.filter(d => !d.data().isArchived).sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0));
+  const sortedPosts = p.docs.filter(d => !d.data().isArchived).sort((a, b) => {
+    const pinDiff = Number(!!b.data().isPinned) - Number(!!a.data().isPinned);
+    if (pinDiff !== 0) return pinDiff;
+    return (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0);
+  });
   $('postCount').textContent = sortedPosts.length;
   $('myPosts').innerHTML = sortedPosts.map(x => {
     const data = x.data();
+    const pinBadge = data.isPinned ? `<span class="qg-tile-pin" title="Pinned">📌</span>` : '';
+    const multiBadge = (Array.isArray(data.mediaList) && data.mediaList.length > 1) ? `<span class="qg-tile-pin" style="left:6px;right:auto">❐</span>` : '';
     return data.imageData
-      ? `<div class="tile" onclick="openSinglePost('${x.id}')"><img src="${data.imageData}" alt="Post"></div>`
-      : `<div class="tile" onclick="openSinglePost('${x.id}')">${esc((data.caption || 'Post').slice(0, 35))}</div>`;
+      ? `<div class="tile" onclick="openSinglePost('${x.id}')">${pinBadge}${multiBadge}<img src="${data.imageData}" alt="Post"></div>`
+      : `<div class="tile" onclick="openSinglePost('${x.id}')">${pinBadge}${esc((data.caption || 'Post').slice(0, 35))}</div>`;
   }).join('');
   let f = await getDocs(collection(db, 'users', user.uid, 'followers'));
   let g = await getDocs(collection(db, 'users', user.uid, 'following'));
@@ -2137,6 +2847,12 @@ window.openUserProfile = async uid => {
     const isMutual = isFollowing && (isFollowerSnap?.exists() || false);
     const canMsgViewedUser = isMutual || (!targetIsPrivate && !blockedSet.has(uid));
     $('upMsgBtn').classList.toggle('hidden', !canMsgViewedUser);
+    const isCf = getCloseFriendsSet().has(uid);
+    const cfBtn = $('upCloseFriendBtn');
+    if (cfBtn) {
+      cfBtn.textContent = isCf ? '💚 Close Friend' : '💚';
+      cfBtn.classList.toggle('active-state', isCf);
+    }
     const isRequested = reqSnap?.exists() || false;
     const isBlocked = blockedSet.has(uid);
     $('upBlockBtn').textContent = isBlocked ? 'Unblock' : 'Block';
@@ -2147,17 +2863,33 @@ window.openUserProfile = async uid => {
     } else {
       $('upFollowWrap').innerHTML = `<button class="btn" style="padding:8px" onclick="followUser('${uid}').then(()=>openUserProfile('${uid}'))">Follow</button>`;
     }
+    const upHl = $('upHighlightsBar');
+    if (upHl) {
+      if (!isFollowing && targetIsPrivate) {
+        upHl.classList.add('hidden');
+        upHl.innerHTML = '';
+      } else {
+        await loadUserHighlights(uid, 'upHighlightsBar', false);
+        upHl.classList.toggle('hidden', !upHl.innerHTML.trim());
+      }
+    }
     const docs = (pSnap?.docs || []).filter(d => !d.data().isArchived);
-    const sorted = docs.sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0));
+    const sorted = docs.sort((a, b) => {
+      const pinDiff = Number(!!b.data().isPinned) - Number(!!a.data().isPinned);
+      if (pinDiff !== 0) return pinDiff;
+      return (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0);
+    });
     $('upPostCount').textContent = sorted.length;
     if (!isFollowing && targetIsPrivate) {
       $('upPosts').innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:32px 16px"><div style="font-size:28px;margin-bottom:8px">🔒</div><b>This Account is Private</b><div class="muted small">Follow this account to see their photos and posts.</div></div>';
     } else {
       $('upPosts').innerHTML = sorted.map(x => {
         const data = x.data();
+        const pinBadge = data.isPinned ? `<span class="qg-tile-pin" title="Pinned">📌</span>` : '';
+        const multiBadge = (Array.isArray(data.mediaList) && data.mediaList.length > 1) ? `<span class="qg-tile-pin" style="left:6px;right:auto">❐</span>` : '';
         return data.imageData
-          ? `<div class="tile" onclick="openSinglePost('${x.id}')"><img src="${data.imageData}" alt="Post"></div>`
-          : `<div class="tile" onclick="openSinglePost('${x.id}')">${esc((data.caption || 'Post').slice(0, 35))}</div>`;
+          ? `<div class="tile" onclick="openSinglePost('${x.id}')">${pinBadge}${multiBadge}<img src="${data.imageData}" alt="Post"></div>`
+          : `<div class="tile" onclick="openSinglePost('${x.id}')">${pinBadge}${esc((data.caption || 'Post').slice(0, 35))}</div>`;
       }).join('') || '<div class="muted small" style="padding:20px;grid-column:1/-1;text-align:center">No posts yet.</div>';
     }
   } catch (e) {
@@ -2253,7 +2985,7 @@ function feedReelHtml(id, r, isLiked) {
       <button data-save-reel="${id}" style="margin-left:auto;opacity:${isSaved ? '1' : '0.6'}" onclick="toggleSaveReel('${id}')">${igSvgSave(isSaved)}</button>
     </div>
     <div class="caption" style="font-weight:700;font-size:13px" data-reel-likecnt="${id}">${r.hideLikeCount ? 'Likes' : (r.likeCount || 0) + ' likes'}</div>
-    ${r.caption ? `<div class="caption"><b>${esc(r.authorName || 'Member')}</b> ${esc(r.caption)}</div>` : ''}
+    ${r.caption ? `<div class="caption"><b>${esc(r.authorName || 'Member')}</b> ${formatLinkifiedText(r.caption)}</div>` : ''}
   </article>`;
 }
 
@@ -2261,9 +2993,10 @@ async function loadExplore() {
   if (!user) return;
   const grid = $('exploreGrid');
   try {
-    const [usersSnap, postsSnap] = await Promise.all([
+    const [usersSnap, postsSnap, reelsSnap] = await Promise.all([
       getDocs(query(collection(db, 'users'), limit(60))),
-      getDocs(query(collection(db, 'posts'), limit(60)))
+      getDocs(query(collection(db, 'posts'), limit(60))),
+      getDocs(query(collection(db, 'reels'), limit(40))).catch(() => ({ docs: [] }))
     ]);
     const publicUsers = new Map();
     usersSnap.docs.forEach(u => {
@@ -2274,22 +3007,28 @@ async function loadExplore() {
       }
     });
     const BOOST_SEC = 72 * 3600;
-    const explorePosts = postsSnap.docs
-      .filter(p => publicUsers.has(p.data().authorId) && !p.data().isArchived)
-      .sort((a, b) => {
-        const ad = a.data(), bd = b.data();
-        const aBoost = (getAccountVerifiedTier(publicUsers.get(ad.authorId)) === 'creator_699' || publicUsers.get(ad.authorId)?.creatorReachBoost) ? BOOST_SEC : 0;
-        const bBoost = (getAccountVerifiedTier(publicUsers.get(bd.authorId)) === 'creator_699' || publicUsers.get(bd.authorId)?.creatorReachBoost) ? BOOST_SEC : 0;
-        return ((bd.createdAt?.seconds || 0) + bBoost) - ((ad.createdAt?.seconds || 0) + aBoost);
-      })
-      .slice(0, 30);
+    const items = [
+      ...postsSnap.docs.filter(p => publicUsers.has(p.data().authorId) && !p.data().isArchived).map(p => ({ kind: 'post', id: p.id, d: p.data() })),
+      ...reelsSnap.docs.filter(r => !blockedSet.has(r.data().authorId)).map(r => ({ kind: 'reel', id: r.id, d: r.data() }))
+    ];
+    items.sort((a, b) => {
+      const ad = a.d, bd = b.d;
+      const aBoost = (getAccountVerifiedTier(publicUsers.get(ad.authorId)) === 'creator_699' || publicUsers.get(ad.authorId)?.creatorReachBoost) ? BOOST_SEC : 0;
+      const bBoost = (getAccountVerifiedTier(publicUsers.get(bd.authorId)) === 'creator_699' || publicUsers.get(bd.authorId)?.creatorReachBoost) ? BOOST_SEC : 0;
+      return ((bd.createdAt?.seconds || 0) + bBoost) - ((ad.createdAt?.seconds || 0) + aBoost);
+    });
 
-    grid.innerHTML = explorePosts.map(x => {
-      const data = x.data();
+    grid.innerHTML = items.slice(0, 36).map(item => {
+      const data = item.d;
+      if (item.kind === 'reel') {
+        const thumb = data.coverData || (data.mediaType !== 'video' ? data.mediaData : '');
+        return `<div class="tile" onclick="qgOpenReelFromFeed('${item.id}')">${thumb ? `<img src="${esc(thumb)}" alt="Explore Reel">` : `<video src="${esc(data.mediaData)}" muted playsinline preload="metadata"></video>`}<span class="ig-reel-tile-play">▶</span></div>`;
+      }
+      const multiBadge = (Array.isArray(data.mediaList) && data.mediaList.length > 1) ? `<span class="qg-tile-pin" style="left:6px;right:auto">❐</span>` : '';
       return data.imageData
-        ? `<div class="tile" onclick="openSinglePost('${x.id}')"><img src="${data.imageData}" alt="Explore"></div>`
-        : `<div class="tile" onclick="openSinglePost('${x.id}')">${esc((data.caption || 'Post').slice(0, 35))}</div>`;
-    }).join('') || '<div class="muted small" style="grid-column:1/-1;text-align:center;padding:24px">No public posts yet.</div>';
+        ? `<div class="tile" onclick="openSinglePost('${item.id}')">${multiBadge}<img src="${data.imageData}" alt="Explore"></div>`
+        : `<div class="tile" onclick="openSinglePost('${item.id}')">${esc((data.caption || 'Post').slice(0, 35))}</div>`;
+    }).join('') || '<div class="muted small" style="grid-column:1/-1;text-align:center;padding:24px">No public posts or reels yet.</div>';
   } catch (_) {}
 }
 
@@ -2308,7 +3047,7 @@ window.toggleSavePost = async id => {
   }
 };
 
-window.togglePostFeedMusic = (postId, audioUrl, btn) => {
+window.togglePostFeedMusic = (postId, audioUrl, btn, startSec = 0, durSec = 30) => {
   if (!audioUrl) return;
   if (activePostAudioEl && activePostAudioId === postId) {
     window.stopSharedPostAndPreviewAudio();
@@ -2317,6 +3056,7 @@ window.togglePostFeedMusic = (postId, audioUrl, btn) => {
   window.stopSharedPostAndPreviewAudio();
   const a = new Audio(audioUrl);
   a.loop = true;
+  attachLoopedMusicRange(a, Number(startSec || 0), Number(durSec || 30));
   activePostAudioEl = a;
   activePostAudioId = postId;
   if (btn) btn.textContent = '⏸ Pause';
@@ -2324,28 +3064,57 @@ window.togglePostFeedMusic = (postId, audioUrl, btn) => {
 };
 
 window.clearPostMusicSelection = () => {
-  selectedPostMusic = { id: '', title: '', artist: '', url: '' };
+  selectedPostMusic = { id: '', title: '', artist: '', url: '', startSec: 0, durSec: 30 };
   if ($('postPickedMusicLbl')) $('postPickedMusicLbl').textContent = 'No song selected';
   $('postMusicClearBtn')?.classList.add('hidden');
 };
 
+window.onPostCarouselScroll = (track, postId, total) => {
+  if (!track || !total) return;
+  const idx = Math.max(0, Math.min(total - 1, Math.round(track.scrollLeft / Math.max(track.clientWidth, 1))));
+  const badge = document.getElementById('carbadge-' + postId);
+  if (badge) badge.textContent = `${idx + 1}/${total}`;
+  const dotsWrap = document.getElementById('cardots-' + postId);
+  if (dotsWrap) {
+    [...dotsWrap.children].forEach((d, i) => d.classList.toggle('active', i === idx));
+  }
+};
+
 function postHtml(id, p, isLiked) {
   const isSaved = savedSet.has(id);
-  const mediaHtml = p.imageData
-    ? `<img src="${p.imageData}" alt="Post photo">`
-    : `<div class="textcard">${esc(p.caption || '')}</div>`;
-  const captionBlock = p.imageData && p.caption
-    ? `<div class="caption"><b>${esc(p.authorName || 'Member')}</b> ${esc(p.caption)}</div>`
+  const slides = (Array.isArray(p.mediaList) && p.mediaList.length > 0)
+    ? p.mediaList.filter(Boolean)
+    : (p.imageData ? [p.imageData] : []);
+  let mediaHtml = '';
+  let dotsHtml = '';
+  if (slides.length > 1) {
+    mediaHtml = `
+      <div class="qg-carousel">
+        <span id="carbadge-${esc(id)}" class="qg-carousel-badge">1/${slides.length}</span>
+        <div class="qg-carousel-track" onscroll="onPostCarouselScroll(this, '${esc(id)}', ${slides.length})">
+          ${slides.map((src, idx) => `<div class="qg-carousel-slide"><img src="${src}" alt="Slide ${idx + 1}"></div>`).join('')}
+        </div>
+      </div>`;
+    dotsHtml = `<div id="cardots-${esc(id)}" class="qg-carousel-dots">${slides.map((_, i) => `<span class="qg-carousel-dot ${i === 0 ? 'active' : ''}"></span>`).join('')}</div>`;
+  } else if (slides.length === 1) {
+    mediaHtml = `<img src="${slides[0]}" alt="Post photo">`;
+  } else {
+    mediaHtml = `<div class="textcard">${formatLinkifiedText(p.caption || '')}</div>`;
+  }
+  const captionBlock = slides.length > 0 && p.caption
+    ? `<div class="caption"><b>${esc(p.authorName || 'Member')}</b> ${formatLinkifiedText(p.caption)}</div>`
     : '';
   const locHtml = p.location ? `<div class="xs muted">${esc(p.location)}</div>` : '';
   const musicTitle = p.musicTitle || p.audio || '';
   const musicArtist = p.musicArtist || p.audioCreatorName || '';
   const musicUrl = p.musicUrl || p.audioData || '';
+  const mStart = Number(p.musicStartSec || 0);
+  const mDur = Number(p.musicDurationSec || 30);
   const isPlayingThis = activePostAudioId === id && activePostAudioEl && !activePostAudioEl.paused;
   const musicBarHtml = (musicUrl || musicTitle)
     ? `<div class="post-music-bar">
          <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🎵 <b>${esc(musicTitle || 'Music')}</b>${musicArtist ? ' • ' + esc(musicArtist) : ''}</span>
-         ${musicUrl ? `<button type="button" class="post-music-play" onclick="togglePostFeedMusic('${esc(id)}', '${esc(musicUrl).replace(/'/g, "\\'")}', this)">${isPlayingThis ? '⏸ Pause' : '▶ Play'}</button>` : ''}
+         ${musicUrl ? `<button type="button" class="post-music-play" onclick="togglePostFeedMusic('${esc(id)}', '${esc(musicUrl).replace(/'/g, "\\'")}', this, ${mStart}, ${mDur})">${isPlayingThis ? '⏸ Pause' : '▶ Play'}</button>` : ''}
        </div>`
     : '';
   return `<article class="post" id="post-${id}">
@@ -2358,6 +3127,7 @@ function postHtml(id, p, isLiked) {
     </div>
     ${musicBarHtml}
     <div class="postimg" ondblclick="triggerHeartBurst(this);likePost('${id}', true)">${mediaHtml}</div>
+    ${dotsHtml}
     <div class="actions">
       <button data-like="${id}" onclick="likePost('${id}')">${igSvgLike(isLiked)}</button>
       <button onclick="openComments('${id}')">${igSvgComment}</button>
@@ -2657,24 +3427,31 @@ window.createPost = async () => {
     return;
   }
 
-  if (!caption && !selectedImageData) { $('postMsg').textContent = 'Select a photo or write a caption.'; return; }
+  if (!caption && !selectedImageData && !selectedPostImages.length) { $('postMsg').textContent = 'Select a photo or write a caption.'; return; }
   $('publishBtn').disabled = true;
   $('postMsg').textContent = 'Sharing...';
   try {
     let me = await getDoc(doc(db, 'users', user.uid));
     const md = me.data() || {};
-    const postImageUrl = selectedImageData ? await uploadDataUrlToCloudflare(selectedImageData, "post-" + Date.now() + ".jpg") : '';
+    const localList = selectedPostImages.length ? selectedPostImages : (selectedImageData ? [selectedImageData] : []);
+    const uploadedList = localList.length
+      ? await Promise.all(localList.map((imgData, idx) => uploadDataUrlToCloudflare(imgData, `post-${Date.now()}-${idx}.jpg`)))
+      : [];
+    const finalList = uploadedList.map((u, idx) => u || localList[idx]).filter(Boolean);
     await addDoc(collection(db, 'posts'), {
       authorId: user.uid,
       authorName: md.displayName || user.displayName || 'Member',
       authorPhoto: md.photoURL || user.photoURL || '',
       caption,
       location: loc,
-      imageData: postImageUrl || selectedImageData || '',
+      imageData: finalList[0] || '',
+      mediaList: finalList,
       musicTitle: selectedPostMusic.title || '',
       musicArtist: selectedPostMusic.artist || '',
       musicUrl: selectedPostMusic.url || '',
       musicId: selectedPostMusic.id || '',
+      musicStartSec: Number(selectedPostMusic.startSec || 0),
+      musicDurationSec: Number(selectedPostMusic.durSec || 30),
       likeCount: 0,
       createdAt: serverTimestamp()
     });
@@ -2765,7 +3542,10 @@ window.likePost = async (id, onlyAdd = false) => {
   try {
     let l = doc(db, 'posts', id, 'likes', user.uid), s = await getDoc(l);
     if (s.exists()) { if (onlyAdd) return; await deleteDoc(l); }
-    else { await setDoc(l, { userId: user.uid, createdAt: serverTimestamp() }); }
+    else {
+      await setDoc(l, { userId: user.uid, createdAt: serverTimestamp() });
+      getDoc(doc(db, 'posts', id)).then(p => { if (p.exists()) createActivityNotification(p.data().authorId, 'liked your post ❤️', 'post', id); }).catch(() => {});
+    }
     // Like ho gaya - UI turant badlo
     document.querySelectorAll(`[data-like="${id}"]`).forEach(b => b.innerHTML = igSvgLike(!s.exists()));
     // likeCount update alag se - agar Rules ne roka to bhi Like fail nahi hoga
@@ -2786,10 +3566,67 @@ window.likePost = async (id, onlyAdd = false) => {
   }
 };
 
+window.replyToComment = (commentId, authorName) => {
+  activeCommentReply = { id: commentId, authorName };
+  $('commentReplyBar')?.classList.remove('hidden');
+  if ($('commentReplyTxt')) $('commentReplyTxt').textContent = `Replying to ${authorName}`;
+  $('commentText')?.focus();
+};
+
+window.cancelCommentReply = () => {
+  activeCommentReply = null;
+  $('commentReplyBar')?.classList.add('hidden');
+};
+
+window.pinPostComment = async (postId, commentId, alreadyPinned) => {
+  try {
+    await updateDoc(doc(db, 'posts', postId), { pinnedCommentId: alreadyPinned ? '' : commentId });
+    if (typeof window.qgToast === 'function') window.qgToast(alreadyPinned ? 'Comment unpinned' : 'Comment pinned 📌');
+    await openComments(postId);
+  } catch (e) { alert(e.message); }
+};
+
+window.deletePostComment = async (postId, commentId) => {
+  try {
+    await deleteDoc(doc(db, 'posts', postId, 'comments', commentId));
+    await openComments(postId);
+  } catch (e) { alert(e.message); }
+};
+
 window.openComments = async id => {
   commentPost = id;
-  let s = await getDocs(query(collection(db, 'posts', id, 'comments'), orderBy('createdAt', 'asc'), limit(50)));
-  $('commentList').innerHTML = s.docs.map(x => `<p style="margin:8px 0"><b>${esc(x.data().authorName)}</b> ${esc(x.data().text)}</p>`).join('') || '<p class="muted small">No comments yet.</p>';
+  cancelCommentReply();
+  const [pSnap, s] = await Promise.all([
+    getDoc(doc(db, 'posts', id)).catch(() => null),
+    getDocs(query(collection(db, 'posts', id, 'comments'), orderBy('createdAt', 'asc'), limit(80)))
+  ]);
+  const postData = pSnap?.exists() ? (pSnap.data() || {}) : {};
+  const isPostOwner = postData.authorId === user?.uid;
+  const pinnedId = postData.pinnedCommentId || '';
+  const allDocs = s.docs.map(x => ({ id: x.id, ...x.data() }));
+  const parents = allDocs.filter(c => !c.parentId).sort((a, b) => Number(b.id === pinnedId) - Number(a.id === pinnedId));
+  const repliesByParent = new Map();
+  allDocs.filter(c => !!c.parentId).forEach(r => {
+    if (!repliesByParent.has(r.parentId)) repliesByParent.set(r.parentId, []);
+    repliesByParent.get(r.parentId).push(r);
+  });
+
+  const renderComm = (c, isReply = false) => {
+    const isPinned = !isReply && c.id === pinnedId;
+    const isMine = c.authorId === user?.uid;
+    const pinBtn = (!isReply && isPostOwner) ? `<button type="button" onclick="pinPostComment('${esc(id)}', '${esc(c.id)}', ${isPinned})">${isPinned ? 'Unpin' : 'Pin 📌'}</button>` : '';
+    const delBtn = isMine ? `<button type="button" style="color:#ed4956" onclick="deletePostComment('${esc(id)}', '${esc(c.id)}')">Delete</button>` : '';
+    const repBtn = !isReply ? `<button type="button" onclick="replyToComment('${esc(c.id)}', '${esc(c.authorName || 'Member').replace(/'/g, "\\'")}')">Reply</button>` : '';
+    return `
+      <div class="${isReply ? 'qg-comm-reply' : 'qg-comm-row'}">
+        ${isPinned ? '<div class="qg-comm-pin-tag">📌 Pinned by author</div>' : ''}
+        <div><b style="cursor:pointer" onclick="$('commentModal').classList.remove('show');openUserProfile('${esc(c.authorId || '')}')">${esc(c.authorName || 'Member')}</b> ${formatLinkifiedText(c.text || '')}</div>
+        <div class="qg-comm-actions">${repBtn}${pinBtn}${delBtn}</div>
+      </div>
+    `;
+  };
+
+  $('commentList').innerHTML = parents.map(c => renderComm(c, false) + (repliesByParent.get(c.id) || []).map(r => renderComm(r, true)).join('')).join('') || '<p class="muted small">No comments yet.</p>';
   $('commentModal').classList.add('show');
 };
 
@@ -2800,18 +3637,74 @@ window.sendComment = async () => {
   if (btn) btn.disabled = true;
   try {
     let me = await getDoc(doc(db, 'users', user.uid));
-    await addDoc(collection(db, 'posts', commentPost, 'comments'), { authorId: user.uid, authorName: me.data()?.displayName || 'Member', text, createdAt: serverTimestamp() });
+    const myName = me.data()?.displayName || 'Member';
+    const docPayload = { authorId: user.uid, authorName: myName, text, createdAt: serverTimestamp() };
+    if (activeCommentReply?.id) {
+      docPayload.parentId = activeCommentReply.id;
+      docPayload.replyToName = activeCommentReply.authorName || '';
+    }
+    await addDoc(collection(db, 'posts', commentPost, 'comments'), docPayload);
+    getDoc(doc(db, 'posts', commentPost)).then(p => { if (p.exists()) createActivityNotification(p.data().authorId, `commented: "${text.slice(0, 40)}"`, 'post', commentPost); }).catch(() => {});
     $('commentText').value = '';
+    cancelCommentReply();
     await openComments(commentPost);
   } finally {
     if (btn) btn.disabled = false;
   }
 };
 
+function getDiscoverSearchHistory() {
+  try { return JSON.parse(localStorage.getItem('qg_search_history_' + (user?.uid || 'a')) || '[]'); }
+  catch (_) { return []; }
+}
+function saveDiscoverSearchTerm(term) {
+  const clean = (term || '').trim();
+  if (!clean || clean.length < 2) return;
+  let arr = getDiscoverSearchHistory().filter(x => x.toLowerCase() !== clean.toLowerCase());
+  arr.unshift(clean);
+  arr = arr.slice(0, 8);
+  try { localStorage.setItem('qg_search_history_' + (user?.uid || 'a'), JSON.stringify(arr)); } catch (_) {}
+}
+window.renderDiscoverSearchHistory = () => {
+  const box = $('discoverSearchHistoryBox');
+  if (!box) return;
+  const q = ($('searchBox')?.value || '').trim();
+  const arr = getDiscoverSearchHistory();
+  if (q || !arr.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+  box.classList.remove('hidden');
+  box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><span class="xs muted" style="font-weight:700">RECENT SEARCHES</span><button type="button" style="background:none;border:0;color:var(--blue);font-size:11.5px;font-weight:700;cursor:pointer" onclick="clearDiscoverSearchHistory()">Clear all</button></div><div style="display:flex;gap:6px;flex-wrap:wrap">${arr.map(t => `<button type="button" class="btn2" style="padding:5px 10px;font-size:12px" onclick="if($('searchBox')){$('searchBox').value='${esc(t).replace(/'/g, "\\'")}';searchUsers();}">${esc(t)}</button>`).join('')}</div>`;
+};
+window.clearDiscoverSearchHistory = () => {
+  try { localStorage.removeItem('qg_search_history_' + (user?.uid || 'a')); } catch (_) {}
+  renderDiscoverSearchHistory();
+};
+
 window.searchUsers = async () => {
   if (!user) return;
-  let qtext = ($('searchBox').value || '').trim().toLowerCase();
-  let cleanQuery = qtext.startsWith('@') ? qtext.slice(1) : qtext;
+  let rawTxt = ($('searchBox').value || '').trim();
+  renderDiscoverSearchHistory();
+  let qtext = rawTxt.toLowerCase();
+  if (qtext.length >= 2) {
+    clearTimeout(window._qgSearchSaveTimer);
+    window._qgSearchSaveTimer = setTimeout(() => saveDiscoverSearchTerm(rawTxt), 700);
+  }
+  const isTagSearch = qtext.startsWith('#');
+  let cleanQuery = (qtext.startsWith('@') || isTagSearch) ? qtext.slice(1) : qtext;
+
+  if (isTagSearch) {
+    const [postsSnap, reelsSnap] = await Promise.all([
+      getDocs(query(collection(db, 'posts'), limit(80))),
+      getDocs(query(collection(db, 'reels'), limit(50))).catch(() => ({ docs: [] }))
+    ]);
+    const tagTerm = '#' + cleanQuery;
+    const matchedPosts = postsSnap.docs.filter(d => !blockedSet.has(d.data().authorId) && !d.data().isArchived && (d.data().caption || '').toLowerCase().includes(tagTerm));
+    const matchedReels = reelsSnap.docs.filter(d => !blockedSet.has(d.data().authorId) && (d.data().caption || '').toLowerCase().includes(tagTerm));
+    const pHtml = matchedPosts.map(x => `<div class="row" style="cursor:pointer" onclick="openSinglePost('${x.id}')"><div style="min-width:0;flex:1"><b>#${esc(cleanQuery)} • Post by ${esc(x.data().authorName || 'Member')}</b><div class="muted small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.data().caption || '')}</div></div><span class="muted">›</span></div>`).join('');
+    const rHtml = matchedReels.map(x => `<div class="row" style="cursor:pointer" onclick="qgOpenReelFromFeed('${x.id}')"><div style="min-width:0;flex:1"><b>🎬 #${esc(cleanQuery)} • Reel by ${esc(x.data().authorName || 'Member')}</b><div class="muted small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.data().caption || '')}</div></div><span class="muted">›</span></div>`).join('');
+    $('usersList').innerHTML = (pHtml + rHtml) || `<div class="muted small" style="padding:14px">No posts or reels found with #${esc(cleanQuery)}.</div>`;
+    return;
+  }
+
   const [usersSnap, followingSnap, sentReqSnap] = await Promise.all([
     getDocs(query(collection(db, 'users'), limit(100))),
     getDocs(collection(db, 'users', user.uid, 'following')),
@@ -2952,18 +3845,56 @@ async function loadRequests() {
   $('requests').innerHTML = items.join('') || '<div class="muted small" style="padding:12px 16px">No pending follow requests.</div>';
 }
 
+async function createActivityNotification(toUid, text, kind = 'activity', targetId = '') {
+  if (!user || !toUid || toUid === user.uid) return;
+  try {
+    const me = (await getDoc(doc(db, 'users', user.uid))).data() || {};
+    await addDoc(collection(db, 'notifications'), {
+      toUid,
+      fromUid: user.uid,
+      fromName: me.displayName || user.displayName || 'Member',
+      fromPhoto: me.photoURL || user.photoURL || '',
+      text,
+      kind,
+      targetId,
+      read: false,
+      createdAtMs: Date.now(),
+      createdAt: serverTimestamp()
+    });
+  } catch (_) {}
+}
+
 async function loadActivity() {
   if (!user) return;
-  const fSnap = await getDocs(collection(db, 'users', user.uid, 'followers'));
-  const recent = fSnap.docs.slice(0, 15);
-  const html = await Promise.all(recent.map(async d => {
+  const [nSnap, fSnap] = await Promise.all([
+    getDocs(query(collection(db, 'notifications'), where('toUid', '==', user.uid), limit(30))).catch(() => ({ docs: [] })),
+    getDocs(collection(db, 'users', user.uid, 'followers')).catch(() => ({ docs: [] }))
+  ]);
+
+  const notifs = nSnap.docs
+    .map(d => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (b.createdAtMs || b.createdAt?.seconds * 1000 || 0) - (a.createdAtMs || a.createdAt?.seconds * 1000 || 0));
+
+  const nHtml = notifs.map(n => {
+    const clickAct = n.kind === 'post' && n.targetId
+      ? `openSinglePost('${esc(n.targetId)}')`
+      : (n.kind === 'reel' && n.targetId ? `qgOpenReelFromFeed('${esc(n.targetId)}')` : `openUserProfile('${esc(n.fromUid || '')}')`);
+    const age = n.createdAtMs ? formatChatRelTime(Number(n.createdAtMs)) : '';
+    return `<div class="row" style="cursor:pointer" onclick="${clickAct}">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">${avatarHtml(n.fromPhoto, n.fromName)}<div style="min-width:0"><b>${esc(n.fromName || 'Member')}</b> <span class="muted">${esc(n.text || '')}</span>${age ? ` <span class="xs muted">${age}</span>` : ''}</div></div>
+    </div>`;
+  }).join('');
+
+  const recent = fSnap.docs.slice(0, 12);
+  const fHtml = (await Promise.all(recent.map(async d => {
     const uSnap = await getDoc(doc(db, 'users', d.id));
     const ud = uSnap.data() || {};
     return `<div class="row" style="cursor:pointer" onclick="openUserProfile('${d.id}')">
       <div style="display:flex;align-items:center;gap:10px">${avatarHtml(ud.photoURL, ud.displayName)}<div><b>${esc(ud.displayName || 'Member')}</b> <span class="muted">started following you.</span></div></div>
     </div>`;
-  }));
-  $('activityFeed').innerHTML = html.join('') || '<div class="muted small" style="padding:12px 16px">No recent activity.</div>';
+  }))).join('');
+
+  $('activityFeed').innerHTML = (nHtml + fHtml) || '<div class="muted small" style="padding:12px 16px">No recent activity.</div>';
 }
 
 window.acceptRequest = async (id, from) => {
@@ -2990,11 +3921,109 @@ window.reportPrompt = async () => {
   if (reason) await addDoc(collection(db, 'reports'), { reporterId: user.uid, reason: reason.slice(0, 300), createdAt: serverTimestamp(), status: 'open' });
 };
 
+let shareSheetUsersCache = [];
+
+window.openShareSheet = async (kind, id) => {
+  if (!user || !id) return;
+  try {
+    const colName = kind === 'reel' ? 'reels' : 'posts';
+    const snap = await getDoc(doc(db, colName, id));
+    const d = snap.exists() ? (snap.data() || {}) : {};
+    activeShareTarget = { kind, id, data: d };
+    if ($('qgShareSheetTitle')) $('qgShareSheetTitle').textContent = kind === 'reel' ? 'Share Reel' : 'Share Post';
+    const sBtn = $('qgShareStoryBtn');
+    if (sBtn) sBtn.classList.toggle('hidden', kind !== 'post' || !d.imageData);
+    if ($('qgShareDmSearch')) $('qgShareDmSearch').value = '';
+    $('qgShareSheetModal')?.classList.add('show');
+    if (!shareSheetUsersCache.length) {
+      const uSnap = await getDocs(query(collection(db, 'users'), limit(60)));
+      shareSheetUsersCache = uSnap.docs.map(x => ({ uid: x.id, ...x.data() })).filter(x => x.uid !== user.uid && !blockedSet.has(x.uid));
+    }
+    renderShareSheetUsers('');
+  } catch (e) { alert(e.message); }
+};
+
+window.renderShareSheetUsers = (qTxt = '') => {
+  const box = $('qgShareDmList');
+  if (!box) return;
+  const ql = (qTxt || '').trim().toLowerCase().replace(/^@/, '');
+  const list = shareSheetUsersCache.filter(u => !ql || (u.displayName || '').toLowerCase().includes(ql) || (u.username || '').toLowerCase().includes(ql)).slice(0, 20);
+  box.innerHTML = list.map(u => `
+    <div class="row" style="padding:8px 4px;border-bottom:1px solid var(--line)">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
+        ${avatarHtml(u.photoURL, u.displayName)}
+        <div style="min-width:0"><b class="small">${esc(u.displayName || 'Member')}</b><div class="xs muted">${u.username ? '@' + esc(u.username) : ''}</div></div>
+      </div>
+      <button type="button" class="btn qg-btn-blue" style="padding:6px 12px;font-size:12px" onclick="sendSharedItemToDm('${esc(u.uid)}', '${esc(u.displayName || 'Member').replace(/'/g, "\\'")}', this)">Send</button>
+    </div>
+  `).join('') || '<div class="muted small" style="padding:12px;text-align:center">No users found.</div>';
+};
+
+window.sendSharedItemToDm = async (targetUid, targetName, btn) => {
+  if (!activeShareTarget || !targetUid) return;
+  if (btn) { btn.disabled = true; btn.textContent = 'Sending...'; }
+  try {
+    const { kind, id, data } = activeShareTarget;
+    const chatId = [user.uid, targetUid].sort().join('_');
+    const meSnap = await getDoc(doc(db, 'users', user.uid));
+    const md = meSnap.data() || {};
+    await setDoc(doc(db, 'chats', chatId), { participants: [user.uid, targetUid], lastMessage: `Shared a ${kind}`, updatedAt: serverTimestamp() }, { merge: true });
+    await addDoc(collection(db, 'chats', chatId, 'messages'), {
+      senderId: user.uid,
+      senderName: md.displayName || user.displayName || 'Member',
+      text: `${kind === 'reel' ? '🎬' : '📷'} Shared ${kind} by ${data.authorName || 'Member'}`,
+      sharedPost: {
+        kind,
+        id,
+        authorName: data.authorName || 'Member',
+        caption: (data.caption || '').slice(0, 80),
+        thumb: data.coverData || data.imageData || (kind === 'reel' && data.mediaType === 'image' ? data.mediaData : '')
+      },
+      seen: false,
+      hiddenFor: [],
+      createdAt: serverTimestamp()
+    });
+    if (kind === 'post') {
+      try { await updateDoc(doc(db, 'posts', id), { shareCount: (data.shareCount || 0) + 1 }); } catch (_) {}
+    }
+    if (btn) { btn.textContent = 'Sent ✓'; btn.style.background = '#188038'; }
+    if (typeof window.qgToast === 'function') window.qgToast(`Sent to ${targetName} ✓`);
+  } catch (e) {
+    if (btn) { btn.disabled = false; btn.textContent = 'Send'; }
+    alert(e.message);
+  }
+};
+
+window.executeShareToStory = () => {
+  if (!activeShareTarget || activeShareTarget.kind !== 'post') return;
+  const d = activeShareTarget.data || {};
+  $('qgShareSheetModal')?.classList.remove('show');
+  $('postModal')?.classList.remove('show');
+  openStoryEditor('image', d.imageData || '');
+  if ($('storyTextInput')) {
+    $('storyTextInput').value = `@${(d.authorName || 'creator').replace(/\s+/g, '')} ${(d.caption || '').slice(0, 60)}`.trim();
+    syncStoryTextOverlay();
+  }
+};
+
+window.executeExternalShare = async () => {
+  if (!activeShareTarget) return;
+  const { kind, id, data } = activeShareTarget;
+  const url = `${location.origin}/#${kind}-${id}`;
+  if (kind === 'post') {
+    try { await updateDoc(doc(db, 'posts', id), { shareCount: (data.shareCount || 0) + 1 }); } catch (_) {}
+  }
+  $('qgShareSheetModal')?.classList.remove('show');
+  if (navigator.share) navigator.share({ title: `Quickgram ${kind}`, url }).catch(() => {});
+  else {
+    try { await navigator.clipboard?.writeText(url); } catch (_) {}
+    if (typeof window.qgToast === 'function') window.qgToast('Link copied ✓');
+    else alert('Link: ' + url);
+  }
+};
+
 window.sharePost = async id => {
-  let url = location.href + '#post-' + id;
-  try { const s = await getDoc(doc(db, 'posts', id)); if (s.exists()) await updateDoc(doc(db, 'posts', id), { shareCount: (s.data().shareCount || 0) + 1 }); } catch (_) {}
-  if (navigator.share) navigator.share({ title: 'Quickgram post', url });
-  else alert('Post link: ' + url);
+  await openShareSheet('post', id);
 };
 
 let currentInboxTab = 'primary';
@@ -3664,10 +4693,13 @@ async function loadChats() {
           const lm = mSnap.docs[0].data();
           t.lastPreview = summarizeThreadMsg(lm, lm.senderId === user.uid);
           t.lastTimeMs = lm.createdAt?.seconds ? lm.createdAt.seconds * 1000 : (lm.createdAtMs || 0);
-          t.unreadFromOther = lm.senderId !== user.uid && (!Array.isArray(lm.seenBy) || !lm.seenBy.includes(user.uid));
+          t.unreadFromOther = lm.senderId !== user.uid && lm.seen !== true;
         }
       } catch (_) {}
     }));
+    const hasAnyUnread = allInboxThreads.some(t => !!t.unreadFromOther);
+    $('inboxBadge')?.classList.toggle('hidden', !hasAnyUnread);
+    $('inboxHeaderBadge')?.classList.toggle('hidden', !hasAnyUnread);
     allInboxThreads.sort((a, b) => (b.lastTimeMs || 0) - (a.lastTimeMs || 0));
     renderInboxThreads();
   } catch (e) { $('chatList').innerHTML = `<div class="card muted">Error: ${esc(e.message)}</div>`; }
@@ -3733,14 +4765,73 @@ window.closeMsgActionModal = () => {
   $('msgActionModal')?.classList.remove('show');
 };
 
+let chatMetaUnsub = null;
+let replyingToChatMsg = null;
+let chatTypingClearTimer = null;
+let chatLastTypingSentMs = 0;
+
+function setTypingHeartbeat(isTyping) {
+  if (!activeChatId || !user) return;
+  const now = Date.now();
+  if (isTyping && now - chatLastTypingSentMs < 2000) return;
+  chatLastTypingSentMs = isTyping ? now : 0;
+  setDoc(doc(db, 'chats', activeChatId), {
+    typing: { [user.uid]: isTyping ? now : 0 }
+  }, { merge: true }).catch(() => {});
+}
+
+window.reactToChatMessage = async (msgId, emoji) => {
+  closeMsgActionModal();
+  if (!activeChatId || !msgId || !user || !emoji) return;
+  const m = messagesCacheMap.get(msgId) || {};
+  const next = { ...(m.reactions && typeof m.reactions === 'object' ? m.reactions : {}) };
+  if (next[user.uid] === emoji) delete next[user.uid];
+  else next[user.uid] = emoji;
+  try {
+    await updateDoc(doc(db, 'chats', activeChatId, 'messages', msgId), {
+      reactions: next,
+      liked: Object.values(next).includes('❤️')
+    });
+  } catch (e) { alert(e.message); }
+};
+
+window.replyToChatMessage = msgId => {
+  const m = messagesCacheMap.get(msgId);
+  if (!m) return;
+  const preview = (m.text || (m.imageData ? '📷 Photo' : m.videoData ? '🎬 Video' : m.audioData ? '🎤 Voice message' : m.locationData ? '📍 Location' : 'Message')).slice(0, 70);
+  replyingToChatMsg = { id: msgId, senderName: m.senderName || 'Member', text: preview };
+  if ($('chatReplyTxt')) $('chatReplyTxt').textContent = `Replying to ${replyingToChatMsg.senderName}: ${preview}`;
+  $('chatReplyBar')?.classList.remove('hidden');
+  $('messageText')?.focus();
+};
+
+window.cancelChatMessageReply = () => {
+  replyingToChatMsg = null;
+  $('chatReplyBar')?.classList.add('hidden');
+};
+
+window.openSharedItemFromDm = (kind, id) => {
+  if (!id) return;
+  if (kind === 'reel') {
+    go('reels');
+  } else if (typeof window.openSinglePost === 'function') {
+    window.openSinglePost(id);
+  }
+};
+
 window.openMessageActionMenu = msgId => {
   const m = messagesCacheMap.get(msgId);
   if (!m || !user) return;
   activeHoldMsgId = msgId;
   const isMe = m.senderId === user.uid;
   const isSeen = !!m.seen;
+  const myReact = (m.reactions && m.reactions[user.uid]) || (m.liked && !isMe ? '❤️' : '');
+  const reactRow = `<div style="display:flex;justify-content:space-around;gap:6px;padding:8px 6px 12px;border-bottom:1px solid var(--line);margin-bottom:6px">
+    ${['❤️', '😂', '😮', '😢', '😡', '👍'].map(em => `<button type="button" onclick="reactToChatMessage('${msgId}','${em}')" style="font-size:22px;background:${myReact === em ? 'rgba(0,149,246,0.22)' : 'rgba(255,255,255,0.06)'};border:${myReact === em ? '1.5px solid var(--blue)' : '1px solid transparent'};border-radius:999px;width:40px;height:40px;cursor:pointer">${em}</button>`).join('')}
+  </div>`;
 
-  let itemsHtml = '';
+  let itemsHtml = reactRow;
+  itemsHtml += `<div class="ig-mitem" onclick="closeMsgActionModal();replyToChatMessage('${msgId}')"><span>↩️</span><span><b>Reply</b></span></div>`;
   if (m.imageData || m.videoData) {
     const isVid = !!(m.videoData || m.mediaType === 'video');
     itemsHtml += `<div class="ig-mitem" onclick="closeMsgActionModal();openChatMediaViewer('${msgId}')"><span>${isVid ? '🎬' : '🔍'}</span><span><b>${isVid ? 'Play Video' : 'View & Zoom Photo'}</b></span></div>`;
@@ -3753,7 +4844,6 @@ window.openMessageActionMenu = msgId => {
     itemsHtml += `<div class="ig-mitem danger" onclick="executeMessageAction('delete_everyone','${msgId}')"><span>🗑</span><span><b>Delete for everyone</b></span></div>`;
     itemsHtml += `<div class="ig-mitem" onclick="executeMessageAction('delete_me','${msgId}')"><span>🙈</span><span>Delete for me</span></div>`;
   } else {
-    itemsHtml += `<div class="ig-mitem" onclick="toggleChatHeart('${msgId}', ${!!m.liked});closeMsgActionModal()"><span>${m.liked ? '💔' : '❤️'}</span><span>${m.liked ? 'Remove heart' : 'Heart message'}</span></div>`;
     itemsHtml += `<div class="ig-mitem danger" onclick="executeMessageAction('delete_me','${msgId}')"><span>🗑</span><span>Delete for me</span></div>`;
   }
 
@@ -3814,15 +4904,19 @@ function attachHoldToMessageEl(el, msgId, isMe, currentLiked) {
 let chatVanishMode = false;
 let vanishSeenMsgIds = new Set();
 
-window.toggleChatVanishMode = (forceState = null) => {
-  chatVanishMode = (typeof forceState === 'boolean') ? forceState : !chatVanishMode;
+window.toggleChatVanishMode = (forceState = null, skipSync = false) => {
+  const nextVal = (typeof forceState === 'boolean') ? forceState : !chatVanishMode;
+  chatVanishMode = nextVal;
   const banner = $('vanishModeBanner');
   if (banner) banner.classList.toggle('hidden', !chatVanishMode);
   const msgInp = $('messageText');
   if (msgInp) {
     msgInp.placeholder = chatVanishMode ? '👻 Vanish message...' : 'Message...';
   }
-  if (typeof window.qgToast === 'function') {
+  if (!skipSync && activeChatId) {
+    setDoc(doc(db, 'chats', activeChatId), { vanishMode: chatVanishMode }, { merge: true }).catch(() => {});
+  }
+  if (!skipSync && typeof window.qgToast === 'function') {
     window.qgToast(chatVanishMode ? '👻 Vanish Mode ON' : 'Vanish Mode OFF');
   }
 };
@@ -3937,8 +5031,32 @@ function bindMessagesStream(chatId) {
           <a href="${mapsUrl}" target="_blank" rel="noopener" class="chat-loc-open-btn">Open in Google Maps ↗</a>
         </div>`;
       }
-      const heartTag = m.liked ? `<div class="msg-meta">❤️</div>` : '';
-      return `<div class="msg ${cls}" data-msgid="${m.id}">${senderTag}${imgTag}${vidTag}${audTag}${locTag}${locTag ? '' : esc(m.text || '')}${heartTag}</div>`;
+      const replyTag = (m.replyTo && m.replyTo.text)
+        ? `<div style="border-left:3px solid rgba(255,255,255,0.6);padding:4px 8px;margin-bottom:5px;border-radius:6px;background:rgba(0,0,0,0.18);font-size:11px;line-height:1.3"><b>${esc(m.replyTo.senderName || 'Reply')}</b><div style="opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.replyTo.text)}</div></div>`
+        : '';
+      let sharedTag = '';
+      if (m.sharedPost && m.sharedPost.id) {
+        const sp = m.sharedPost;
+        const spKind = esc(sp.kind || 'post').replace(/'/g, "\\'");
+        const spId = esc(sp.id).replace(/'/g, "\\'");
+        sharedTag = `<div onclick="event.stopPropagation();openSharedItemFromDm('${spKind}','${spId}')" style="cursor:pointer;border:1px solid rgba(255,255,255,0.2);border-radius:10px;overflow:hidden;margin-bottom:5px;background:rgba(0,0,0,0.22);min-width:170px;max-width:230px">
+          ${sp.thumb ? `<img src="${esc(sp.thumb)}" alt="Shared" style="width:100%;max-height:150px;object-fit:cover;display:block">` : ''}
+          <div style="padding:7px 9px">
+            <div style="font-size:11px;font-weight:700">${sp.kind === 'reel' ? '🎬 Reel' : '📷 Post'} • ${esc(sp.authorName || 'Member')}</div>
+            ${sp.caption ? `<div style="font-size:11px;opacity:.82;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(sp.caption)}</div>` : ''}
+          </div>
+        </div>`;
+      }
+      const reactCounts = {};
+      if (m.reactions && typeof m.reactions === 'object') {
+        Object.values(m.reactions).filter(Boolean).forEach(em => { reactCounts[em] = (reactCounts[em] || 0) + 1; });
+      }
+      if (!Object.keys(reactCounts).length && m.liked) reactCounts['❤️'] = 1;
+      const reactEntries = Object.entries(reactCounts);
+      const heartTag = reactEntries.length
+        ? `<div class="msg-meta" style="display:flex;gap:4px;flex-wrap:wrap">${reactEntries.map(([em, c]) => `<span style="background:rgba(255,255,255,0.16);border-radius:999px;padding:1px 6px;font-size:11px">${em}${c > 1 ? ' ' + c : ''}</span>`).join('')}</div>`
+        : '';
+      return `<div class="msg ${cls}" data-msgid="${m.id}">${senderTag}${replyTag}${sharedTag}${imgTag}${vidTag}${audTag}${locTag}${(locTag || sharedTag) ? '' : esc(m.text || '')}${heartTag}</div>`;
     }).join('');
 
     box.querySelectorAll('.msg[data-msgid]').forEach(el => {
@@ -3951,12 +5069,42 @@ function bindMessagesStream(chatId) {
   });
 }
 
+function bindChatMetaStream(chatId, baseName = '') {
+  if (chatMetaUnsub) { chatMetaUnsub(); chatMetaUnsub = null; }
+  $('chatTypingIndicator')?.classList.add('hidden');
+  chatMetaUnsub = onSnapshot(doc(db, 'chats', chatId), snap => {
+    if (activeChatId !== chatId) return;
+    const d = snap.exists() ? (snap.data() || {}) : {};
+    if (typeof d.vanishMode === 'boolean' && d.vanishMode !== chatVanishMode) {
+      window.toggleChatVanishMode(d.vanishMode, true);
+    }
+    const typingMap = d.typing || {};
+    const now = Date.now();
+    const someoneTyping = Object.entries(typingMap).some(([uid, ts]) => uid !== user?.uid && (now - Number(ts || 0)) < 6500);
+    const typEl = $('chatTypingIndicator');
+    if (typEl) {
+      typEl.textContent = `${baseName || activeChatMeta.name || 'Friend'} is typing...`;
+      typEl.classList.toggle('hidden', !someoneTyping);
+    }
+  }, () => {});
+  loadChatPrefsMap().then(prefs => {
+    if (activeChatId !== chatId) return;
+    const pref = prefs[chatId] || {};
+    activeChatMeta.theme = pref.theme || '';
+    activeChatMeta.nickname = pref.nickname || '';
+    if ($('messages')) $('messages').style.background = pref.theme || '';
+    if (pref.nickname && $('chatTitle')) $('chatTitle').textContent = pref.nickname;
+  }).catch(() => {});
+}
+
 window.openChat = (otherUid, otherName, otherPhoto = '') => {
   activeChatId = [user.uid, otherUid].sort().join('_');
   activeChatMeta = { isGroup: false, otherUid, name: otherName, members: [user.uid, otherUid], theme: 'default', nickname: '' };
+  cancelChatMessageReply();
+  if ($('messages')) $('messages').style.background = '';
   $('chatTitle').textContent = otherName;
   checkUserVerifiedById(otherUid).then(isV => {
-    if (activeChatMeta.otherUid === otherUid && $('chatTitle')) {
+    if (activeChatMeta.otherUid === otherUid && $('chatTitle') && !activeChatMeta.nickname) {
       $('chatTitle').innerHTML = `${esc(otherName)}${verifiedBadgeHtml(getCachedBadgeArg(otherUid) || isV, true, otherUid)}`;
     }
   });
@@ -3977,30 +5125,40 @@ window.openChat = (otherUid, otherName, otherPhoto = '') => {
   $('chatHeaderAvatar').innerHTML = otherPhoto ? `<img src="${esc(otherPhoto)}" alt="${chHdr}" onerror="const p=this.parentElement;this.remove();if(p)p.textContent='${chHdr}'">` : chHdr;
   $('messages').innerHTML = '<div class="muted small" style="text-align:center">Loading...</div>';
   go('chat');
+  bindChatMetaStream(activeChatId, otherName);
   bindMessagesStream(activeChatId);
 };
 
 window.openGroupChat = (groupId, groupName, members = []) => {
   activeChatId = groupId;
   activeChatMeta = { isGroup: true, otherUid: '', name: groupName, members, theme: 'default', nickname: '' };
+  cancelChatMessageReply();
+  if ($('messages')) $('messages').style.background = '';
   $('chatTitle').textContent = groupName;
   $('chatSubtitle').textContent = `${members.length} members • Group Video Call ready`;
   $('chatHeaderAvatar').textContent = '👥';
   $('messages').innerHTML = '<div class="muted small" style="text-align:center">Loading group messages...</div>';
   go('chat');
+  bindChatMetaStream(activeChatId, groupName);
   bindMessagesStream(activeChatId);
 };
 
 window.closeChat = () => {
+  setTypingHeartbeat(false);
+  clearTimeout(chatTypingClearTimer);
   cleanupVanishSeenMessages();
   cancelVoiceRecord();
   closeChatLiveCamera();
+  cancelChatMessageReply();
   chatVanishMode = false;
   $('vanishModeBanner')?.classList.add('hidden');
+  $('chatTypingIndicator')?.classList.add('hidden');
+  if ($('messages')) $('messages').style.background = '';
   if ($('messageText')) { $('messageText').value = ''; $('messageText').placeholder = 'Message...'; }
   syncChatInputBarState();
   if (chatUnsub) { chatUnsub(); chatUnsub = null; }
   if (chatOtherUserUnsub) { chatOtherUserUnsub(); chatOtherUserUnsub = null; }
+  if (chatMetaUnsub) { chatMetaUnsub(); chatMetaUnsub = null; }
   $('chatExtrasDrawer')?.classList.add('hidden');
   $('chatStickerTray')?.classList.add('hidden');
   go('inbox');
@@ -4018,6 +5176,13 @@ window.syncChatInputBarState = () => {
   const hasText = txt.length > 0;
   $('chatPillTools')?.classList.toggle('hidden', hasText);
   $('chatSendBtn')?.classList.toggle('hidden', !hasText);
+  clearTimeout(chatTypingClearTimer);
+  if (hasText) {
+    setTypingHeartbeat(true);
+    chatTypingClearTimer = setTimeout(() => setTypingHeartbeat(false), 4000);
+  } else {
+    setTypingHeartbeat(false);
+  }
 };
 
 window.toggleChatStickerTray = () => {
@@ -4258,15 +5423,21 @@ window.openChatDetailsModal = () => {
   $('chatDetailsModal').classList.add('show');
 };
 
-window.applyChatThemeColor = bg => {
+window.applyChatThemeColor = async bg => {
   const box = $('messages');
   if (box) box.style.background = bg || '';
+  activeChatMeta.theme = bg || '';
+  if (activeChatId) await setChatPref(activeChatId, { theme: bg || '' });
   $('chatDetailsModal')?.classList.remove('show');
 };
 
-window.setChatNickname = () => {
-  const nick = prompt('Enter nickname for this chat:', activeChatMeta.name || '');
-  if (nick && nick.trim()) $('chatTitle').textContent = nick.trim();
+window.setChatNickname = async () => {
+  const nick = prompt('Enter nickname for this chat (blank to reset):', activeChatMeta.nickname || activeChatMeta.name || '');
+  if (nick === null) { $('chatDetailsModal')?.classList.remove('show'); return; }
+  const clean = nick.trim().slice(0, 40);
+  activeChatMeta.nickname = clean;
+  if ($('chatTitle')) $('chatTitle').textContent = clean || activeChatMeta.name || 'Chat';
+  if (activeChatId) await setChatPref(activeChatId, { nickname: clean });
   $('chatDetailsModal')?.classList.remove('show');
 };
 
@@ -4275,19 +5446,29 @@ window.sendMessage = async () => {
   const input = $('messageText');
   const text = input.value.trim();
   if (!text) return;
+  const replySnap = replyingToChatMsg ? { ...replyingToChatMsg } : null;
   input.value = '';
+  cancelChatMessageReply();
   syncChatInputBarState();
   $('chatStickerTray')?.classList.add('hidden');
   $('chatExtrasDrawer')?.classList.add('hidden');
   try {
-    await addDoc(collection(db, 'chats', activeChatId, 'messages'), {
+    const payload = {
       senderId: user.uid,
       senderName: user.displayName || 'Member',
       text,
       seen: false,
       hiddenFor: [],
       createdAt: serverTimestamp()
-    });
+    };
+    if (replySnap) payload.replyTo = replySnap;
+    await addDoc(collection(db, 'chats', activeChatId, 'messages'), payload);
+    setDoc(doc(db, 'chats', activeChatId), {
+      participants: activeChatMeta.members || [user.uid],
+      lastMessage: text.slice(0, 80),
+      lastSenderId: user.uid,
+      updatedAt: serverTimestamp()
+    }, { merge: true }).catch(() => {});
   } catch (e) { alert(e.message); }
 };
 
@@ -6214,6 +7395,7 @@ let adminSearchQuery = '';
 let adminUsersCache = [];
 let adminSubmissionsCache = [];
 let adminMusicCache = [];
+let adminReportsCache = [];
 let adminEditingProfileUid = '';
 let adminEditingPhotoData = null; // null = keep existing, '' = remove, dataUrl = new photo
 let adminBanPromptUid = '';
@@ -6251,11 +7433,12 @@ function getFilteredAdminUsers(queryTxt = adminSearchQuery) {
 window.refreshAdminCommandCenter = async () => {
   if (!isCurrentUserAdmin()) return;
   try {
-    const [uSnap, pSnap, upiSnap, mSnap] = await Promise.all([
+    const [uSnap, pSnap, upiSnap, mSnap, rSnap] = await Promise.all([
       getDocs(query(collection(db, 'users'), limit(120))),
       getDocs(query(collection(db, 'paymentSubmissions'), limit(80))),
       getDoc(doc(db, 'appConfig', 'upi')).catch(() => null),
-      getDocs(query(collection(db, 'audioTracks'), limit(100))).catch(() => null)
+      getDocs(query(collection(db, 'audioTracks'), limit(100))).catch(() => null),
+      getDocs(query(collection(db, 'reports'), limit(80))).catch(() => null)
     ]);
     adminUsersCache = uSnap.docs.map(d => ({ uid: d.id, ...d.data() }));
     adminSubmissionsCache = pSnap.docs
@@ -6271,6 +7454,15 @@ window.refreshAdminCommandCenter = async () => {
         .sort((a, b) => {
           const ta = a.createdAt?.seconds ? a.createdAt.seconds * 1000 : Number(a.createdAtMs || 0);
           const tb = b.createdAt?.seconds ? b.createdAt.seconds * 1000 : Number(b.createdAtMs || 0);
+          return tb - ta;
+        });
+    }
+    if (rSnap) {
+      adminReportsCache = rSnap.docs
+        .map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => {
+          const ta = a.createdAt?.seconds ? a.createdAt.seconds * 1000 : 0;
+          const tb = b.createdAt?.seconds ? b.createdAt.seconds * 1000 : 0;
           return tb - ta;
         });
     }
@@ -6324,7 +7516,8 @@ function renderAdminCommandCenterShell() {
     { key: 'badges', ico: '👑', label: 'Pro' },
     { key: 'bans', ico: '🚫', label: 'Ban ID' },
     { key: 'profiles', ico: '✏️', label: 'Profile' },
-    { key: 'music', ico: '🎵', label: 'Music' }
+    { key: 'music', ico: '🎵', label: 'Music' },
+    { key: 'reports', ico: '🛡️', label: 'Reports' }
   ];
 
   body.innerHTML = `
@@ -6358,7 +7551,89 @@ function renderAdminActiveTabContent(preserveFocus = false) {
   else if (activeAdminTab === 'bans') renderAdminBansTab(box, preserveFocus);
   else if (activeAdminTab === 'profiles') renderAdminProfilesTab(box, preserveFocus);
   else if (activeAdminTab === 'music') renderAdminMusicTab(box, preserveFocus);
+  else if (activeAdminTab === 'reports') renderAdminReportsTab(box, preserveFocus);
 }
+
+function renderAdminReportsTab(box, preserveFocus = false) {
+  const qLower = (adminSearchQuery || '').trim().toLowerCase();
+  const rows = adminReportsCache.filter(r => {
+    if (!qLower) return true;
+    return (r.reason || '').toLowerCase().includes(qLower)
+      || (r.postId || '').toLowerCase().includes(qLower)
+      || (r.reporterId || '').toLowerCase().includes(qLower)
+      || (r.status || 'open').toLowerCase().includes(qLower);
+  });
+  const openCount = adminReportsCache.filter(r => (r.status || 'open') === 'open').length;
+
+  const listHtml = rows.length
+    ? rows.map(r => {
+        const st = r.status || 'open';
+        const stCls = st === 'open' ? 'vip-st-ban' : 'vip-st-ok';
+        const safeId = esc(r.id).replace(/'/g, "\\'");
+        const safePostId = esc(r.postId || '').replace(/'/g, "\\'");
+        const reporterUser = adminUsersCache.find(u => u.uid === r.reporterId);
+        const reporterLbl = reporterUser ? (reporterUser.username ? `@${reporterUser.username}` : reporterUser.displayName) : (r.reporterId || 'User').slice(0, 12);
+        return `
+          <div class="vip-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+              <b style="color:#fff;font-size:13px">${r.postId ? 'Reported Post' : 'App / User Report'}</b>
+              <span class="vip-status ${stCls}">${esc(st.toUpperCase())}</span>
+            </div>
+            <div style="font-size:13px;color:#e5e7eb;margin-bottom:6px">"${esc(r.reason || 'No reason provided')}"</div>
+            <div class="vip-muted" style="margin-bottom:10px">By: ${esc(reporterLbl)}${r.postId ? ` • Post: ${esc(r.postId.slice(0, 10))}` : ''}</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              ${r.postId ? `<button type="button" class="vip-btn-ghost" onclick="openSinglePost('${safePostId}')">👁 View Post</button>` : ''}
+              ${r.postId ? `<button type="button" class="vip-btn-ban" onclick="adminResolveReport('${safeId}','delete_post','${safePostId}')">🗑 Delete Post</button>` : ''}
+              ${st === 'open' ? `<button type="button" class="vip-btn-ok" onclick="adminResolveReport('${safeId}','dismiss','${safePostId}')">✓ Dismiss</button>` : ''}
+              <button type="button" class="vip-btn-ghost" onclick="adminResolveReport('${safeId}','remove','${safePostId}')">✕ Remove</button>
+            </div>
+          </div>
+        `;
+      }).join('')
+    : `<div class="vip-card" style="text-align:center;padding:22px"><div class="vip-muted">No reports found. Community looks clean!</div></div>`;
+
+  if (!preserveFocus || !$('adminReportsListWrap')) {
+    box.innerHTML = `
+      <div class="vip-card">
+        <div class="vip-card-title">
+          <span>🛡️ Moderation Reports Queue</span>
+          <span class="vip-status ${openCount ? 'vip-st-ban' : 'vip-st-ok'}">${openCount} Open</span>
+        </div>
+        <div class="vip-muted">Review reported posts &amp; feedback, preview content, delete violating posts, or dismiss reports.</div>
+      </div>
+      <input id="adminReportsSearchInp" class="vip-input" style="margin-bottom:10px" value="${esc(adminSearchQuery)}" placeholder="Search reason, post ID, reporter..." oninput="onAdminSearchInput(this.value)">
+      <div id="adminReportsListWrap">${listHtml}</div>
+    `;
+  } else {
+    $('adminReportsListWrap').innerHTML = listHtml;
+  }
+}
+
+window.adminResolveReport = async (reportId, action, targetPostId = '') => {
+  if (!isCurrentUserAdmin() || !reportId) return;
+  try {
+    if (action === 'delete_post' && targetPostId) {
+      if (!confirm('Delete this reported post permanently?')) return;
+      await deleteDoc(doc(db, 'posts', targetPostId)).catch(() => {});
+      await updateDoc(doc(db, 'reports', reportId), { status: 'resolved', resolvedAt: serverTimestamp() });
+      const item = adminReportsCache.find(r => r.id === reportId);
+      if (item) item.status = 'resolved';
+      if (typeof window.qgToast === 'function') window.qgToast('Post deleted & report resolved ✓');
+    } else if (action === 'dismiss') {
+      await updateDoc(doc(db, 'reports', reportId), { status: 'dismissed', resolvedAt: serverTimestamp() });
+      const item = adminReportsCache.find(r => r.id === reportId);
+      if (item) item.status = 'dismissed';
+      if (typeof window.qgToast === 'function') window.qgToast('Report dismissed');
+    } else if (action === 'remove') {
+      await deleteDoc(doc(db, 'reports', reportId));
+      adminReportsCache = adminReportsCache.filter(r => r.id !== reportId);
+      if (typeof window.qgToast === 'function') window.qgToast('Report removed');
+    }
+    renderAdminCommandCenterShell();
+  } catch (e) {
+    alert('Report action failed: ' + (e.message || 'error'));
+  }
+};
 
 function renderAdminMusicTab(box, preserveFocus = false) {
   const qLower = (adminSearchQuery || '').trim().toLowerCase();
@@ -7235,69 +8510,36 @@ window.openReelSoundLibraryPicker = async (targetMode = 'reel') => {
 window.renderReelSoundLibraryList = async (filterTxt = '') => {
   const box = $('reelSoundLibraryList');
   if (!box) return;
-  box.innerHTML = '<div class="muted small" style="padding:12px">Loading Cloudflare music library...</div>';
+  box.innerHTML = '<div class="muted small" style="padding:12px">Loading uploaded music library...</div>';
   const qLower = (filterTxt || '').trim().toLowerCase();
   try {
-    const [tracksSnap, reelsSnap] = await Promise.all([
-      getDocs(query(collection(db, 'audioTracks'), limit(80))),
-      getDocs(query(collection(db, 'reels'), limit(40)))
-    ]);
-    const items = [];
-    const seen = new Set();
-    tracksSnap.docs.forEach(d => {
-      const t = d.data() || {};
-      seen.add(d.id);
-      items.push({
-        audioId: d.id,
-        title: t.title || 'Original Track',
-        creatorName: t.artist || t.creatorName || 'Quickgram Music',
-        audioData: t.audioUrl || t.audioData || '',
-        isAdminTrack: !!t.isAdminTrack,
-        usesCount: t.usesCount || 1
-      });
-    });
-    reelsSnap.docs.forEach(d => {
-      const r = d.data();
-      const aid = r.audioId || ('reel_audio_' + d.id);
-      if (seen.has(aid)) return;
-      seen.add(aid);
-      items.push({
-        audioId: aid,
-        title: r.audio || 'Original Audio',
-        creatorName: r.authorName || 'Creator',
-        audioData: r.audioData || '',
-        isAdminTrack: false,
-        usesCount: 1
-      });
-    });
-    items.sort((a, b) => Number(b.isAdminTrack) - Number(a.isAdminTrack));
-
+    const items = await fetchQuickgramMusicLibrary();
     const filtered = qLower
-      ? items.filter(it => it.title.toLowerCase().includes(qLower) || it.creatorName.toLowerCase().includes(qLower))
+      ? items.filter(it => it.title.toLowerCase().includes(qLower) || (it.artist || '').toLowerCase().includes(qLower))
       : items;
 
     if (!filtered.length) {
-      box.innerHTML = '<div class="muted small" style="padding:16px;text-align:center">No songs found. Upload songs from Admin Music Panel or Device Audio!</div>';
+      box.innerHTML = '<div class="muted small" style="padding:16px;text-align:center">No uploaded songs found yet. Admin can upload songs in the Admin Music tab!</div>';
       return;
     }
 
     box.innerHTML = filtered.map(it => {
       const safeId = esc(it.audioId).replace(/'/g, "\\'");
       const safeTitle = esc(it.title).replace(/'/g, "\\'");
-      const safeCreator = esc(it.creatorName).replace(/'/g, "\\'");
-      const safeUrl = esc(it.audioData || '').replace(/'/g, "\\'");
-      const previewBtn = it.audioData
+      const safeCreator = esc(it.artist || 'Quickgram Music').replace(/'/g, "\\'");
+      const safeUrl = esc(it.audioUrl || '').replace(/'/g, "\\'");
+      const previewBtn = it.audioUrl
         ? `<button type="button" class="btn2" style="padding:6px 10px;margin-right:6px" onclick="event.stopPropagation();toggleSharedAudioPreview('${safeUrl}', this)">▶</button>`
         : '';
       return `
         <div class="row" style="cursor:pointer;border-bottom:1px solid var(--line);gap:8px" onclick="pickLibraryAudioForReel('${safeId}', '${safeTitle}', '${safeCreator}', '${safeUrl}')">
           <div style="min-width:0;flex:1">
-            <b>${it.isAdminTrack ? '☁️ ' : '🎵 '}${esc(it.title)}</b>
-            <div class="muted small">By ${esc(it.creatorName)}</div>
+            <b>🎵 ${esc(it.title)}</b>
+            <div class="muted small">${esc(it.artist || 'Quickgram Music')}</div>
           </div>
           <div style="display:flex;align-items:center;flex-shrink:0">
             ${previewBtn}
-            <button type="button" class="btn2" style="padding:6px 12px">Use</button>
+            <button type="button" class="btn2" style="padding:6px 12px">Select</button>
           </div>
         </div>
       `;
@@ -7317,27 +8559,37 @@ window.pickLibraryAudioForReel = async (audioId, title, creatorName, directUrl =
     } catch (_) {}
   }
 
-  if (musicPickerTargetMode === 'post') {
-    selectedPostMusic = { id: audioId || '', title: title || 'Song', artist: creatorName || '', url: resolvedUrl || '' };
-    if ($('postPickedMusicLbl')) $('postPickedMusicLbl').textContent = `${title}${creatorName ? ' — ' + creatorName : ''}`;
-    $('postMusicClearBtn')?.classList.remove('hidden');
-    $('reelAudioPickerModal')?.classList.remove('show');
-    if (typeof window.qgToast === 'function') window.qgToast(`Added music: ${title} 🎵`);
-    return;
-  }
-
-  selectedReelAudioId = audioId;
-  selectedReelAudioCreator = creatorName;
-  selectedReelAudioUrl = resolvedUrl;
-  if ($('reelAudioInput')) $('reelAudioInput').value = title;
-  const badge = $('reelPickedAudioBadge');
-  if (badge) badge.textContent = `🎵 Selected: ${title} (${creatorName})`;
-  if ($('rsTimelineAudioLbl')) $('rsTimelineAudioLbl').textContent = title;
-  if (reelStudioState.mode === 'reel' && selectedReelType === 'video' && resolvedUrl) {
-    reelStudioState.muteOriginalAudio = true;
-    syncStudioAudioAndVideoMute();
-  }
   $('reelAudioPickerModal')?.classList.remove('show');
+  openMusicClipWindow({
+    audioId,
+    title: title || 'Song',
+    artist: creatorName || 'Quickgram Music',
+    url: resolvedUrl,
+    defaultDur: 30,
+    startSec: 0,
+    onConfirm: ({ startSec, clipSec }) => {
+      if (musicPickerTargetMode === 'post') {
+        selectedPostMusic = { id: audioId || '', title: title || 'Song', artist: creatorName || '', url: resolvedUrl || '', startSec, durSec: clipSec };
+        if ($('postPickedMusicLbl')) $('postPickedMusicLbl').textContent = `${title} (${fmtMmSs(startSec)}–${fmtMmSs(startSec + clipSec)})`;
+        $('postMusicClearBtn')?.classList.remove('hidden');
+        if (typeof window.qgToast === 'function') window.qgToast(`Added music clip: ${title} 🎵`);
+        return;
+      }
+      selectedReelAudioId = audioId;
+      selectedReelAudioCreator = creatorName;
+      selectedReelAudioUrl = resolvedUrl;
+      selectedReelAudioStartSec = startSec;
+      selectedReelAudioDurSec = clipSec;
+      if ($('reelAudioInput')) $('reelAudioInput').value = title;
+      const badge = $('reelPickedAudioBadge');
+      if (badge) badge.textContent = `🎵 ${title} (${fmtMmSs(startSec)}–${fmtMmSs(startSec + clipSec)})`;
+      if ($('rsTimelineAudioLbl')) $('rsTimelineAudioLbl').textContent = `${title} (${clipSec}s)`;
+      if (reelStudioState.mode === 'reel' && selectedReelType === 'video' && resolvedUrl) {
+        reelStudioState.muteOriginalAudio = true;
+        syncStudioAudioAndVideoMute();
+      }
+    }
+  });
 };
 
 window.openAudioTrackPage = async (audioId, audioTitle, authorName, authorPhoto = '', sourceReelId = '') => {
@@ -7897,6 +9149,7 @@ window.syncStudioAudioAndVideoMute = () => {
   if (selectedReelAudioUrl && reelStudioState.step === 1 && !reelStudioState.previewMuted) {
     const a = new Audio(selectedReelAudioUrl);
     a.loop = true;
+    attachLoopedMusicRange(a, selectedReelAudioStartSec, selectedReelAudioDurSec);
     studioMusicPreviewEl = a;
     a.play().catch(() => {});
   }
@@ -8687,6 +9940,8 @@ window.publishStudioItem = async () => {
       audioId: finalAudioId,
       audioData: selectedReelAudioUrl || '',
       audioCreatorName: selectedReelAudioCreator || md.displayName || user.displayName || 'Member',
+      musicStartSec: Number(selectedReelAudioStartSec || 0),
+      musicDurationSec: Number(selectedReelAudioDurSec || 30),
       muteOriginalAudio: !!reelStudioState.muteOriginalAudio,
       filterCss: combinedCss,
       cropMode: reelStudioState.cropMode,
@@ -8782,7 +10037,7 @@ async function loadReels() {
       const locMetaLine = [r.location ? `📍 ${esc(r.location)}` : '', r.taggedUsers ? `👥 ${esc(r.taggedUsers)}` : ''].filter(Boolean).join(' • ');
       const muteOrigAttr = (r.muteOriginalAudio || !!r.audioData) ? '1' : '0';
 
-      return `<div class="reel-card" data-reelid="${d.id}" data-mute-orig="${muteOrigAttr}" onclick="handleReelTap(event, this.querySelector('video'))" ondblclick="clearTimeout(this.querySelector('video')?._tapTimer);triggerHeartBurst(this);likeReel('${d.id}', true)">
+      return `<div class="reel-card" data-reelid="${d.id}" data-mute-orig="${muteOrigAttr}" data-music-start="${Number(r.musicStartSec || 0)}" data-music-dur="${Number(r.musicDurationSec || 30)}" onclick="handleReelTap(event, this.querySelector('video'))" ondblclick="clearTimeout(this.querySelector('video')?._tapTimer);triggerHeartBurst(this);likeReel('${d.id}', true)">
         ${mediaTag}
         ${overlayTextTag}
         ${bgAudioTag}
@@ -8800,7 +10055,7 @@ async function loadReels() {
                 </div>
                 ${followPill}
               </div>
-              <div style="font-size:13px;line-height:1.35;max-height:38px;overflow:hidden">${esc(r.caption || '')}</div>
+              <div style="font-size:13px;line-height:1.35;max-height:38px;overflow:hidden">${formatLinkifiedText(r.caption || '')}</div>
               ${locMetaLine ? `<div class="xs" style="opacity:.82;margin-top:3px">${locMetaLine}</div>` : ''}
             </div>
             <div class="reel-side">
@@ -8870,6 +10125,9 @@ window.sendReelComment = async () => {
       text,
       createdAt: serverTimestamp()
     });
+    getDoc(doc(db, 'reels', activeCommentReelId)).then(r => {
+      if (r.exists()) createActivityNotification(r.data().authorId, `commented on your reel: "${text.slice(0, 40)}"`, 'reel', activeCommentReelId);
+    }).catch(() => {});
     $('reelCommentText').value = '';
     await openReelComments(activeCommentReelId);
   } finally {
@@ -8893,9 +10151,7 @@ window.repostReel = async (id, btn) => {
 };
 
 window.shareReel = id => {
-  const url = location.href + '#reel-' + id;
-  if (navigator.share) navigator.share({ title: 'Quickgram Reel', url });
-  else alert('Reel link: ' + url);
+  openShareSheet('reel', id);
 };
 
 window.toggleSaveReel = async id => {
@@ -8984,7 +10240,12 @@ function setupReelAutoPause() {
         }
         if (bgAud) {
           bgAud.muted = false;
-          bgAud.currentTime = 0;
+          if (!bgAud._qgRangeBound) {
+            bgAud._qgRangeBound = true;
+            attachLoopedMusicRange(bgAud, Number(entry.target.dataset?.musicStart || 0), Number(entry.target.dataset?.musicDur || 30));
+          } else {
+            try { bgAud.currentTime = Number(entry.target.dataset?.musicStart || 0); } catch (_) {}
+          }
           bgAud.play().catch(() => {});
         }
       } else {
@@ -9006,7 +10267,10 @@ window.likeReel = async (id, onlyAdd = false) => {
   try {
     const l = doc(db, 'reels', id, 'likes', user.uid), s = await getDoc(l);
     if (s.exists()) { if (onlyAdd) return; await deleteDoc(l); }
-    else { await setDoc(l, { userId: user.uid, createdAt: serverTimestamp() }); }
+    else {
+      await setDoc(l, { userId: user.uid, createdAt: serverTimestamp() });
+      getDoc(doc(db, 'reels', id)).then(r => { if (r.exists()) createActivityNotification(r.data().authorId, 'liked your reel ❤️', 'reel', id); }).catch(() => {});
+    }
     // Like ho gaya - UI turant badlo (Reels tab + Home Feed dono me)
     const nowLiked = !s.exists();
     const btn = $('reellike-' + id), cnt = $('reelcnt-' + id);
@@ -9040,6 +10304,26 @@ window.deleteReel = async id => {
 let hiddenPostsSet = new Set(JSON.parse(localStorage.getItem('qg_hidden_posts') || '[]'));
 let editingPostId = null;
 
+window.togglePinPostToProfile = async id => {
+  if (!user || !id) return;
+  try {
+    const snap = await getDoc(doc(db, 'posts', id));
+    if (!snap.exists()) return;
+    const nowPinned = !!snap.data().isPinned;
+    if (!nowPinned) {
+      const mine = await getDocs(query(collection(db, 'posts'), where('authorId', '==', user.uid), limit(40)));
+      const pinnedCount = mine.docs.filter(d => !!d.data().isPinned).length;
+      if (pinnedCount >= 3) {
+        alert('You can pin up to 3 posts on your profile. Unpin one first.');
+        return;
+      }
+    }
+    await updateDoc(doc(db, 'posts', id), { isPinned: !nowPinned });
+    if (typeof window.qgToast === 'function') window.qgToast(nowPinned ? 'Unpinned from profile' : 'Pinned to profile 📌');
+    loadProfile();
+  } catch (e) { alert(e.message); }
+};
+
 window.openPostOptions = async id => {
   const snap = await getDoc(doc(db, 'posts', id));
   if (!snap.exists()) return;
@@ -9063,6 +10347,7 @@ window.openPostOptions = async id => {
   const ownerItems = isMine ? `
     <div class="ig-mlist">
       <div class="ig-mitem" onclick="$('postOptionsModal').classList.remove('show');openEditPost('${id}')"><span class="ig-mico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></span><span>Edit</span></div>
+      <div class="ig-mitem" onclick="$('postOptionsModal').classList.remove('show');togglePinPostToProfile('${id}')"><span class="ig-mico">📌</span><span>${p.isPinned ? 'Unpin from your profile' : 'Pin to your profile'}</span></div>
       <div class="ig-mitem" onclick="$('postOptionsModal').classList.remove('show');${p.isArchived ? `unarchivePost('${id}')` : `archivePost('${id}')`}"><span class="ig-mico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg></span><span>${p.isArchived ? 'Unarchive' : 'Archive'}</span></div>
       <div class="ig-mitem" onclick="$('postOptionsModal').classList.remove('show');togglePostHideLike('${id}')"><span class="ig-mico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></span><span>${p.hideLikeCount ? 'Unhide like count' : 'Hide like count'}</span></div>
       <div class="ig-mitem" onclick="$('postOptionsModal').classList.remove('show');togglePostHideShare('${id}')"><span class="ig-mico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></span><span>${p.hideShareCount ? 'Unhide share count' : 'Hide share count'}</span></div>
@@ -10595,17 +11880,24 @@ window.openStoryActivity = async () => {
     if (count === 0) {
       $('storyViewersList').innerHTML = '<div class="muted small" style="padding:20px;text-align:center">No viewers yet. When followers view your story, their names will appear here.</div>';
     } else {
+      const stk = st.interactiveSticker;
       $('storyViewersList').innerHTML = snap.docs.map(d => {
         const v = d.data();
+        const extras = [];
+        if (v.reaction) extras.push(v.reaction);
+        if (typeof v.voteIdx === 'number' && stk?.options?.[v.voteIdx]) extras.push(`Voted: ${stk.options[v.voteIdx]}`);
+        if (v.questionReply) extras.push(`"${v.questionReply}"`);
+        if (typeof v.sliderValue === 'number') extras.push(`${stk?.emoji || '🔥'} ${v.sliderValue}%`);
+        const rightTxt = extras.length ? extras.join(' • ') : 'Viewed';
         return `<div class="row" style="cursor:pointer" onclick="closeStorySubModal('storyActivityModal');closeStoryViewer();openUserProfile('${v.uid || d.id}')">
-          <div style="display:flex;align-items:center;gap:10px">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
             ${avatarHtml(v.photoURL, v.displayName)}
-            <div>
+            <div style="min-width:0">
               <b>${esc(v.displayName || 'Member')}</b>
               ${v.username ? `<div class="muted small">@${esc(v.username)}</div>` : ''}
             </div>
           </div>
-          <span class="muted small">Viewed</span>
+          <span class="muted small" style="max-width:45%;text-align:right">${esc(rightTxt)}</span>
         </div>`;
       }).join('');
     }
