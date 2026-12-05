@@ -386,8 +386,8 @@ body.light-theme .note-av{background:linear-gradient(135deg,#eef0f5,#dfe3ec);col
 .vip-stat:active{transform:scale(0.97)}
 .vip-stat-val{font-size:18px;font-weight:900;background:linear-gradient(90deg,#fceabb,#d4af37);-webkit-background-clip:text;-webkit-text-fill-color:transparent;line-height:1.15}
 .vip-stat-lbl{font-size:10.5px;font-weight:700;color:#b8b2a0;margin-top:3px;letter-spacing:.2px}
-.vip-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:14px;background:rgba(255,255,255,0.04);padding:5px;border-radius:16px;border:1px solid rgba(212,175,55,0.2)}
-.vip-tab{border:0;background:transparent;color:#bfb8a6;border-radius:12px;padding:9px 4px;font-size:11px;font-weight:800;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;transition:all .15s ease;white-space:nowrap}
+.vip-tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:14px;background:rgba(255,255,255,0.04);padding:5px;border-radius:16px;border:1px solid rgba(212,175,55,0.2)}
+.vip-tab{border:0;background:transparent;color:#bfb8a6;border-radius:12px;padding:8px 2px;font-size:10px;font-weight:800;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;transition:all .15s ease;white-space:nowrap}
 .vip-tab.active{background:linear-gradient(135deg,#f6d365 0%,#d4af37 65%,#b3871c 100%);color:#140e02;box-shadow:0 4px 16px rgba(212,175,55,0.35)}
 .vip-tab-ico{font-size:15px;line-height:1}
 .vip-card{background:linear-gradient(165deg,rgba(255,255,255,0.055),rgba(14,15,22,0.94));border:1px solid rgba(212,175,55,0.22);border-radius:16px;padding:13px;margin-bottom:10px;box-shadow:0 8px 24px rgba(0,0,0,0.38)}
@@ -414,6 +414,10 @@ body.light-theme .note-av{background:linear-gradient(135deg,#eef0f5,#dfe3ec);col
 .vip-muted{color:#9c9687;font-size:12px}
 #bannedNoticeModal{z-index:95;align-items:center;justify-content:center;background:rgba(0,0,0,0.88)!important}
 #bannedNoticeModal .vip-ban-sheet{width:min(380px,92%);border-radius:22px;background:linear-gradient(180deg,#1f0d12,#0c0d12);border:1px solid rgba(239,68,68,0.45);padding:24px 20px;text-align:center;color:#fff;box-shadow:0 20px 50px rgba(0,0,0,0.75)}
+.sv-music-pill{margin-top:8px;display:inline-flex;align-items:center;gap:6px;background:rgba(0,0,0,0.52);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,0.22);border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:700;color:#fff;cursor:pointer;max-width:85%}
+.sv-music-pill.hidden{display:none!important}
+.post-music-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 12px 6px;padding:7px 10px;border-radius:11px;background:rgba(128,128,128,0.1);border:1px solid var(--line);font-size:12px}
+.post-music-play{background:#0095f6;color:#fff;border:0;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:800;cursor:pointer;flex-shrink:0}
 .chat-thread-row{position:relative;user-select:none;-webkit-user-select:none;touch-action:pan-y}
 .msg-req-card{margin:10px 14px;padding:12px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
 .msg-req-actions{display:flex;gap:8px;margin-top:10px}
@@ -907,6 +911,18 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
     </div>
     <textarea id="caption" class="field" rows="3" maxlength="500" placeholder="Write a caption..."></textarea>
     <input id="postLocation" class="field" maxlength="40" placeholder="📍 Add location (e.g. Jaipur, India)">
+    <div class="card" style="margin:0 0 12px;padding:12px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+        <div style="min-width:0;flex:1">
+          <b style="font-size:13px">🎵 Add Music</b>
+          <div id="postPickedMusicLbl" class="xs muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">No song selected</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-shrink:0">
+          <button type="button" class="btn2" style="padding:7px 11px;font-size:12px" onclick="openReelSoundLibraryPicker('post')">Choose Song</button>
+          <button type="button" id="postMusicClearBtn" class="btn2 hidden" style="padding:7px 10px;font-size:12px" onclick="clearPostMusicSelection()">✕</button>
+        </div>
+      </div>
+    </div>
     <div class="card" style="margin:0 0 12px;padding:12px">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
         <div>
@@ -1866,14 +1882,15 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 
         <!-- AUDIO -->
         <div id="rsPanelAudio" class="hidden">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px">
-            <div id="reelPickedAudioBadge" class="xs" style="color:#4da6ff;font-weight:700">Track: Original Audio</div>
-            <button type="button" class="rs-chip" style="padding:3px 9px;font-size:10.5px" onclick="resetStudioAudioTrack()">Reset</button>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;gap:6px">
+            <div id="reelPickedAudioBadge" class="xs" style="color:#4da6ff;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Track: Original Audio</div>
+            <button type="button" class="rs-chip" style="padding:3px 9px;font-size:10.5px;flex-shrink:0" onclick="resetStudioAudioTrack()">Reset</button>
           </div>
-          <div style="display:flex;gap:8px">
-            <button type="button" class="rs-chip" style="flex:1" onclick="openReelSoundLibraryPicker()">Music Library</button>
-            <button type="button" class="rs-chip" style="flex:1" onclick="$('reelCustomAudioFile').click()">Device Audio</button>
+          <div style="display:flex;gap:8px;margin-bottom:8px">
+            <button type="button" class="rs-chip" style="flex:1" onclick="openReelSoundLibraryPicker('reel')">🎵 Music Library</button>
+            <button type="button" class="rs-chip" style="flex:1" onclick="$('reelCustomAudioFile').click()">📁 Device Audio</button>
           </div>
+          <button type="button" id="rsMuteOrigBtn" class="rs-chip" style="width:100%;justify-content:center" onclick="toggleMuteOriginalVideoAudio()">🔊 Original Video Audio: ON</button>
         </div>
 
         <!-- TEXT OVERLAY -->
@@ -1986,8 +2003,11 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
       </div>
 
       <div class="card" id="studioShareAudioCard" style="margin:0 0 10px;padding:12px">
-        <b class="small">🎵 Audio &amp; Tag People</b>
-        <input id="reelAudioInput" class="field" style="margin:6px 0 8px" maxlength="60" placeholder="🎵 Song / Original Audio title..." oninput="syncManualReelAudioTitle(this.value)">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
+          <b class="small">🎵 Audio &amp; Tag People</b>
+          <button type="button" class="btn2" style="padding:5px 10px;font-size:11.5px" onclick="openReelSoundLibraryPicker('studio')">🎵 Music Library</button>
+        </div>
+        <input id="reelAudioInput" class="field" style="margin:0 0 8px" maxlength="60" placeholder="🎵 Song / Original Audio title..." oninput="syncManualReelAudioTitle(this.value)">
         <input id="reelTagInput" class="field" style="margin:0" maxlength="80" placeholder="👥 Tag people or Collab (@username)">
       </div>
 
@@ -2252,6 +2272,11 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
           <button id="svThreeDotBtn" class="h-btn" style="color:#fff!important;font-size:22px;padding:2px 6px;text-shadow:0 1px 4px rgba(0,0,0,0.8)" onclick="openStoryMore()" title="More">⋮</button>
           <button class="h-btn" style="color:#fff!important;font-size:20px;padding:2px 6px;text-shadow:0 1px 4px rgba(0,0,0,0.8)" onclick="closeStoryViewer()" title="Close">✕</button>
         </div>
+      </div>
+      <div id="svMusicPill" class="sv-music-pill hidden" onclick="event.stopPropagation();toggleStoryViewerAudioMute()">
+        <span id="svMusicIcon">🎵</span>
+        <span id="svMusicTitle" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Song</span>
+        <span id="svMusicMuteLbl" style="opacity:.85">🔊</span>
       </div>
     </div>
 

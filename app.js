@@ -477,14 +477,32 @@ window.submitForgotPassword = async () => {
 
 async function enforceBanLockoutIfNeeded(userData) {
   if (!userData || !userData.isBanned || isCurrentUserAdmin()) return false;
-  const reason = userData.banReason ? `Reason: ${userData.banReason}` : 'Your account has been suspended by Quickgram Administration.';
+  // Auto-unban if temporary ban duration has expired
+  if (userData.bannedUntil && userData.bannedUntil !== 'permanent' && Number(userData.bannedUntil) <= Date.now()) {
+    try {
+      await updateDoc(doc(db, 'users', user.uid), {
+        isBanned: false,
+        banReason: '',
+        banDurationDays: 0,
+        banDurationLabel: '',
+        bannedUntil: 0,
+        unbannedAt: Date.now()
+      });
+    } catch (_) {}
+    return false;
+  }
+  const durPart = (userData.bannedUntil && userData.bannedUntil !== 'permanent')
+    ? `Banned until ${new Date(Number(userData.bannedUntil)).toLocaleDateString()} (${userData.banDurationLabel || 'Temporary'})`
+    : 'Permanently Banned';
+  const reasonPart = userData.banReason ? `Reason: ${userData.banReason}` : 'Policy violation';
+  const fullMsg = `${durPart} — ${reasonPart}`;
   stopPresenceTracking();
   try { await GoogleAuth.signOut(); } catch (_) {}
   try { await signOut(auth); } catch (_) {}
   const msgEl = $('authMsg');
-  if (msgEl) msgEl.textContent = `Account suspended — ${reason}`;
+  if (msgEl) msgEl.textContent = `Account suspended — ${fullMsg}`;
   const rEl = $('bannedNoticeReason');
-  if (rEl) rEl.textContent = reason;
+  if (rEl) rEl.textContent = fullMsg;
   $('bannedNoticeModal')?.classList.add('show');
   return true;
 }
@@ -601,6 +619,7 @@ window.stopAllReelsAudio = () => {
   document.querySelectorAll('#reelsList audio.reel-bg-audio').forEach(a => {
     try { a.pause(); } catch (_) {}
   });
+  if (typeof window.stopSharedPostAndPreviewAudio === 'function') window.stopSharedPostAndPreviewAudio();
 };
 
 let presenceHeartbeatTimer = null;
@@ -942,9 +961,78 @@ let selectedStoryVideoData = '';
 let selectedStoryFilterCss = 'none';
 let selectedStoryFilterName = 'Normal';
 let selectedStoryMusic = '';
+let selectedStoryMusicUrl = '';
+let selectedStoryMusicId = '';
 let selectedStoryMention = '';
 let storyAiLabelEnabled = false;
 let storyAudienceMode = 'followers';
+
+let selectedPostMusic = { id: '', title: '', artist: '', url: '' };
+let activeStoryAudioEl = null;
+let activePostAudioEl = null;
+let activePostAudioId = '';
+let activeLibraryPreviewEl = null;
+let activeLibraryPreviewUrl = '';
+let activeLibraryPreviewBtn = null;
+
+window.stopSharedPostAndPreviewAudio = () => {
+  if (activeLibraryPreviewEl) {
+    try { activeLibraryPreviewEl.pause(); activeLibraryPreviewEl.currentTime = 0; } catch (_) {}
+    if (activeLibraryPreviewBtn) activeLibraryPreviewBtn.textContent = '▶';
+    activeLibraryPreviewEl = null; activeLibraryPreviewUrl = ''; activeLibraryPreviewBtn = null;
+  }
+  if (activePostAudioEl) {
+    try { activePostAudioEl.pause(); activePostAudioEl.currentTime = 0; } catch (_) {}
+    document.querySelectorAll('.post-music-play').forEach(b => { b.textContent = '▶ Play'; });
+    activePostAudioEl = null; activePostAudioId = '';
+  }
+};
+
+function stopStoryBgAudio() {
+  if (activeStoryAudioEl) {
+    try { activeStoryAudioEl.pause(); activeStoryAudioEl.currentTime = 0; } catch (_) {}
+    activeStoryAudioEl = null;
+  }
+  $('svMusicPill')?.classList.add('hidden');
+}
+
+window.toggleSharedAudioPreview = (url, btn) => {
+  if (!url) return;
+  if (activeLibraryPreviewEl && activeLibraryPreviewUrl === url) {
+    window.stopSharedPostAndPreviewAudio();
+    return;
+  }
+  window.stopSharedPostAndPreviewAudio();
+  const a = new Audio(url);
+  a.loop = true;
+  activeLibraryPreviewEl = a;
+  activeLibraryPreviewUrl = url;
+  activeLibraryPreviewBtn = btn || null;
+  if (btn) btn.textContent = '❚❚';
+  a.play().catch(() => { if (btn) btn.textContent = '▶'; });
+};
+
+async function fetchQuickgramMusicLibrary() {
+  try {
+    const snap = await getDocs(query(collection(db, 'audioTracks'), limit(80)));
+    return snap.docs
+      .map(d => {
+        const t = d.data() || {};
+        return {
+          audioId: d.id,
+          title: t.title || 'Untitled Track',
+          artist: t.artist || t.creatorName || 'Quickgram Music',
+          audioUrl: t.audioUrl || t.audioData || '',
+          isAdminTrack: !!t.isAdminTrack,
+          createdMs: t.createdAt?.seconds ? t.createdAt.seconds * 1000 : Number(t.createdAtMs || 0)
+        };
+      })
+      .filter(t => !!t.audioUrl)
+      .sort((a, b) => (Number(b.isAdminTrack) - Number(a.isAdminTrack)) || (b.createdMs - a.createdMs));
+  } catch (_) {
+    return [];
+  }
+}
 
 function getCloseFriendsSet() {
   try {
@@ -1002,14 +1090,31 @@ function renderStoryFilterStrip() {
   `).join('');
 }
 
-function renderStoryMusicList() {
+async function renderStoryMusicList() {
   const box = $('storyMusicList');
   if (!box) return;
-  box.innerHTML = STORY_TRACKS.map(track => {
-    const active = selectedStoryMusic === track;
-    return `<div class="se-music-row ${active ? 'selected' : ''}" onclick="selectStoryMusicTrack('${esc(track).replace(/'/g, "\'")}')">
-      <span>🎵 <b>${esc(track)}</b></span>
-      <span style="font-size:12px;color:#4da6ff">${active ? '✓ Added' : 'Add'}</span>
+  box.innerHTML = '<div class="muted small" style="padding:10px;text-align:center">Loading Cloudflare Music Library...</div>';
+  const dbTracks = await fetchQuickgramMusicLibrary();
+  const list = [
+    ...dbTracks.map(t => ({
+      id: t.audioId,
+      label: `${t.title}${t.artist ? ' — ' + t.artist : ''}`,
+      url: t.audioUrl,
+      isCloud: true
+    })),
+    ...STORY_TRACKS.map(name => ({ id: '', label: name, url: '', isCloud: false }))
+  ];
+  box.innerHTML = list.map(item => {
+    const active = selectedStoryMusic === item.label;
+    const safeLabel = esc(item.label).replace(/'/g, "\\'");
+    const safeUrl = esc(item.url || '').replace(/'/g, "\\'");
+    const safeId = esc(item.id || '').replace(/'/g, "\\'");
+    const playBtn = item.url
+      ? `<button type="button" class="se-tool-btn" style="padding:4px 9px;font-size:11px;margin-right:6px" onclick="event.stopPropagation();toggleSharedAudioPreview('${safeUrl}', this)">▶</button>`
+      : '';
+    return `<div class="se-music-row ${active ? 'selected' : ''}" onclick="selectStoryMusicTrack('${safeLabel}', '${safeUrl}', '${safeId}')">
+      <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${item.isCloud ? '☁️ ' : '🎵 '}<b>${esc(item.label)}</b></span>
+      <span style="display:flex;align-items:center;flex-shrink:0">${playBtn}<span style="font-size:12px;color:#4da6ff">${active ? '✓ Added' : 'Add'}</span></span>
     </div>`;
   }).join('');
 }
@@ -1217,14 +1322,25 @@ window.applyStoryFilter = (name, css) => {
   refreshStoryEditorCanvas();
 };
 
-window.selectStoryMusicTrack = track => {
-  selectedStoryMusic = (selectedStoryMusic === track) ? '' : track;
+window.selectStoryMusicTrack = (track, audioUrl = '', audioId = '') => {
+  if (selectedStoryMusic === track) {
+    selectedStoryMusic = '';
+    selectedStoryMusicUrl = '';
+    selectedStoryMusicId = '';
+  } else {
+    selectedStoryMusic = track;
+    selectedStoryMusicUrl = audioUrl || '';
+    selectedStoryMusicId = audioId || '';
+  }
+  window.stopSharedPostAndPreviewAudio();
   renderStoryMusicList();
   syncStoryBadges();
 };
 
 window.setCustomStoryMusic = val => {
   selectedStoryMusic = val.trim();
+  selectedStoryMusicUrl = '';
+  selectedStoryMusicId = '';
   syncStoryBadges();
 };
 
@@ -1282,6 +1398,8 @@ window.openStoryEditor = (mode, payloadData = '') => {
   selectedStoryFilterCss = 'none';
   selectedStoryFilterName = 'Normal';
   selectedStoryMusic = '';
+  selectedStoryMusicUrl = '';
+  selectedStoryMusicId = '';
   selectedStoryMention = '';
   storyAiLabelEnabled = false;
   storyAudienceMode = 'followers';
@@ -1468,6 +1586,8 @@ window.publishStory = async () => {
       videoData: selectedStoryMediaType === 'video' ? (storyVideoUrl || selectedStoryVideoData || '') : '',
       filterCss: selectedStoryFilterCss || 'none',
       music: selectedStoryMusic || '',
+      musicUrl: selectedStoryMusicUrl || '',
+      musicId: selectedStoryMusicId || '',
       mention: selectedStoryMention || '',
       aiLabeled: !!storyAiLabelEnabled,
       audience: storyAudienceMode || 'followers',
@@ -1693,8 +1813,21 @@ function startStoryProgressAnimation(durationMs) {
   });
 }
 
+window.toggleStoryViewerAudioMute = () => {
+  const lbl = $('svMusicMuteLbl');
+  const vid = $('activeStoryVideo');
+  if (activeStoryAudioEl) {
+    activeStoryAudioEl.muted = !activeStoryAudioEl.muted;
+    if (lbl) lbl.textContent = activeStoryAudioEl.muted ? '🔇' : '🔊';
+  } else if (vid) {
+    vid.muted = !vid.muted;
+    if (lbl) lbl.textContent = vid.muted ? '🔇' : '🔊';
+  }
+};
+
 function renderStoryViewer() {
   if (storyTimer) { clearTimeout(storyTimer); storyTimer = null; }
+  stopStoryBgAudio();
   document.querySelectorAll('#svMedia video').forEach(v => {
     try { v.pause(); v.muted = true; } catch (_) {}
   });
@@ -1771,6 +1904,27 @@ markSingleStorySeen(st);
   if (ownerAct) ownerAct.classList.toggle('hidden', !isMine);
   const lbl = $('svActivityLabel');
   if (lbl) lbl.textContent = 'Activity';
+  const mPill = $('svMusicPill');
+  const mTitle = $('svMusicTitle');
+  const mMute = $('svMusicMuteLbl');
+  if (st.musicUrl) {
+    if (mTitle) mTitle.textContent = st.music || 'Music';
+    if (mMute) mMute.textContent = '🔊';
+    mPill?.classList.remove('hidden');
+    if (isVideoStory && $('activeStoryVideo')) $('activeStoryVideo').muted = true;
+    activeStoryAudioEl = new Audio(st.musicUrl);
+    activeStoryAudioEl.loop = true;
+    activeStoryAudioEl.play().catch(() => {
+      if (activeStoryAudioEl) activeStoryAudioEl.muted = true;
+      if (mMute) mMute.textContent = '🔇';
+    });
+  } else if (st.music) {
+    if (mTitle) mTitle.textContent = st.music;
+    if (mMute) mMute.textContent = '';
+    mPill?.classList.remove('hidden');
+  } else {
+    mPill?.classList.add('hidden');
+  }
   recordAndCountStoryView(st, isMine);
 }
 
@@ -1817,6 +1971,7 @@ window.sendStoryReply = async () => {
 
 window.closeStoryViewer = () => {
   if (storyTimer) { clearTimeout(storyTimer); storyTimer = null; }
+  stopStoryBgAudio();
   stopAllStoryMedia();
   $('storyViewer')?.classList.remove('show');
   renderStoriesBar();
@@ -2153,6 +2308,27 @@ window.toggleSavePost = async id => {
   }
 };
 
+window.togglePostFeedMusic = (postId, audioUrl, btn) => {
+  if (!audioUrl) return;
+  if (activePostAudioEl && activePostAudioId === postId) {
+    window.stopSharedPostAndPreviewAudio();
+    return;
+  }
+  window.stopSharedPostAndPreviewAudio();
+  const a = new Audio(audioUrl);
+  a.loop = true;
+  activePostAudioEl = a;
+  activePostAudioId = postId;
+  if (btn) btn.textContent = '⏸ Pause';
+  a.play().catch(() => { if (btn) btn.textContent = '▶ Play'; });
+};
+
+window.clearPostMusicSelection = () => {
+  selectedPostMusic = { id: '', title: '', artist: '', url: '' };
+  if ($('postPickedMusicLbl')) $('postPickedMusicLbl').textContent = 'No song selected';
+  $('postMusicClearBtn')?.classList.add('hidden');
+};
+
 function postHtml(id, p, isLiked) {
   const isSaved = savedSet.has(id);
   const mediaHtml = p.imageData
@@ -2162,6 +2338,16 @@ function postHtml(id, p, isLiked) {
     ? `<div class="caption"><b>${esc(p.authorName || 'Member')}</b> ${esc(p.caption)}</div>`
     : '';
   const locHtml = p.location ? `<div class="xs muted">${esc(p.location)}</div>` : '';
+  const musicTitle = p.musicTitle || p.audio || '';
+  const musicArtist = p.musicArtist || p.audioCreatorName || '';
+  const musicUrl = p.musicUrl || p.audioData || '';
+  const isPlayingThis = activePostAudioId === id && activePostAudioEl && !activePostAudioEl.paused;
+  const musicBarHtml = (musicUrl || musicTitle)
+    ? `<div class="post-music-bar">
+         <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🎵 <b>${esc(musicTitle || 'Music')}</b>${musicArtist ? ' • ' + esc(musicArtist) : ''}</span>
+         ${musicUrl ? `<button type="button" class="post-music-play" onclick="togglePostFeedMusic('${esc(id)}', '${esc(musicUrl).replace(/'/g, "\\'")}', this)">${isPlayingThis ? '⏸ Pause' : '▶ Play'}</button>` : ''}
+       </div>`
+    : '';
   return `<article class="post" id="post-${id}">
     <div class="posthead">
       <div style="display:flex;align-items:center;gap:10px;cursor:pointer" class="grow" onclick="$('postModal').classList.remove('show');openUserProfile('${p.authorId}')">
@@ -2170,6 +2356,7 @@ function postHtml(id, p, isLiked) {
       </div>
       <button class="h-btn" style="font-size:20px;font-weight:700" onclick="openPostOptions('${id}')">⋮</button>
     </div>
+    ${musicBarHtml}
     <div class="postimg" ondblclick="triggerHeartBurst(this);likePost('${id}', true)">${mediaHtml}</div>
     <div class="actions">
       <button data-like="${id}" onclick="likePost('${id}')">${igSvgLike(isLiked)}</button>
@@ -2367,6 +2554,10 @@ async function autoPublishDueScheduledPosts() {
             caption: item.caption || '',
             location: item.location || '',
             imageData: item.imageData || '',
+            musicTitle: item.musicTitle || '',
+            musicArtist: item.musicArtist || '',
+            musicUrl: item.musicUrl || '',
+            musicId: item.musicId || '',
             likeCount: 0,
             createdAt: serverTimestamp()
           });
@@ -2399,6 +2590,7 @@ async function autoPublishDueScheduledPosts() {
             audioId: sr.audioId || '',
             audioData: sr.audioData || '',
             audioCreatorName: sr.audioCreatorName || 'Member',
+            muteOriginalAudio: !!sr.muteOriginalAudio,
             filterCss: sr.filterCss || 'none',
             cropMode: sr.cropMode || 'cover',
             zoom: sr.zoom || 1,
@@ -2436,6 +2628,10 @@ window.createPost = async () => {
         caption,
         location: loc,
         imageData: scheduledImageUrl || selectedImageData || '',
+        musicTitle: selectedPostMusic.title || '',
+        musicArtist: selectedPostMusic.artist || '',
+        musicUrl: selectedPostMusic.url || '',
+        musicId: selectedPostMusic.id || '',
         when: whenVal.replace('T', ' '),
         scheduledAt: new Date(whenVal).getTime() || (Date.now() + 3600 * 1000),
         createdAt: Date.now()
@@ -2448,6 +2644,7 @@ window.createPost = async () => {
       $('caption').value = '';
       $('postLocation').value = '';
       clearPhoto();
+      clearPostMusicSelection();
       if (isCreatePostScheduled) window.toggleCreatePostSchedule();
       $('postMsg').textContent = '';
       if (typeof window.qgToast === 'function') window.qgToast('Post scheduled for ' + item.when);
@@ -2474,10 +2671,14 @@ window.createPost = async () => {
       caption,
       location: loc,
       imageData: postImageUrl || selectedImageData || '',
+      musicTitle: selectedPostMusic.title || '',
+      musicArtist: selectedPostMusic.artist || '',
+      musicUrl: selectedPostMusic.url || '',
+      musicId: selectedPostMusic.id || '',
       likeCount: 0,
       createdAt: serverTimestamp()
     });
-    $('caption').value = ''; $('postLocation').value = ''; clearPhoto(); $('postMsg').textContent = '';
+    $('caption').value = ''; $('postLocation').value = ''; clearPhoto(); clearPostMusicSelection(); $('postMsg').textContent = '';
     go('feed');
   } catch (e) { $('postMsg').textContent = e.message; }
   finally { $('publishBtn').disabled = false; }
@@ -6012,9 +6213,19 @@ let activeAdminBanFilter = 'all';
 let adminSearchQuery = '';
 let adminUsersCache = [];
 let adminSubmissionsCache = [];
+let adminMusicCache = [];
 let adminEditingProfileUid = '';
 let adminEditingPhotoData = null; // null = keep existing, '' = remove, dataUrl = new photo
 let adminBanPromptUid = '';
+let adminBanDurationDays = 7; // 7, 60, 90, 365, or 0 for Permanent
+
+function isUserCurrentlyBanned(u) {
+  if (!u || !u.isBanned) return false;
+  if (u.bannedUntil && u.bannedUntil !== 'permanent') {
+    return Number(u.bannedUntil) > Date.now();
+  }
+  return true;
+}
 
 function adminAvatarHtml(u) {
   const name = u?.displayName || u?.username || 'Q';
@@ -6040,10 +6251,11 @@ function getFilteredAdminUsers(queryTxt = adminSearchQuery) {
 window.refreshAdminCommandCenter = async () => {
   if (!isCurrentUserAdmin()) return;
   try {
-    const [uSnap, pSnap, upiSnap] = await Promise.all([
+    const [uSnap, pSnap, upiSnap, mSnap] = await Promise.all([
       getDocs(query(collection(db, 'users'), limit(120))),
       getDocs(query(collection(db, 'paymentSubmissions'), limit(80))),
-      getDoc(doc(db, 'appConfig', 'upi')).catch(() => null)
+      getDoc(doc(db, 'appConfig', 'upi')).catch(() => null),
+      getDocs(query(collection(db, 'audioTracks'), limit(100))).catch(() => null)
     ]);
     adminUsersCache = uSnap.docs.map(d => ({ uid: d.id, ...d.data() }));
     adminSubmissionsCache = pSnap.docs
@@ -6053,6 +6265,15 @@ window.refreshAdminCommandCenter = async () => {
         const tb = b.createdAt?.seconds ? b.createdAt.seconds * 1000 : Number(b.createdAtMs || 0);
         return tb - ta;
       });
+    if (mSnap) {
+      adminMusicCache = mSnap.docs
+        .map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => {
+          const ta = a.createdAt?.seconds ? a.createdAt.seconds * 1000 : Number(a.createdAtMs || 0);
+          const tb = b.createdAt?.seconds ? b.createdAt.seconds * 1000 : Number(b.createdAtMs || 0);
+          return tb - ta;
+        });
+    }
     if (upiSnap && upiSnap.exists()) {
       const cfg = upiSnap.data() || {};
       try {
@@ -6096,13 +6317,14 @@ function renderAdminCommandCenterShell() {
   if (!body) return;
   const pendingCount = adminSubmissionsCache.filter(x => (x.status || 'pending') === 'pending').length;
   const vipCount = adminUsersCache.filter(u => isAccountBadgeActive(u)).length;
-  const banCount = adminUsersCache.filter(u => !!u.isBanned).length;
+  const banCount = adminUsersCache.filter(u => isUserCurrentlyBanned(u)).length;
 
   const tabs = [
-    { key: 'upi', ico: '₹', label: 'UPI & Pay' },
-    { key: 'badges', ico: '👑', label: 'Creator Pro' },
-    { key: 'bans', ico: '🚫', label: 'ID Ban' },
-    { key: 'profiles', ico: '✏️', label: 'Edit Profile' }
+    { key: 'upi', ico: '₹', label: 'UPI' },
+    { key: 'badges', ico: '👑', label: 'Pro' },
+    { key: 'bans', ico: '🚫', label: 'Ban ID' },
+    { key: 'profiles', ico: '✏️', label: 'Profile' },
+    { key: 'music', ico: '🎵', label: 'Music' }
   ];
 
   body.innerHTML = `
@@ -6135,7 +6357,136 @@ function renderAdminActiveTabContent(preserveFocus = false) {
   else if (activeAdminTab === 'badges') renderAdminBadgesTab(box, preserveFocus);
   else if (activeAdminTab === 'bans') renderAdminBansTab(box, preserveFocus);
   else if (activeAdminTab === 'profiles') renderAdminProfilesTab(box, preserveFocus);
+  else if (activeAdminTab === 'music') renderAdminMusicTab(box, preserveFocus);
 }
+
+function renderAdminMusicTab(box, preserveFocus = false) {
+  const qLower = (adminSearchQuery || '').trim().toLowerCase();
+  const tracks = adminMusicCache.filter(t => {
+    if (!qLower) return true;
+    return (t.title || '').toLowerCase().includes(qLower)
+      || (t.artist || t.creatorName || '').toLowerCase().includes(qLower);
+  });
+
+  const listHtml = tracks.length
+    ? tracks.map(t => {
+        const url = t.audioUrl || t.audioData || '';
+        const safeUrl = esc(url).replace(/'/g, "\\'");
+        const safeId = esc(t.id).replace(/'/g, "\\'");
+        const isPlaying = activeLibraryPreviewUrl && activeLibraryPreviewUrl === url;
+        return `
+          <div class="vip-card">
+            <div class="vip-user-row">
+              <div class="vip-av" style="background:linear-gradient(135deg,#2b1c47,#12131c);font-size:18px">🎵</div>
+              <div style="min-width:0;flex:1">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <b style="color:#fff">${esc(t.title || 'Untitled')}</b>
+                  <span class="vip-status ${t.isAdminTrack ? 'vip-st-gold' : 'vip-st-ok'}">${t.isAdminTrack ? 'CLOUDFLARE' : 'CREATOR'}</span>
+                </div>
+                <div class="vip-muted">${esc(t.artist || t.creatorName || 'Quickgram Music')} • Story / Post / Reel Ready</div>
+              </div>
+              <div style="display:flex;gap:6px;flex-shrink:0">
+                ${url ? `<button type="button" class="vip-btn-gold" onclick="toggleSharedAudioPreview('${safeUrl}', this)">${isPlaying ? '❚❚' : '▶'}</button>` : ''}
+                <button type="button" class="vip-btn-ban" onclick="adminDeleteMusicTrack('${safeId}')">🗑</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('')
+    : `<div class="vip-card" style="text-align:center;padding:20px"><div class="vip-muted">No music tracks uploaded yet. Upload your first MP3/M4A above!</div></div>`;
+
+  if (!preserveFocus || !$('adminMusicListWrap')) {
+    box.innerHTML = `
+      <div class="vip-card">
+        <div class="vip-card-title">
+          <span>☁️ Upload Music to Cloudflare</span>
+          <span class="vip-status vip-st-gold">${adminMusicCache.length} Tracks</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <input id="adminMusicTitleInp" class="vip-input" maxlength="60" placeholder="Song / Track Title *">
+          <input id="adminMusicArtistInp" class="vip-input" maxlength="50" placeholder="Artist / Singer Name (optional)">
+          <label class="vip-btn-ghost" style="width:100%;cursor:pointer;padding:10px 12px">
+            🎧 Select Audio File (MP3, M4A, AAC, WAV)
+            <input type="file" id="adminMusicFileInp" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" class="hidden" onchange="onAdminMusicFilePicked(event)">
+          </label>
+          <div id="adminMusicFileMeta" class="vip-muted" style="text-align:center"></div>
+          <button id="adminMusicUploadBtn" type="button" class="vip-btn-gold" style="width:100%;padding:11px;font-size:13px" onclick="adminUploadMusicTrack()">Upload to Cloudflare &amp; Publish ☁️</button>
+        </div>
+      </div>
+      <input id="adminMusicSearchInp" class="vip-input" style="margin-bottom:10px" value="${esc(adminSearchQuery)}" placeholder="Search Cloudflare music library..." oninput="onAdminSearchInput(this.value)">
+      <div id="adminMusicListWrap">${listHtml}</div>
+    `;
+  } else {
+    $('adminMusicListWrap').innerHTML = listHtml;
+  }
+}
+
+window.onAdminMusicFilePicked = event => {
+  const file = event.target.files?.[0];
+  const meta = $('adminMusicFileMeta');
+  if (!file) { if (meta) meta.textContent = ''; return; }
+  const cleanTitle = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim().slice(0, 60);
+  if ($('adminMusicTitleInp') && !$('adminMusicTitleInp').value.trim()) {
+    $('adminMusicTitleInp').value = cleanTitle;
+  }
+  const mb = (file.size / (1024 * 1024)).toFixed(2);
+  if (meta) meta.textContent = `Selected: ${file.name} (${mb} MB)`;
+};
+
+window.adminUploadMusicTrack = async () => {
+  if (!isCurrentUserAdmin()) return;
+  const fileInp = $('adminMusicFileInp');
+  const file = fileInp?.files?.[0];
+  if (!file) { alert('Please select an audio file first.'); return; }
+  const title = ($('adminMusicTitleInp')?.value || '').trim() || file.name.replace(/\.[^.]+$/, '').slice(0, 60);
+  const artist = ($('adminMusicArtistInp')?.value || '').trim() || 'Quickgram Music';
+  const btn = $('adminMusicUploadBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Uploading to Cloudflare...'; }
+  try {
+    const ext = (file.name.split('.').pop() || 'mp3').toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp3';
+    const safeName = `music-${Date.now()}-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24)}.${ext}`;
+    const cfUrl = await uploadToCloudflare(file, safeName);
+    if (!cfUrl || !String(cfUrl).startsWith('http')) {
+      throw Error('Cloudflare upload failed — no public URL returned.');
+    }
+    const trackId = 'music_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    const trackDoc = {
+      title,
+      artist,
+      creatorId: user.uid,
+      creatorName: artist,
+      creatorPhoto: '',
+      audioUrl: cfUrl,
+      audioData: cfUrl,
+      isAdminTrack: true,
+      source: 'cloudflare',
+      usesCount: 0,
+      createdAtMs: Date.now(),
+      createdAt: serverTimestamp()
+    };
+    await setDoc(doc(db, 'audioTracks', trackId), trackDoc);
+    adminMusicCache.unshift({ id: trackId, ...trackDoc });
+    if (fileInp) fileInp.value = '';
+    if (typeof window.qgToast === 'function') window.qgToast('Music uploaded to Cloudflare 🎵 ✓');
+    renderAdminCommandCenterShell();
+  } catch (e) {
+    alert('Music upload failed: ' + e.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Upload to Cloudflare & Publish ☁️'; }
+  }
+};
+
+window.adminDeleteMusicTrack = async trackId => {
+  if (!isCurrentUserAdmin() || !trackId) return;
+  if (!confirm('Remove this song from Quickgram Music Library?')) return;
+  try {
+    await deleteDoc(doc(db, 'audioTracks', trackId));
+    adminMusicCache = adminMusicCache.filter(t => t.id !== trackId);
+    window.stopSharedPostAndPreviewAudio();
+    if (typeof window.qgToast === 'function') window.qgToast('Song deleted');
+    renderAdminCommandCenterShell();
+  } catch (e) { alert('Delete failed: ' + e.message); }
+};
 
 function renderAdminUpiTab(box, preserveFocus = false) {
   const curUpi = getQuickgramUpiId();
@@ -6277,25 +6628,40 @@ function renderAdminBadgesTab(box, preserveFocus = false) {
 }
 
 function renderAdminBansTab(box, preserveFocus = false) {
-  const rows = getFilteredAdminUsers().filter(u => activeAdminBanFilter === 'banned' ? !!u.isBanned : true);
+  const rows = getFilteredAdminUsers().filter(u => activeAdminBanFilter === 'banned' ? isUserCurrentlyBanned(u) : true);
+  const banDurations = [
+    { days: 7, label: '7 Days' },
+    { days: 60, label: '60 Days' },
+    { days: 90, label: '90 Days' },
+    { days: 365, label: '365 Days' },
+    { days: 0, label: 'Permanent' }
+  ];
   const listHtml = rows.length
     ? rows.map(u => {
         const isSelfOrAdmin = u.uid === user?.uid || u.uid === QUICKGRAM_ADMIN_UID || (u.email || '').toLowerCase() === 'dangerking0d@gmail.com';
-        const isBanned = !!u.isBanned;
-        const banTime = u.bannedAt ? new Date(Number(u.bannedAt)).toLocaleDateString() : '';
+        const isBanned = isUserCurrentlyBanned(u);
+        const untilTxt = (u.bannedUntil && u.bannedUntil !== 'permanent')
+          ? `Ends ${new Date(Number(u.bannedUntil)).toLocaleDateString()}`
+          : 'Permanent';
+        const durBadge = isBanned ? ` • ${esc(u.banDurationLabel || untilTxt)}${(u.bannedUntil && u.bannedUntil !== 'permanent') ? ' (' + untilTxt + ')' : ''}` : '';
         const promptOpen = adminBanPromptUid === u.uid && !isBanned;
         const reasonLine = isBanned
-          ? `<div style="margin-top:6px;padding:7px 10px;border-radius:10px;background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.3);font-size:12px;color:#fca5a5">Reason: ${esc(u.banReason || 'Policy violation')} ${banTime ? `• ${esc(banTime)}` : ''}</div>`
+          ? `<div style="margin-top:6px;padding:7px 10px;border-radius:10px;background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.3);font-size:12px;color:#fca5a5">Reason: ${esc(u.banReason || 'Policy violation')}${durBadge}</div>`
           : '';
         const promptHtml = promptOpen
-          ? `<div style="margin-top:10px;padding:10px;border-radius:12px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.35)">
+          ? `<div style="margin-top:10px;padding:11px;border-radius:12px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.35)">
+               <div class="vip-muted" style="margin-bottom:6px;font-weight:700;color:#fca5a5">Select Ban Duration:</div>
+               <div class="vip-subpills" style="margin-bottom:8px">
+                 ${banDurations.map(d => `<button type="button" class="vip-subpill ${Number(adminBanDurationDays) === d.days ? 'active' : ''}" onclick="setAdminBanDuration(${d.days})">${d.label}</button>`).join('')}
+               </div>
+               <div class="vip-muted" style="margin-bottom:6px;font-weight:700;color:#d7d2c4">Reason:</div>
                <div class="vip-subpills" style="margin-bottom:6px">
                  ${['Fake / Spam Account', 'Abuse / Harassment', 'Payment Fraud'].map(r => `<button type="button" class="vip-subpill" onclick="const inp=$('adminBanReasonInp');if(inp)inp.value='${r}'">${r}</button>`).join('')}
                </div>
                <input id="adminBanReasonInp" class="vip-input" placeholder="Enter ban reason..." style="margin-bottom:8px">
                <div style="display:flex;gap:8px">
                  <button type="button" class="vip-btn-ghost" style="flex:1" onclick="toggleAdminBanPrompt('')">Cancel</button>
-                 <button type="button" class="vip-btn-ban" style="flex:1" onclick="adminBanUser('${esc(u.uid)}')">Confirm Ban 🚫</button>
+                 <button type="button" class="vip-btn-ban" style="flex:1" onclick="adminBanUser('${esc(u.uid)}')">Ban (${adminBanDurationDays > 0 ? adminBanDurationDays + 'd' : 'Permanent'}) 🚫</button>
                </div>
              </div>`
           : '';
@@ -6338,8 +6704,16 @@ function renderAdminBansTab(box, preserveFocus = false) {
   }
 }
 
+window.setAdminBanDuration = days => {
+  adminBanDurationDays = Number(days || 0);
+  const typedReason = $('adminBanReasonInp')?.value || '';
+  renderAdminActiveTabContent();
+  if (typedReason && $('adminBanReasonInp')) $('adminBanReasonInp').value = typedReason;
+};
+
 window.toggleAdminBanPrompt = uid => {
   adminBanPromptUid = (adminBanPromptUid === uid) ? '' : uid;
+  if (adminBanPromptUid) adminBanDurationDays = 7;
   renderAdminActiveTabContent();
 };
 
@@ -6350,18 +6724,25 @@ window.adminBanUser = async targetUid => {
     return;
   }
   const reason = ($('adminBanReasonInp')?.value || '').trim() || 'Violated Quickgram community guidelines';
+  const durDays = Number(adminBanDurationDays || 0);
+  const bannedUntil = durDays > 0 ? (Date.now() + durDays * 24 * 60 * 60 * 1000) : 'permanent';
+  const banDurationLabel = durDays > 0 ? `${durDays} Days` : 'Permanent';
   try {
-    await updateDoc(doc(db, 'users', targetUid), {
+    const patch = {
       isBanned: true,
       banReason: reason,
+      banDurationDays: durDays,
+      banDurationLabel,
+      bannedUntil,
       bannedAt: Date.now(),
       bannedBy: user.uid,
       isOnline: false
-    });
+    };
+    await updateDoc(doc(db, 'users', targetUid), patch);
     adminBanPromptUid = '';
     const idx = adminUsersCache.findIndex(u => u.uid === targetUid);
-    if (idx !== -1) Object.assign(adminUsersCache[idx], { isBanned: true, banReason: reason, bannedAt: Date.now() });
-    if (typeof window.qgToast === 'function') window.qgToast('User ID banned 🚫');
+    if (idx !== -1) Object.assign(adminUsersCache[idx], patch);
+    if (typeof window.qgToast === 'function') window.qgToast(`User ID banned (${banDurationLabel}) 🚫`);
     renderAdminCommandCenterShell();
   } catch (e) { alert('Ban failed: ' + e.message); }
 };
@@ -6369,13 +6750,17 @@ window.adminBanUser = async targetUid => {
 window.adminUnbanUser = async targetUid => {
   if (!isCurrentUserAdmin() || !targetUid) return;
   try {
-    await updateDoc(doc(db, 'users', targetUid), {
+    const patch = {
       isBanned: false,
       banReason: '',
+      banDurationDays: 0,
+      banDurationLabel: '',
+      bannedUntil: 0,
       unbannedAt: Date.now()
-    });
+    };
+    await updateDoc(doc(db, 'users', targetUid), patch);
     const idx = adminUsersCache.findIndex(u => u.uid === targetUid);
-    if (idx !== -1) Object.assign(adminUsersCache[idx], { isBanned: false, banReason: '' });
+    if (idx !== -1) Object.assign(adminUsersCache[idx], patch);
     if (typeof window.qgToast === 'function') window.qgToast('User ID unbanned ✓');
     renderAdminCommandCenterShell();
   } catch (e) { alert('Unban failed: ' + e.message); }
@@ -6817,6 +7202,10 @@ window.handleReelAudioFileSelect = event => {
     const badge = $('reelPickedAudioBadge');
     if (badge) badge.textContent = `Track: ${trackTitle}`;
     if ($('rsTimelineAudioLbl')) $('rsTimelineAudioLbl').textContent = trackTitle;
+    if (reelStudioState.mode === 'reel' && selectedReelType === 'video') {
+      reelStudioState.muteOriginalAudio = true;
+      syncStudioAudioAndVideoMute();
+    }
     try {
       const me = await getDoc(doc(db, 'users', user.uid));
       const md = me.data() || {};
@@ -6834,7 +7223,11 @@ window.handleReelAudioFileSelect = event => {
   reader.readAsDataURL(file);
 };
 
-window.openReelSoundLibraryPicker = async () => {
+let musicPickerTargetMode = 'reel';
+
+window.openReelSoundLibraryPicker = async (targetMode = 'reel') => {
+  musicPickerTargetMode = targetMode || 'reel';
+  window.stopSharedPostAndPreviewAudio();
   $('reelAudioPickerModal').classList.add('show');
   await renderReelSoundLibraryList('');
 };
@@ -6842,23 +7235,24 @@ window.openReelSoundLibraryPicker = async () => {
 window.renderReelSoundLibraryList = async (filterTxt = '') => {
   const box = $('reelSoundLibraryList');
   if (!box) return;
-  box.innerHTML = '<div class="muted small" style="padding:12px">Loading audio library...</div>';
+  box.innerHTML = '<div class="muted small" style="padding:12px">Loading Cloudflare music library...</div>';
   const qLower = (filterTxt || '').trim().toLowerCase();
   try {
     const [tracksSnap, reelsSnap] = await Promise.all([
-      getDocs(query(collection(db, 'audioTracks'), limit(40))),
+      getDocs(query(collection(db, 'audioTracks'), limit(80))),
       getDocs(query(collection(db, 'reels'), limit(40)))
     ]);
     const items = [];
     const seen = new Set();
     tracksSnap.docs.forEach(d => {
-      const t = d.data();
+      const t = d.data() || {};
       seen.add(d.id);
       items.push({
         audioId: d.id,
         title: t.title || 'Original Track',
-        creatorName: t.creatorName || 'Creator',
-        audioData: t.audioData || '',
+        creatorName: t.artist || t.creatorName || 'Quickgram Music',
+        audioData: t.audioUrl || t.audioData || '',
+        isAdminTrack: !!t.isAdminTrack,
         usesCount: t.usesCount || 1
       });
     });
@@ -6872,46 +7266,77 @@ window.renderReelSoundLibraryList = async (filterTxt = '') => {
         title: r.audio || 'Original Audio',
         creatorName: r.authorName || 'Creator',
         audioData: r.audioData || '',
+        isAdminTrack: false,
         usesCount: 1
       });
     });
+    items.sort((a, b) => Number(b.isAdminTrack) - Number(a.isAdminTrack));
 
     const filtered = qLower
       ? items.filter(it => it.title.toLowerCase().includes(qLower) || it.creatorName.toLowerCase().includes(qLower))
       : items;
 
     if (!filtered.length) {
-      box.innerHTML = '<div class="muted small" style="padding:16px;text-align:center">No songs found. Upload your own song or type a song name!</div>';
+      box.innerHTML = '<div class="muted small" style="padding:16px;text-align:center">No songs found. Upload songs from Admin Music Panel or Device Audio!</div>';
       return;
     }
 
-    box.innerHTML = filtered.map(it => `
-      <div class="row" style="cursor:pointer;border-bottom:1px solid var(--line)" onclick="pickLibraryAudioForReel('${esc(it.audioId).replace(/'/g, "\\'")}', '${esc(it.title).replace(/'/g, "\\'")}', '${esc(it.creatorName).replace(/'/g, "\\'")}')">
-        <div style="min-width:0">
-          <b>🎵 ${esc(it.title)}</b>
-          <div class="muted small">By ${esc(it.creatorName)}</div>
+    box.innerHTML = filtered.map(it => {
+      const safeId = esc(it.audioId).replace(/'/g, "\\'");
+      const safeTitle = esc(it.title).replace(/'/g, "\\'");
+      const safeCreator = esc(it.creatorName).replace(/'/g, "\\'");
+      const safeUrl = esc(it.audioData || '').replace(/'/g, "\\'");
+      const previewBtn = it.audioData
+        ? `<button type="button" class="btn2" style="padding:6px 10px;margin-right:6px" onclick="event.stopPropagation();toggleSharedAudioPreview('${safeUrl}', this)">▶</button>`
+        : '';
+      return `
+        <div class="row" style="cursor:pointer;border-bottom:1px solid var(--line);gap:8px" onclick="pickLibraryAudioForReel('${safeId}', '${safeTitle}', '${safeCreator}', '${safeUrl}')">
+          <div style="min-width:0;flex:1">
+            <b>${it.isAdminTrack ? '☁️ ' : '🎵 '}${esc(it.title)}</b>
+            <div class="muted small">By ${esc(it.creatorName)}</div>
+          </div>
+          <div style="display:flex;align-items:center;flex-shrink:0">
+            ${previewBtn}
+            <button type="button" class="btn2" style="padding:6px 12px">Use</button>
+          </div>
         </div>
-        <button type="button" class="btn2" style="padding:6px 12px">Use</button>
-      </div>
-    `).join('');
+      `;
+    }).join('');
   } catch (e) {
     box.innerHTML = `<div class="muted small" style="padding:12px">${esc(e.message)}</div>`;
   }
 };
 
-window.pickLibraryAudioForReel = async (audioId, title, creatorName) => {
+window.pickLibraryAudioForReel = async (audioId, title, creatorName, directUrl = '') => {
+  window.stopSharedPostAndPreviewAudio();
+  let resolvedUrl = directUrl || '';
+  if (!resolvedUrl && audioId) {
+    try {
+      const tDoc = await getDoc(doc(db, 'audioTracks', audioId));
+      if (tDoc.exists()) resolvedUrl = tDoc.data().audioUrl || tDoc.data().audioData || '';
+    } catch (_) {}
+  }
+
+  if (musicPickerTargetMode === 'post') {
+    selectedPostMusic = { id: audioId || '', title: title || 'Song', artist: creatorName || '', url: resolvedUrl || '' };
+    if ($('postPickedMusicLbl')) $('postPickedMusicLbl').textContent = `${title}${creatorName ? ' — ' + creatorName : ''}`;
+    $('postMusicClearBtn')?.classList.remove('hidden');
+    $('reelAudioPickerModal')?.classList.remove('show');
+    if (typeof window.qgToast === 'function') window.qgToast(`Added music: ${title} 🎵`);
+    return;
+  }
+
   selectedReelAudioId = audioId;
   selectedReelAudioCreator = creatorName;
-  selectedReelAudioUrl = '';
-  try {
-    const tDoc = await getDoc(doc(db, 'audioTracks', audioId));
-    if (tDoc.exists() && tDoc.data().audioData) {
-      selectedReelAudioUrl = tDoc.data().audioData;
-    }
-  } catch (_) {}
+  selectedReelAudioUrl = resolvedUrl;
   if ($('reelAudioInput')) $('reelAudioInput').value = title;
   const badge = $('reelPickedAudioBadge');
   if (badge) badge.textContent = `🎵 Selected: ${title} (${creatorName})`;
+  if ($('rsTimelineAudioLbl')) $('rsTimelineAudioLbl').textContent = title;
+  if (reelStudioState.mode === 'reel' && selectedReelType === 'video' && resolvedUrl) {
+    reelStudioState.muteOriginalAudio = true;
+    syncStudioAudioAndVideoMute();
+  }
   $('reelAudioPickerModal')?.classList.remove('show');
 };
 
@@ -7025,11 +7450,32 @@ window.handleReelTap = (event, vid) => {
   // 220ms ruk jao - taaki Double-Tap (Like) aur Single-Tap (Sound) me farak rahe
   vid._tapTimer = setTimeout(() => {
     const card = vid.closest('.reel-card');
+    const bgAud = card?.querySelector('audio.reel-bg-audio');
+    const muteOrig = card?.dataset?.muteOrig === '1';
     const toast = card?.querySelector('.mute-toast');
-    // FIX: Full Screen Tap = SIRF Sound ON/OFF, Video Pause nahi hoga, chalta rahega
-    if (vid.muted) {
-      vid.muted = false;
+
+    if (bgAud && muteOrig) {
+      // Original video audio stays muted; toggle the overlay Cloudflare song!
+      vid.muted = true;
+      bgAud.muted = !bgAud.muted;
+      const isNowMuted = bgAud.muted;
+      window.reelsGlobalUnmuted = !isNowMuted;
+      if (!isNowMuted && bgAud.paused) bgAud.play().catch(() => {});
+      if (vid.paused) vid.play().catch(() => {});
+      if (toast) {
+        toast.textContent = isNowMuted ? '🔇 Muted' : '🔊 Music On';
+        toast.classList.add('show');
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => toast.classList.remove('show'), 900);
+      }
+      return;
+    }
+
+    const currentlyMuted = bgAud ? (vid.muted && bgAud.muted) : vid.muted;
+    if (currentlyMuted) {
+      vid.muted = !!bgAud && muteOrig ? true : false;
       vid.volume = 1.0;
+      if (bgAud) { bgAud.muted = false; if (bgAud.paused) bgAud.play().catch(() => {}); }
       window.reelsGlobalUnmuted = true;
       if (vid.paused) vid.play().catch(() => {});
       if (toast) {
@@ -7040,7 +7486,7 @@ window.handleReelTap = (event, vid) => {
       }
     } else {
       vid.muted = true;
-      // Video ko pause mat karo, sirf awaaz band karo
+      if (bgAud) bgAud.muted = true;
       if (vid.paused) vid.play().catch(() => {});
       if (toast) {
         toast.textContent = '🔇 Muted';
@@ -7088,6 +7534,7 @@ let reelStudioState = {
   flipH: false,
   speed: 1,
   previewMuted: false,
+  muteOriginalAudio: false,
   filterKey: 'normal',
   activeAdj: 'brightness',
   adj: { brightness: 0, contrast: 0, saturate: 0, warmth: 0, vignette: 0 },
@@ -7143,6 +7590,7 @@ function resetReelStudioState(keepMode = false) {
     flipH: false,
     speed: 1,
     previewMuted: false,
+    muteOriginalAudio: false,
     filterKey: 'normal',
     activeAdj: 'brightness',
     adj: { brightness: 0, contrast: 0, saturate: 0, warmth: 0, vignette: 0 },
@@ -7176,6 +7624,11 @@ function resetReelStudioState(keepMode = false) {
   if ($('rsSpeedBadge')) $('rsSpeedBadge').textContent = '1.0×';
   if ($('rsSpeedReadout')) $('rsSpeedReadout').textContent = '1.0×';
   if ($('rsPreviewMuteBtn')) $('rsPreviewMuteBtn').textContent = '🔊 Sound';
+  if ($('rsMuteOrigBtn')) {
+    $('rsMuteOrigBtn').textContent = '🔊 Original Video Audio: ON';
+    $('rsMuteOrigBtn').classList.remove('active');
+  }
+  if (typeof window.stopStudioMusicPreview === 'function') window.stopStudioMusicPreview();
   if ($('rsFilmstripThumbs')) $('rsFilmstripThumbs').innerHTML = '';
 }
 
@@ -7200,7 +7653,7 @@ window.setStudioMode = (mode) => {
   if ($('publishReelBtn')) {
     $('publishReelBtn').textContent = target === 'post' ? 'Share Post' : 'Share Reel';
   }
-  $('studioShareAudioCard')?.classList.toggle('hidden', target === 'post');
+  $('studioShareAudioCard')?.classList.remove('hidden');
   $('studioShareMoreOptsCard')?.classList.toggle('hidden', target === 'post');
   $('reelCoverEditPillBtn')?.classList.toggle('hidden', target === 'post');
 
@@ -7242,14 +7695,25 @@ window.setReelStudioStep = (step) => {
   $('reelStepShare')?.classList.toggle('hidden', step !== 2);
   const editVid = $('reelEditFrame')?.querySelector('video');
   if (editVid) {
-    if (step === 1) editVid.play().catch(() => {});
-    else editVid.pause();
+    if (step === 1) {
+      editVid.muted = !!(reelStudioState.previewMuted || reelStudioState.muteOriginalAudio);
+      editVid.play().catch(() => {});
+    } else {
+      editVid.pause();
+    }
+  }
+  if (step === 1 && selectedReelAudioUrl && typeof window.syncStudioAudioAndVideoMute === 'function') {
+    window.syncStudioAudioAndVideoMute();
+  } else if (step !== 1 && typeof window.stopStudioMusicPreview === 'function') {
+    window.stopStudioMusicPreview();
   }
 };
 
 window.closeCreateReelModal = () => {
   const editVid = $('reelEditFrame')?.querySelector('video');
   if (editVid) { try { editVid.pause(); } catch (_) {} }
+  if (typeof window.stopStudioMusicPreview === 'function') window.stopStudioMusicPreview();
+  window.stopSharedPostAndPreviewAudio();
   resetReelStudioState(false);
   $('createReelModal')?.classList.remove('show');
 };
@@ -7406,20 +7870,58 @@ window.setStudioSpeed = (spd) => {
   if (vid) vid.playbackRate = val;
 };
 
+let studioMusicPreviewEl = null;
+
+window.stopStudioMusicPreview = () => {
+  if (studioMusicPreviewEl) {
+    try { studioMusicPreviewEl.pause(); studioMusicPreviewEl.currentTime = 0; } catch (_) {}
+    studioMusicPreviewEl = null;
+  }
+};
+
+window.syncStudioAudioAndVideoMute = () => {
+  const vid = $('reelEditFrame')?.querySelector('video');
+  const shouldMuteVid = !!(reelStudioState.previewMuted || reelStudioState.muteOriginalAudio);
+  if (vid) vid.muted = shouldMuteVid;
+  const mBtn = $('rsMuteOrigBtn');
+  if (mBtn) {
+    mBtn.textContent = reelStudioState.muteOriginalAudio
+      ? '🔇 Original Video Audio: MUTED (Music Only)'
+      : '🔊 Original Video Audio: ON';
+    mBtn.classList.toggle('active', !!reelStudioState.muteOriginalAudio);
+  }
+  if ($('rsPreviewMuteBtn')) {
+    $('rsPreviewMuteBtn').textContent = shouldMuteVid ? '🔇 Video Muted' : '🔊 Sound';
+  }
+  window.stopStudioMusicPreview();
+  if (selectedReelAudioUrl && reelStudioState.step === 1 && !reelStudioState.previewMuted) {
+    const a = new Audio(selectedReelAudioUrl);
+    a.loop = true;
+    studioMusicPreviewEl = a;
+    a.play().catch(() => {});
+  }
+};
+
+window.toggleMuteOriginalVideoAudio = () => {
+  reelStudioState.muteOriginalAudio = !reelStudioState.muteOriginalAudio;
+  window.syncStudioAudioAndVideoMute();
+};
+
 window.toggleStudioPreviewMute = () => {
   reelStudioState.previewMuted = !reelStudioState.previewMuted;
-  const vid = $('reelEditFrame')?.querySelector('video');
-  if (vid) vid.muted = reelStudioState.previewMuted;
-  if ($('rsPreviewMuteBtn')) $('rsPreviewMuteBtn').textContent = reelStudioState.previewMuted ? '🔇 Muted' : '🔊 Sound';
+  window.syncStudioAudioAndVideoMute();
 };
 
 window.resetStudioAudioTrack = () => {
   selectedReelAudioId = '';
   selectedReelAudioUrl = '';
   selectedReelAudioCreator = '';
+  reelStudioState.muteOriginalAudio = false;
+  window.stopStudioMusicPreview();
   if ($('reelAudioInput')) $('reelAudioInput').value = '';
   if ($('reelPickedAudioBadge')) $('reelPickedAudioBadge').textContent = 'Track: Original Audio';
   if ($('rsTimelineAudioLbl')) $('rsTimelineAudioLbl').textContent = 'Original Audio';
+  window.syncStudioAudioAndVideoMute();
 };
 
 window.updateReelOverlayText = (txt) => {
@@ -8070,6 +8572,10 @@ window.publishStudioItem = async () => {
     if (isPost) {
       const bakedImg = await bakeEditedPhotoToDataUrl(selectedReelData || reelStudioState.previewUrl);
       const postImageUrl = bakedImg ? await uploadDataUrlToCloudflare(bakedImg, 'post-' + Date.now() + '.jpg') : '';
+      const studioPostTitle = ($('reelAudioInput')?.value || '').trim() || selectedPostMusic.title || '';
+      const studioPostUrl = selectedReelAudioUrl || selectedPostMusic.url || '';
+      const studioPostArtist = selectedReelAudioCreator || selectedPostMusic.artist || '';
+      const studioPostMusicId = selectedReelAudioId || selectedPostMusic.id || '';
       if (reelStudioState.isScheduled) {
         const whenVal = $('reelScheduleTimeInput')?.value || '';
         if (!whenVal) { alert('Select date & time to schedule this Post.'); return; }
@@ -8083,6 +8589,10 @@ window.publishStudioItem = async () => {
           caption,
           location,
           imageData: postImageUrl || bakedImg,
+          musicTitle: studioPostTitle,
+          musicArtist: studioPostArtist,
+          musicUrl: studioPostUrl,
+          musicId: studioPostMusicId,
           when: whenVal.replace('T', ' '),
           scheduledAt: new Date(whenVal).getTime() || (Date.now() + 3600 * 1000),
           createdAt: Date.now()
@@ -8101,6 +8611,10 @@ window.publishStudioItem = async () => {
         caption: taggedUsers ? `${caption}${caption ? ' ' : ''}${taggedUsers}` : caption,
         location,
         imageData: postImageUrl || bakedImg,
+        musicTitle: studioPostTitle,
+        musicArtist: studioPostArtist,
+        musicUrl: studioPostUrl,
+        musicId: studioPostMusicId,
         likeCount: 0,
         createdAt: serverTimestamp()
       });
@@ -8140,6 +8654,7 @@ window.publishStudioItem = async () => {
         audioId: finalAudioId,
         audioData: selectedReelAudioUrl || '',
         audioCreatorName: selectedReelAudioCreator || md.displayName || user.displayName || 'Member',
+        muteOriginalAudio: !!reelStudioState.muteOriginalAudio,
         filterCss: combinedCss,
         cropMode: reelStudioState.cropMode,
         zoom: reelStudioState.zoom,
@@ -8172,6 +8687,7 @@ window.publishStudioItem = async () => {
       audioId: finalAudioId,
       audioData: selectedReelAudioUrl || '',
       audioCreatorName: selectedReelAudioCreator || md.displayName || user.displayName || 'Member',
+      muteOriginalAudio: !!reelStudioState.muteOriginalAudio,
       filterCss: combinedCss,
       cropMode: reelStudioState.cropMode,
       zoom: reelStudioState.zoom,
@@ -8264,8 +8780,9 @@ async function loadReels() {
       const bgAudioTag = r.audioData ? `<audio class="reel-bg-audio" src="${r.audioData}" loop preload="auto"></audio>` : '';
       const overlayTextTag = r.overlayText ? `<div class="rs-overlay-txt">${esc(r.overlayText)}</div>` : '';
       const locMetaLine = [r.location ? `📍 ${esc(r.location)}` : '', r.taggedUsers ? `👥 ${esc(r.taggedUsers)}` : ''].filter(Boolean).join(' • ');
+      const muteOrigAttr = (r.muteOriginalAudio || !!r.audioData) ? '1' : '0';
 
-      return `<div class="reel-card" data-reelid="${d.id}" onclick="handleReelTap(event, this.querySelector('video'))" ondblclick="clearTimeout(this.querySelector('video')?._tapTimer);triggerHeartBurst(this);likeReel('${d.id}', true)">
+      return `<div class="reel-card" data-reelid="${d.id}" data-mute-orig="${muteOrigAttr}" onclick="handleReelTap(event, this.querySelector('video'))" ondblclick="clearTimeout(this.querySelector('video')?._tapTimer);triggerHeartBurst(this);likeReel('${d.id}', true)">
         ${mediaTag}
         ${overlayTextTag}
         ${bgAudioTag}
@@ -8455,9 +8972,10 @@ function setupReelAutoPause() {
     entries.forEach(entry => {
       const vid = entry.target.querySelector('video');
       const bgAud = entry.target.querySelector('audio.reel-bg-audio');
+      const muteOrig = entry.target.dataset?.muteOrig === '1';
       if (isReelsActive && entry.isIntersecting && entry.intersectionRatio >= 0.6) {
         if (vid) {
-          vid.muted = !!bgAud;
+          vid.muted = !!(bgAud && muteOrig) || !!bgAud;
           vid.volume = 1.0;
           window.reelsGlobalUnmuted = true;
           const toast = entry.target.querySelector('.mute-toast');
@@ -8465,6 +8983,7 @@ function setupReelAutoPause() {
           vid.play().catch(() => { vid.muted = true; vid.play().catch(() => {}); });
         }
         if (bgAud) {
+          bgAud.muted = false;
           bgAud.currentTime = 0;
           bgAud.play().catch(() => {});
         }
