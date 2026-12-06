@@ -3945,6 +3945,12 @@ window.openUserProfile = async uid => {
       cfBtn.textContent = isCf ? '💚 Close Friend' : '💚';
       cfBtn.classList.toggle('active-state', isCf);
     }
+    const isFav = getFavoriteUsersSet().has(uid);
+    const favBtn = $('upFavoriteBtn');
+    if (favBtn) {
+      favBtn.textContent = isFav ? '⭐ Favorite' : '☆';
+      favBtn.classList.toggle('active-state', isFav);
+    }
     const isRequested = reqSnap?.exists() || false;
     const isBlocked = blockedSet.has(uid);
     $('upBlockBtn').textContent = isBlocked ? 'Unblock' : 'Block';
@@ -4003,12 +4009,61 @@ window.openSinglePost = async postId => {
   $('postModal').classList.add('show');
 };
 
+let activeFeedFilterMode = 'all'; // 'all' | 'favorites'
+
+function getFavoriteUsersSet() {
+  try {
+    const arr = JSON.parse(localStorage.getItem('qg_favorites_' + (user?.uid || 'anon')) || '[]');
+    return new Set(Array.isArray(arr) ? arr.filter(Boolean) : []);
+  } catch (_) { return new Set(); }
+}
+
+window.toggleViewedFavoriteUser = async () => {
+  if (!viewedUserId || !user) return;
+  const set = getFavoriteUsersSet();
+  if (set.has(viewedUserId)) set.delete(viewedUserId);
+  else set.add(viewedUserId);
+  const arr = [...set];
+  try { localStorage.setItem('qg_favorites_' + user.uid, JSON.stringify(arr)); } catch (_) {}
+  setDoc(doc(db, 'users', user.uid), { favoriteUids: arr }, { merge: true }).catch(() => {});
+  const isNow = set.has(viewedUserId);
+  const favBtn = $('upFavoriteBtn');
+  if (favBtn) {
+    favBtn.textContent = isNow ? '⭐ Favorite' : '☆';
+    favBtn.classList.toggle('active-state', isNow);
+  }
+  if (typeof window.qgToast === 'function') window.qgToast(isNow ? 'Added to Favorites ⭐' : 'Removed from Favorites');
+};
+
+window.toggleFeedModeMenu = () => {
+  const m = $('feedModeMenu');
+  if (!m) { go('feed'); return; }
+  m.classList.toggle('hidden');
+};
+
+window.setFeedFilterMode = mode => {
+  activeFeedFilterMode = mode === 'favorites' ? 'favorites' : 'all';
+  $('feedModeMenu')?.classList.add('hidden');
+  const lbl = $('feedHeaderLogoLabel');
+  if (lbl) lbl.textContent = activeFeedFilterMode === 'favorites' ? 'Favorites' : 'Quickgram';
+  go('feed');
+  loadFeed();
+};
+
 async function loadFeed() {
   if (!user) return;
   ensureFeedInstagramCSS();
   try {
     let following = await getDocs(collection(db, 'users', user.uid, 'following'));
     let ids = [user.uid, ...following.docs.map(x => x.id)].filter(id => !blockedSet.has(id));
+    if (activeFeedFilterMode === 'favorites') {
+      const favSet = getFavoriteUsersSet();
+      ids = ids.filter(id => favSet.has(id));
+      if (!ids.length) {
+        $('feedList').innerHTML = '<div style="text-align:center;padding:44px 20px"><h3>⭐ No Favorites Yet</h3><p class="muted small">Open any friend\'s profile and tap ☆ to add them to your Favorites feed.</p><button type="button" class="btn" style="width:auto;margin-top:8px" onclick="setFeedFilterMode(\'all\')">Back to Following</button></div>';
+        return;
+      }
+    }
     let docs = [];
     for (let i = 0; i < ids.length; i += 10) {
       let batch = ids.slice(i, i + 10);
@@ -4076,7 +4131,7 @@ function feedReelHtml(id, r, isLiked) {
       <button onclick="sharePost('${id}')">${igSvgShare}</button>
       <button data-save-reel="${id}" style="margin-left:auto;opacity:${isSaved ? '1' : '0.6'}" onclick="toggleSaveReel('${id}')">${igSvgSave(isSaved)}</button>
     </div>
-    <div class="caption" style="font-weight:700;font-size:13px" data-reel-likecnt="${id}">${r.hideLikeCount ? 'Likes' : (r.likeCount || 0) + ' likes'}</div>
+    <div class="caption" style="font-weight:700;font-size:13px;cursor:pointer" data-reel-likecnt="${id}" onclick="openLikesListModal('reel','${id}')">${r.hideLikeCount ? 'Likes' : (r.likeCount || 0) + ' likes'}</div>
     ${r.caption ? `<div class="caption"><b>${esc(r.authorName || 'Member')}</b> ${formatLinkifiedText(r.caption)}</div>` : ''}
   </article>`;
 }
@@ -4226,7 +4281,7 @@ function postHtml(id, p, isLiked) {
       <button onclick="sharePost('${id}')">${igSvgShare}</button>
       <button data-save="${id}" style="margin-left:auto;opacity:${isSaved ? '1' : '0.6'}" onclick="toggleSavePost('${id}')">${igSvgSave(isSaved)}</button>
     </div>
-    <div class="caption" style="font-weight:700;font-size:13px" data-likecnt="${id}">${p.hideLikeCount ? 'Likes' : (p.likeCount || 0) + ' likes'}</div>
+    <div class="caption" style="font-weight:700;font-size:13px;cursor:pointer" data-likecnt="${id}" onclick="openLikesListModal('post','${id}')">${p.hideLikeCount ? 'Likes' : (p.likeCount || 0) + ' likes'}</div>
     ${p.shareCount ? `<div class="caption xs muted" data-sharecnt="${id}" style="${p.hideShareCount ? 'display:none' : ''}">${p.shareCount} shares</div>` : ''}
     ${captionBlock}
   </article>`;
@@ -4920,6 +4975,13 @@ async function loadRequests() {
   if (!user) return;
   let s = await getDocs(query(collection(db, 'followRequests'), where('to', '==', user.uid)));
   $('notifBadge')?.classList.toggle('hidden', s.empty);
+  const bubble = $('qgHeartNotifBubble');
+  if (bubble && !s.empty) {
+    if ($('qgHeartNotifCount')) $('qgHeartNotifCount').textContent = String(s.size);
+    bubble.classList.remove('hidden');
+    clearTimeout(window._qgHeartBubbleTimer);
+    window._qgHeartBubbleTimer = setTimeout(() => bubble.classList.add('hidden'), 4200);
+  }
 
   const items = await Promise.all(s.docs.map(async x => {
     const d = x.data();
@@ -12590,6 +12652,111 @@ window.unfollowFromList = async uid => {
   }
 };
 
+window.openLikesListModal = async (kind, id) => {
+  if (!id || !user) return;
+  const colName = kind === 'reel' ? 'reels' : 'posts';
+  $('userListTitle').textContent = 'Likes';
+  $('userListContent').innerHTML = '<div class="muted small" style="text-align:center;padding:16px">Loading...</div>';
+  $('userListModal').classList.add('show');
+  try {
+    const [likesSnap, myFolSnap] = await Promise.all([
+      getDocs(collection(db, colName, id, 'likes')),
+      getDocs(collection(db, 'users', user.uid, 'following'))
+    ]);
+    if (likesSnap.empty) {
+      $('userListContent').innerHTML = '<div class="muted small" style="text-align:center;padding:20px">No likes yet.</div>';
+      return;
+    }
+    const myFolSet = new Set(myFolSnap.docs.map(x => x.id));
+    const list = await Promise.all(likesSnap.docs.map(async d => {
+      const uid = d.id;
+      const uSnap = await getDoc(doc(db, 'users', uid));
+      const ud = uSnap.data() || {};
+      const isMe = uid === user.uid;
+      const isFol = myFolSet.has(uid);
+      const actBtn = isMe ? '' : `<button type="button" class="${isFol ? 'btn2' : 'btn qg-btn-blue'}" style="padding:6px 12px;font-size:12px" onclick="event.stopPropagation();toggleFollowFromLikesModal('${uid}', this)">${isFol ? 'Following' : 'Follow'}</button>`;
+      return `<div class="row" style="cursor:pointer;justify-content:space-between;align-items:center;gap:10px" onclick="$('userListModal').classList.remove('show');openUserProfile('${uid}')">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0">${avatarHtml(ud.photoURL, ud.displayName)}<div style="min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(ud.displayName || 'Member')}${verifiedBadgeHtml(isAccountBadgeActive(ud), true, uid)}</b><div class="muted small">@${esc(ud.username || 'user')}</div></div></div>
+        ${actBtn}
+      </div>`;
+    }));
+    $('userListContent').innerHTML = list.join('');
+  } catch (e) {
+    $('userListContent').innerHTML = `<div class="muted small" style="text-align:center;padding:16px">Error: ${esc(e.message)}</div>`;
+  }
+};
+
+window.toggleFollowFromLikesModal = async (uid, btn) => {
+  if (!uid || !user) return;
+  const followingAlready = btn?.textContent?.trim() === 'Following';
+  if (followingAlready) {
+    await unfollowUser(uid);
+    if (btn) { btn.className = 'btn qg-btn-blue'; btn.textContent = 'Follow'; }
+  } else {
+    await followUser(uid);
+    if (btn) { btn.className = 'btn2'; btn.textContent = 'Following'; }
+  }
+};
+
+window.openUserFollowList = async (uid, type) => {
+  if (!uid) return;
+  if (uid === user?.uid) { window.openMyList(type); return; }
+  $('userListTitle').textContent = type === 'followers' ? 'Followers' : 'Following';
+  $('userListContent').innerHTML = '<div class="muted small" style="text-align:center;padding:16px">Loading...</div>';
+  $('userListModal').classList.add('show');
+  try {
+    const snap = await getDocs(collection(db, 'users', uid, type));
+    if (snap.empty) {
+      $('userListContent').innerHTML = `<div class="muted small" style="text-align:center;padding:20px">No ${type} yet.</div>`;
+      return;
+    }
+    const list = await Promise.all(snap.docs.map(async d => {
+      const uSnap = await getDoc(doc(db, 'users', d.id));
+      const ud = uSnap.data() || {};
+      return `<div class="row" style="cursor:pointer;align-items:center;gap:10px" onclick="$('userListModal').classList.remove('show');openUserProfile('${d.id}')">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0">${avatarHtml(ud.photoURL, ud.displayName)}<div style="min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(ud.displayName || 'Member')}</b><div class="muted small">@${esc(ud.username || 'user')}</div></div></div>
+      </div>`;
+    }));
+    $('userListContent').innerHTML = list.join('');
+  } catch (e) {
+    $('userListContent').innerHTML = `<div class="muted small" style="text-align:center;padding:16px">Error: ${esc(e.message)}</div>`;
+  }
+};
+
+window.openAboutAccountModal = async uid => {
+  if (!uid) return;
+  try {
+    const uSnap = await getDoc(doc(db, 'users', uid));
+    const ud = uSnap.data() || {};
+    const joined = ud.createdAt?.seconds
+      ? new Date(ud.createdAt.seconds * 1000).toLocaleDateString('en-US', { year: 'numeric', month: 'long' })
+      : 'Quickgram Member';
+    const verTxt = isAccountBadgeActive(ud) ? 'Verified ✓' : 'Standard Account';
+    const html = `
+      <div style="text-align:center;padding:8px 4px 14px">
+        <div style="display:inline-grid;place-items:center;margin-bottom:10px">${avatarHtml(ud.photoURL, ud.displayName)}</div>
+        <div style="font-size:17px;font-weight:800">@${esc(ud.username || ud.displayName || 'user')}</div>
+        <p class="xs muted" style="margin:6px auto 12px;max-width:290px">To help keep our community authentic, we display key information about accounts on Quickgram.</p>
+      </div>
+      <div class="row"><span>📅 Date joined</span><b>${esc(joined)}</b></div>
+      <div class="row"><span>🌍 Account based in</span><b>${esc(ud.location || ud.country || 'India')}</b></div>
+      <div class="row"><span>🛡 Verification</span><b>${verTxt}</b></div>`;
+    window.qgOpenSheet?.('About this account', html);
+  } catch (e) { alert(e.message); }
+};
+
+window.removeFollowerFromList = async targetUid => {
+  if (!targetUid || !user) return;
+  if (!confirm('Remove this follower?')) return;
+  try {
+    await deleteDoc(doc(db, 'users', user.uid, 'followers', targetUid));
+    await deleteDoc(doc(db, 'users', targetUid, 'following', user.uid)).catch(() => {});
+    if (typeof window.qgToast === 'function') window.qgToast('Follower removed');
+    openMyList('followers');
+    loadProfile();
+  } catch (e) { alert(e.message); }
+};
+
 window.openMyList = async type => {
   $('userListTitle').textContent = type === 'followers' ? 'Followers' : 'Following';
   $('userListContent').innerHTML = '<div class="muted small" style="text-align:center;padding:16px">Loading...</div>';
@@ -12606,7 +12773,7 @@ window.openMyList = async type => {
       const ud = uSnap.data() || {};
       const actionBtnHtml = isFollowingList
         ? `<button type="button" class="btn2" style="padding:6px 12px;font-size:12px" onclick="event.stopPropagation();unfollowFromList('${d.id}')">Unfollow</button>`
-        : '';
+        : `<button type="button" class="btn2" style="padding:6px 12px;font-size:12px" onclick="event.stopPropagation();removeFollowerFromList('${d.id}')">Remove</button>`;
       return `<div class="row" style="cursor:pointer;justify-content:space-between;align-items:center;gap:10px" onclick="$('userListModal').classList.remove('show');openUserProfile('${d.id}')">
         <div style="display:flex;align-items:center;gap:10px;min-width:0">${avatarHtml(ud.photoURL, ud.displayName)}<div style="min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(ud.displayName || 'Member')}</b><div class="muted small">@${esc(ud.username || 'user')}</div></div></div>
         ${actionBtnHtml}
