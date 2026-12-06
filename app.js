@@ -1051,14 +1051,173 @@ function avatarHtml(photoURL, name, cls = 'avatar') {
 
 let selectedStoryMediaType = 'image';
 let selectedStoryVideoData = '';
+let selectedStoryVideoFile = null;
+let storyVideoMuted = false;
+let storyVidTrimStart = 0;
+let storyVidTrimEnd = 15;
+let storyVidDuration = 15;
+let storyVidSpeed = 1;
+let storyEditorMusicEl = null;
 let selectedStoryFilterCss = 'none';
 let selectedStoryFilterName = 'Normal';
+
+function isVideoFile(file) {
+  if (!file) return false;
+  if (file.type && String(file.type).toLowerCase().startsWith('video/')) return true;
+  return /\.(mp4|mov|webm|mkv|m4v|3gp|avi)$/i.test(file.name || '');
+}
+
+function getMusicTasteMap() {
+  try {
+    return JSON.parse(localStorage.getItem('qg_music_taste_' + (user?.uid || 'anon')) || '{}') || {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function recordMusicTasteSignal(audioId = '', title = '', artist = '', weight = 1) {
+  try {
+    const key = 'qg_music_taste_' + (user?.uid || 'anon');
+    const map = getMusicTasteMap();
+    const w = Math.max(1, Number(weight) || 1);
+    if (audioId) map['id:' + audioId] = (map['id:' + audioId] || 0) + w * 2;
+    const cleanArtist = String(artist || '').trim().toLowerCase();
+    if (cleanArtist && cleanArtist !== 'quickgram music') {
+      map['art:' + cleanArtist] = (map['art:' + cleanArtist] || 0) + w * 1.5;
+    }
+    String(title || '').toLowerCase().split(/\s+/).filter(t => t.length >= 3).forEach(tok => {
+      map['tok:' + tok] = (map['tok:' + tok] || 0) + w * 0.6;
+    });
+    localStorage.setItem(key, JSON.stringify(map));
+  } catch (_) {}
+}
+
+function rankTracksPersonalizedForUser(tracks = []) {
+  const map = getMusicTasteMap();
+  const uidStr = String(user?.uid || 'guest');
+  let uidHash = 0;
+  for (let i = 0; i < uidStr.length; i++) uidHash = ((uidHash * 31) + uidStr.charCodeAt(i)) >>> 0;
+  return tracks.map(t => {
+    let score = 0;
+    if (t.audioId && map['id:' + t.audioId]) score += map['id:' + t.audioId];
+    const art = String(t.artist || '').trim().toLowerCase();
+    if (art && map['art:' + art]) score += map['art:' + art];
+    String(t.title || '').toLowerCase().split(/\s+/).filter(w => w.length >= 3).forEach(tok => {
+      if (map['tok:' + tok]) score += map['tok:' + tok];
+    });
+    const uses = Number(t.usesCount || 0);
+    score += Math.min(8, uses * 0.4);
+    const trackSeed = String(t.audioId || t.title || '').split('').reduce((a, ch) => ((a * 17) + ch.charCodeAt(0)) >>> 0, 7);
+    const personalTie = ((trackSeed ^ uidHash) % 97) / 1000;
+    return { ...t, _personalScore: score + personalTie };
+  }).sort((a, b) => (b._personalScore - a._personalScore) || (b.createdMs - a.createdMs));
+}
+
+function stopStoryEditorBgMusic() {
+  if (storyEditorMusicEl) {
+    try { storyEditorMusicEl.pause(); storyEditorMusicEl.currentTime = 0; } catch (_) {}
+    storyEditorMusicEl = null;
+  }
+}
+
+function playStoryEditorBgMusic() {
+  stopStoryEditorBgMusic();
+  if (!selectedStoryMusicUrl || !$('storyEditorModal')?.classList.contains('show')) return;
+  const a = new Audio(selectedStoryMusicUrl);
+  a.loop = true;
+  attachLoopedMusicRange(a, Number(selectedStoryMusicStartSec || 0), Number(selectedStoryMusicDurationSec || 15));
+  storyEditorMusicEl = a;
+  a.play().catch(() => {});
+}
 let selectedStoryMusic = '';
 let selectedStoryMusicUrl = '';
 let selectedStoryMusicId = '';
 let selectedStoryMusicStartSec = 0;
 let selectedStoryMusicDurationSec = 15;
+let selectedStoryMusicStyle = 'card'; // 'card' | 'disc' | 'pill' | 'none'
+let selectedStoryMusicPos = { x: 50, y: 24 };
 let selectedStoryInteractive = null; // { type: 'poll'|'quiz'|'question'|'slider', question, options, correctIdx, emoji }
+
+function renderStoryFloatingMusicHtml(trackLabel = '', style = 'card', isEditor = false) {
+  if (!trackLabel) return '';
+  const parts = String(trackLabel).split(' — ');
+  const songTitle = esc((parts[0] || trackLabel).trim());
+  const songArtist = esc((parts[1] || 'Quickgram Music').trim());
+  if (style === 'none') {
+    return isEditor
+      ? `<div class="se-sticker-badge" style="font-size:11px;padding:5px 10px;opacity:0.85">🎵 Top Ticker Only (tap style)</div>`
+      : '';
+  }
+  if (style === 'disc') {
+    return `
+      <div class="sf-music-disc-box">
+        <div class="sf-vinyl"></div>
+        <div class="sf-disc-marquee"><span class="sv-marquee-inner" style="padding-left:0">🎵 ${songTitle} • ${songArtist} &nbsp;&nbsp;&nbsp; 🎵 ${songTitle} • ${songArtist}</span></div>
+        <div class="xs" style="opacity:.75">${songArtist}</div>
+      </div>`;
+  }
+  if (style === 'pill') {
+    return `<div class="se-sticker-badge" style="display:flex;align-items:center;gap:7px;white-space:nowrap"><span>🎵</span><span>${songTitle} — ${songArtist}</span></div>`;
+  }
+  // default: 'card' (Album Photo/Art + Details + Equalizer)
+  return `
+    <div class="sf-music-card">
+      <div class="sf-music-art">🎵</div>
+      <div style="min-width:0;flex:1">
+        <div style="font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${songTitle}</div>
+        <div style="font-size:11px;opacity:.78;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${songArtist}</div>
+      </div>
+      <div class="sf-eq"><span></span><span></span><span></span></div>
+    </div>`;
+}
+
+window.cycleStoryMusicStickerStyle = () => {
+  if (!selectedStoryMusic) return;
+  const order = ['card', 'disc', 'pill', 'none'];
+  const idx = order.indexOf(selectedStoryMusicStyle);
+  selectedStoryMusicStyle = order[(idx + 1) % order.length];
+  syncStoryBadges();
+  const labels = { card: '🖼 Album Card', disc: '💿 Spinning Disc', pill: '🎵 Floating Pill', none: '🚫 Top Ticker Only' };
+  if (typeof window.qgToast === 'function') window.qgToast(`Music style: ${labels[selectedStoryMusicStyle]}`);
+};
+
+function bindStoryMusicFloatDrag() {
+  const el = $('seMusicOverlay');
+  const wrap = document.querySelector('#storyEditorModal .se-canvas-wrap');
+  if (!el || !wrap || el._dragBound) return;
+  el._dragBound = true;
+  let dragging = false, moved = false, startX = 0, startY = 0, baseX = 50, baseY = 24;
+  el.addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    dragging = true;
+    moved = false;
+    startX = e.clientX;
+    startY = e.clientY;
+    baseX = selectedStoryMusicPos.x;
+    baseY = selectedStoryMusicPos.y;
+  });
+  window.addEventListener('pointermove', e => {
+    if (!dragging || !$('storyEditorModal')?.classList.contains('show')) return;
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) moved = true;
+    if (!moved) return;
+    const r = wrap.getBoundingClientRect();
+    const nx = Math.max(15, Math.min(85, baseX + (dx / Math.max(r.width, 1)) * 100));
+    const ny = Math.max(12, Math.min(82, baseY + (dy / Math.max(r.height, 1)) * 100));
+    selectedStoryMusicPos = { x: Number(nx.toFixed(1)), y: Number(ny.toFixed(1)) };
+    el.style.left = selectedStoryMusicPos.x + '%';
+    el.style.top = selectedStoryMusicPos.y + '%';
+  });
+  window.addEventListener('pointerup', () => {
+    if (!dragging) return;
+    dragging = false;
+    if (moved) {
+      el._suppressNextClick = true;
+      setTimeout(() => { el._suppressNextClick = false; }, 120);
+    }
+  });
+}
 let selectedStoryMention = '';
 let storyAiLabelEnabled = false;
 let storyAudienceMode = 'followers';
@@ -1161,9 +1320,17 @@ function bindMcwWaveformDrag() {
   window.addEventListener('pointerup', () => { dragging = false; });
 }
 
-window.openMusicClipWindow = ({ audioId = '', title = 'Song', artist = '', url = '', defaultDur = 30, startSec = 0, onConfirm = null }) => {
+window.setMcwMusicStyle = style => {
+  selectedStoryMusicStyle = style || 'card';
+  if (mcwState) mcwState.musicStyle = selectedStoryMusicStyle;
+  document.querySelectorAll('#mcwStyleRow .mcw-style-pill').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('data-mstyle') === selectedStoryMusicStyle);
+  });
+};
+
+window.openMusicClipWindow = ({ audioId = '', title = 'Song', artist = '', url = '', defaultDur = 30, startSec = 0, showStylePicker = false, musicStyle = 'card', onConfirm = null }) => {
   if (!url) {
-    if (onConfirm) onConfirm({ audioId, title, artist, url, startSec: 0, clipSec: defaultDur });
+    if (onConfirm) onConfirm({ audioId, title, artist, url, startSec: 0, clipSec: defaultDur, musicStyle });
     return;
   }
   window.stopSharedPostAndPreviewAudio();
@@ -1174,6 +1341,7 @@ window.openMusicClipWindow = ({ audioId = '', title = 'Song', artist = '', url =
     clipSec: defaultDur === 15 ? 15 : 30,
     startSec: Number(startSec) || 0,
     totalDur: 60,
+    musicStyle: musicStyle || selectedStoryMusicStyle || 'card',
     audio: aud,
     onConfirm
   };
@@ -1181,6 +1349,11 @@ window.openMusicClipWindow = ({ audioId = '', title = 'Song', artist = '', url =
   if ($('mcwTrackArtist')) $('mcwTrackArtist').textContent = artist || 'Quickgram Music';
   $('mcwDur15')?.classList.toggle('active', mcwState.clipSec === 15);
   $('mcwDur30')?.classList.toggle('active', mcwState.clipSec === 30);
+  const styleRow = $('mcwStyleRow');
+  if (styleRow) {
+    styleRow.classList.toggle('hidden', !showStylePicker);
+    if (showStylePicker) window.setMcwMusicStyle(mcwState.musicStyle);
+  }
   if ($('mcwPlayBtn')) $('mcwPlayBtn').textContent = '❚❚ Pause';
 
   renderMcwWaveformBars(60);
@@ -1259,7 +1432,8 @@ window.confirmMusicClipWindow = () => {
     artist: mcwState.artist,
     url: mcwState.url,
     startSec: Number(mcwState.startSec.toFixed(1)),
-    clipSec: mcwState.clipSec
+    clipSec: mcwState.clipSec,
+    musicStyle: mcwState.musicStyle || selectedStoryMusicStyle || 'card'
   };
   const cb = mcwState.onConfirm;
   closeMusicClipWindow(false);
@@ -1285,6 +1459,8 @@ function stopStoryBgAudio() {
     activeStoryAudioEl = null;
   }
   $('svMusicPill')?.classList.add('hidden');
+  $('svTopMusicMarquee')?.classList.add('hidden');
+  $('svFloatingMusic')?.classList.add('hidden');
 }
 
 window.toggleSharedAudioPreview = (url, btn) => {
@@ -1452,29 +1628,51 @@ function renderStoryFilterStrip() {
   `).join('');
 }
 
-async function renderStoryMusicList() {
+async function renderStoryMusicList(filterTxt = '') {
   const box = $('storyMusicList');
   if (!box) return;
+  const qRaw = (typeof filterTxt === 'string' && filterTxt !== '') ? filterTxt : ($('storyMusicSearchInp')?.value || '');
+  const qLower = qRaw.trim().toLowerCase();
   box.innerHTML = '<div class="muted small" style="padding:10px;text-align:center">Loading uploaded Music Library...</div>';
   const dbTracks = await fetchQuickgramMusicLibrary();
   if (!dbTracks.length) {
     box.innerHTML = '<div class="muted small" style="padding:14px;text-align:center">No songs uploaded yet. Upload songs from the Admin Music tab!</div>';
     return;
   }
-  box.innerHTML = dbTracks.map(t => {
+  const ranked = rankTracksPersonalizedForUser(dbTracks);
+  const renderRow = (t, isSuggested = false) => {
     const label = `${t.title}${t.artist ? ' — ' + t.artist : ''}`;
     const active = selectedStoryMusic === label;
     const safeLabel = esc(label).replace(/'/g, "\\'");
     const safeUrl = esc(t.audioUrl || '').replace(/'/g, "\\'");
     const safeId = esc(t.audioId || '').replace(/'/g, "\\'");
+    const safeTitle = esc(t.title || '').replace(/'/g, "\\'");
+    const safeArt = esc(t.artist || '').replace(/'/g, "\\'");
     const playBtn = t.audioUrl
-      ? `<button type="button" class="se-tool-btn" style="padding:4px 9px;font-size:11px;margin-right:6px" onclick="event.stopPropagation();toggleSharedAudioPreview('${safeUrl}', this)">▶</button>`
+      ? `<button type="button" class="se-tool-btn" style="padding:4px 9px;font-size:11px;margin-right:6px" onclick="event.stopPropagation();recordMusicTasteSignal('${safeId}','${safeTitle}','${safeArt}',1);toggleSharedAudioPreview('${safeUrl}', this)">▶</button>`
       : '';
     return `<div class="se-music-row ${active ? 'selected' : ''}" onclick="selectStoryMusicTrack('${safeLabel}', '${safeUrl}', '${safeId}')">
-      <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🎵 <b>${esc(label)}</b></span>
+      <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${isSuggested ? '✨' : '🎵'} <b>${esc(label)}</b></span>
       <span style="display:flex;align-items:center;flex-shrink:0">${playBtn}<span style="font-size:12px;color:#4da6ff">${active ? '✓ Selected' : 'Add'}</span></span>
     </div>`;
-  }).join('');
+  };
+  if (qLower) {
+    const matches = ranked.filter(t => t.title.toLowerCase().includes(qLower) || (t.artist || '').toLowerCase().includes(qLower));
+    box.innerHTML = matches.length
+      ? matches.map(t => renderRow(t, false)).join('')
+      : `<div class="muted small" style="padding:14px;text-align:center">No songs matching "${esc(qRaw)}"</div>`;
+    return;
+  }
+  const suggested = ranked.slice(0, Math.min(4, ranked.length));
+  const sugIds = new Set(suggested.map(s => s.audioId));
+  const others = ranked.filter(t => !sugIds.has(t.audioId));
+  let html = `<div class="xs" style="color:#60a5fa;font-weight:800;margin:4px 2px 6px">✨ Suggested For You</div>`;
+  html += suggested.map(t => renderRow(t, true)).join('');
+  if (others.length) {
+    html += `<div class="xs muted" style="font-weight:700;margin:10px 2px 6px">🎵 All Uploaded Songs</div>`;
+    html += others.map(t => renderRow(t, false)).join('');
+  }
+  box.innerHTML = html;
 }
 
 // ===== Story Editor - Instagram jaisa Zoom / Drag / Fit =====
@@ -1499,6 +1697,79 @@ window.toggleStoryAdjustBar = () => {
     $('seFilterStrip')?.classList.add('hidden');
   }
   bar.classList.toggle('hidden', !willShow);
+  if (selectedStoryMediaType === 'video') {
+    $('seVideoBar')?.classList.toggle('hidden', willShow);
+  }
+};
+
+function syncStoryVideoControlsUI() {
+  const isVid = selectedStoryMediaType === 'video';
+  $('seVideoBar')?.classList.toggle('hidden', !isVid);
+  $('seTopVidMuteBtn')?.classList.toggle('hidden', !isVid);
+  if (!isVid) return;
+  const mTop = $('seTopVidMuteBtn');
+  if (mTop) mTop.textContent = storyVideoMuted ? '🔇 Muted' : '🔊 Sound ON';
+  const mBtn = $('seVidMuteBtn');
+  if (mBtn) {
+    mBtn.textContent = storyVideoMuted ? '🔇 Video Muted' : '🔊 Video Audio ON';
+    mBtn.classList.toggle('active', storyVideoMuted);
+  }
+  const spBtn = $('seVidSpeedBtn');
+  if (spBtn) spBtn.textContent = storyVidSpeed + 'x';
+  const vid = $('seStoryVideoEl');
+  const pBtn = $('seVidPlayBtn');
+  if (pBtn && vid) pBtn.textContent = vid.paused ? '▶ Play' : '❚❚ Pause';
+  const sEl = $('seVidTrimStart'), eEl = $('seVidTrimEnd'), lbl = $('seVidTrimLbl');
+  const maxD = Math.max(2, Number(storyVidDuration || 15));
+  if (sEl) { sEl.max = String(maxD); sEl.value = String(storyVidTrimStart); }
+  if (eEl) { eEl.max = String(maxD); eEl.value = String(Math.min(maxD, storyVidTrimEnd)); }
+  if (lbl) lbl.textContent = `${fmtMmSs(storyVidTrimStart)} – ${fmtMmSs(Math.min(maxD, storyVidTrimEnd))}`;
+}
+
+window.toggleStoryEditorVideoPlay = () => {
+  const vid = $('seStoryVideoEl');
+  if (!vid) return;
+  if (vid.paused) vid.play().catch(() => {});
+  else vid.pause();
+  syncStoryVideoControlsUI();
+};
+
+window.toggleStoryVideoMute = () => {
+  storyVideoMuted = !storyVideoMuted;
+  const vid = $('seStoryVideoEl');
+  if (vid) vid.muted = storyVideoMuted;
+  syncStoryVideoControlsUI();
+  if (typeof window.qgToast === 'function') {
+    window.qgToast(storyVideoMuted ? '🔇 Video original audio muted' : '🔊 Video original audio unmuted');
+  }
+};
+
+window.cycleStoryVideoSpeed = () => {
+  const speeds = [1, 1.5, 2, 0.75];
+  const idx = speeds.indexOf(storyVidSpeed);
+  storyVidSpeed = speeds[(idx + 1) % speeds.length];
+  const vid = $('seStoryVideoEl');
+  if (vid) vid.playbackRate = storyVidSpeed;
+  syncStoryVideoControlsUI();
+};
+
+window.onStoryVideoTrimChange = () => {
+  const sEl = $('seVidTrimStart'), eEl = $('seVidTrimEnd');
+  if (!sEl || !eEl) return;
+  let st = parseFloat(sEl.value) || 0;
+  let en = parseFloat(eEl.value) || storyVidDuration;
+  if (st >= en - 1) {
+    if (document.activeElement === sEl) en = Math.min(storyVidDuration, st + 1);
+    else st = Math.max(0, en - 1);
+  }
+  if (en - st > 30) en = st + 30;
+  storyVidTrimStart = Number(st.toFixed(1));
+  storyVidTrimEnd = Number(en.toFixed(1));
+  const vid = $('seStoryVideoEl');
+  if (vid) {
+    try { vid.currentTime = storyVidTrimStart; } catch (_) {}
+  }
+  syncStoryVideoControlsUI();
 };
 window.setStoryZoom = (v) => {
   storyZoom = Math.min(3, Math.max(0.65, v || 1));
@@ -1577,7 +1848,33 @@ function refreshStoryEditorCanvas() {
   if (!box) return;
   const flt = selectedStoryFilterCss || 'none';
   if (selectedStoryMediaType === 'video' && selectedStoryVideoData) {
-    box.innerHTML = `<video src="${selectedStoryVideoData}" autoplay loop playsinline class="se-media" style="filter:${flt}"></video>`;
+    box.innerHTML = `<video id="seStoryVideoEl" src="${selectedStoryVideoData}" autoplay loop playsinline ${storyVideoMuted ? 'muted' : ''} class="se-media" style="filter:${flt}"></video>`;
+    const vid = $('seStoryVideoEl');
+    if (vid) {
+      vid.playbackRate = storyVidSpeed || 1;
+      vid.muted = !!storyVideoMuted;
+      vid.onloadedmetadata = () => {
+        const realD = (isFinite(vid.duration) && vid.duration > 1) ? Number(vid.duration.toFixed(1)) : 15;
+        storyVidDuration = realD;
+        if (storyVidTrimEnd > realD || storyVidTrimEnd === 15) {
+          storyVidTrimEnd = Math.min(realD, 30);
+        }
+        try { vid.currentTime = storyVidTrimStart; } catch (_) {}
+        syncStoryVideoControlsUI();
+      };
+      vid.ontimeupdate = () => {
+        if (vid.currentTime >= storyVidTrimEnd || vid.currentTime < Math.max(0, storyVidTrimStart - 0.3)) {
+          try { vid.currentTime = storyVidTrimStart; } catch (_) {}
+        }
+      };
+      vid.play().catch(() => {
+        storyVideoMuted = true;
+        vid.muted = true;
+        syncStoryVideoControlsUI();
+        vid.play().catch(() => {});
+      });
+    }
+    syncStoryVideoControlsUI();
   } else if (selectedStoryMediaType === 'image' && selectedStoryData) {
     box.innerHTML = `<img src="${selectedStoryData}" alt="Story Preview" class="se-media" style="filter:${flt}">`;
   } else {
@@ -1613,10 +1910,22 @@ function syncStoryTextOverlay() {
 
 function syncStoryBadges() {
   const mEl = $('seMusicOverlay');
-  const mLbl = $('seMusicLabel');
-  if (mEl && mLbl) {
-    if (selectedStoryMusic) { mLbl.textContent = selectedStoryMusic; mEl.classList.remove('hidden'); }
-    else { mEl.classList.add('hidden'); }
+  if (mEl) {
+    if (selectedStoryMusic) {
+      mEl.innerHTML = renderStoryFloatingMusicHtml(selectedStoryMusic, selectedStoryMusicStyle, true);
+      mEl.style.left = selectedStoryMusicPos.x + '%';
+      mEl.style.top = selectedStoryMusicPos.y + '%';
+      mEl.classList.remove('hidden');
+      mEl.onclick = e => {
+        e.stopPropagation();
+        if (mEl._suppressNextClick) return;
+        window.cycleStoryMusicStickerStyle();
+      };
+      bindStoryMusicFloatDrag();
+    } else {
+      mEl.innerHTML = '';
+      mEl.classList.add('hidden');
+    }
   }
   const uEl = $('seMentionOverlay');
   const uLbl = $('seMentionLabel');
@@ -1667,7 +1976,10 @@ window.toggleStoryEditorPanel = panelKey => {
   if (!wasOpen && targetEl) {
     $('seAdjustBar')?.classList.add('hidden');
     targetEl.classList.remove('hidden');
-    if (panelKey === 'music') renderStoryMusicList();
+    if (panelKey === 'music') {
+      if ($('storyMusicSearchInp')) $('storyMusicSearchInp').value = '';
+      renderStoryMusicList('');
+    }
     if (panelKey === 'mention') searchStoryMentionUsers($('storyMentionInput')?.value || '');
     if (panelKey === 'text') $('storyTextInput')?.focus();
   }
@@ -1688,21 +2000,24 @@ window.selectStoryMusicTrack = (track, audioUrl = '', audioId = '') => {
     selectedStoryMusicStartSec = 0;
     selectedStoryMusicDurationSec = 15;
     window.stopSharedPostAndPreviewAudio();
+    stopStoryEditorBgMusic();
     renderStoryMusicList();
     syncStoryBadges();
     return;
   }
+  const [songTitle, songArtist] = String(track || '').split(' — ');
+  if (audioId || songTitle) recordMusicTasteSignal(audioId, songTitle, songArtist, 3);
   if (!audioUrl) {
     selectedStoryMusic = track;
     selectedStoryMusicUrl = '';
     selectedStoryMusicId = '';
     selectedStoryMusicStartSec = 0;
     selectedStoryMusicDurationSec = 15;
+    stopStoryEditorBgMusic();
     renderStoryMusicList();
     syncStoryBadges();
     return;
   }
-  const [songTitle, songArtist] = String(track || '').split(' — ');
   openMusicClipWindow({
     audioId,
     title: songTitle || track,
@@ -1710,12 +2025,22 @@ window.selectStoryMusicTrack = (track, audioUrl = '', audioId = '') => {
     url: audioUrl,
     defaultDur: 15,
     startSec: selectedStoryMusicId === audioId ? selectedStoryMusicStartSec : 0,
-    onConfirm: ({ startSec, clipSec }) => {
+    showStylePicker: true,
+    musicStyle: selectedStoryMusicStyle || 'card',
+    onConfirm: ({ startSec, clipSec, musicStyle }) => {
       selectedStoryMusic = track;
       selectedStoryMusicUrl = audioUrl;
       selectedStoryMusicId = audioId;
       selectedStoryMusicStartSec = startSec;
       selectedStoryMusicDurationSec = clipSec;
+      if (musicStyle) selectedStoryMusicStyle = musicStyle;
+      if (selectedStoryMediaType === 'video' && !storyVideoMuted) {
+        storyVideoMuted = true;
+        const vid = $('seStoryVideoEl');
+        if (vid) vid.muted = true;
+        syncStoryVideoControlsUI();
+      }
+      playStoryEditorBgMusic();
       renderStoryMusicList();
       syncStoryBadges();
       closeStoryEditorSubPanels();
@@ -1861,10 +2186,17 @@ window.toggleStoryAiLabel = () => {
   syncStoryBadges();
 };
 
-window.openStoryEditor = (mode, payloadData = '') => {
+window.openStoryEditor = (mode, payloadData = '', fileObj = null) => {
   selectedStoryMediaType = mode;
   selectedStoryData = mode === 'image' ? payloadData : '';
   selectedStoryVideoData = mode === 'video' ? payloadData : '';
+  selectedStoryVideoFile = mode === 'video' ? fileObj : null;
+  storyVideoMuted = false;
+  storyVidTrimStart = 0;
+  storyVidTrimEnd = 15;
+  storyVidDuration = 15;
+  storyVidSpeed = 1;
+  stopStoryEditorBgMusic();
   storyZoom = 1; storyPanX = 0; storyPanY = 0; storyRotate = 0;
   selectedStoryFilterCss = 'none';
   selectedStoryFilterName = 'Normal';
@@ -1873,6 +2205,8 @@ window.openStoryEditor = (mode, payloadData = '') => {
   selectedStoryMusicId = '';
   selectedStoryMusicStartSec = 0;
   selectedStoryMusicDurationSec = 15;
+  selectedStoryMusicStyle = 'card';
+  selectedStoryMusicPos = { x: 50, y: 24 };
   selectedStoryInteractive = null;
   syncStoryInteractivePreview();
   $('seInteractiveForm')?.classList.add('hidden');
@@ -1886,17 +2220,21 @@ window.openStoryEditor = (mode, payloadData = '') => {
   });
   if ($('seAiLabelStatus')) $('seAiLabelStatus').textContent = 'OFF';
   if ($('storyCustomMusicInput')) $('storyCustomMusicInput').value = '';
+  if ($('storyMusicSearchInp')) $('storyMusicSearchInp').value = '';
   if ($('storyMentionInput')) $('storyMentionInput').value = '';
   closeStoryGallery();
   closeStoryEditorSubPanels();
   $('seFilterStrip')?.classList.add('hidden');
   $('seAdjustBar')?.classList.toggle('hidden', mode !== 'image');
+  syncStoryVideoControlsUI();
   renderStoryFilterStrip();
   refreshStoryEditorCanvas();
   $('storyEditorModal').classList.add('show');
 };
 
 window.backToStoryGallery = () => {
+  stopStoryEditorBgMusic();
+  window.stopSharedPostAndPreviewAudio();
   stopAllStoryMedia();
   $('storyEditorModal')?.classList.remove('show');
   $('createStoryModal')?.classList.add('show');
@@ -1920,6 +2258,7 @@ window.openTextOnlyStoryEditor = () => {
 };
 
 function stopAllStoryMedia() {
+  stopStoryEditorBgMusic();
   document.querySelectorAll('#seMediaBox video, #svMedia video').forEach(v => {
     try { v.pause(); v.muted = true; v.currentTime = 0; v.removeAttribute('src'); v.load(); } catch (_) {}
   });
@@ -1929,39 +2268,731 @@ function stopAllStoryMedia() {
   if (svBox) svBox.innerHTML = '';
 }
 
+// ===== Instagram Add to Story Studio, Live Camera, Camera Settings, Templates & Collage =====
+let sessionStoryGalleryItems = []; // { id, type:'image'|'video', src, file, durationSec }
+let sgGalleryFilterMode = 'all'; // 'all' | 'video' | 'photo'
+let sgMultiSelectMode = false;
+let sgSelectedIds = [];
+let sgAccountRecentItems = [];
+
+function getCameraSettingsObj() {
+  const def = {
+    alwaysFrontCamera: false,
+    toolbarSide: 'left',
+    storyAllowReplies: 'everyone',
+    storyAllowShare: true,
+    storySaveArchive: true,
+    storySaveGallery: false,
+    reelsAllowRemix: true,
+    reelsShowCaptions: true,
+    reelsShareToFeed: true,
+    liveAllowComments: true,
+    liveSaveArchive: true
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem('qg_cam_settings_' + (user?.uid || 'anon')) || '{}');
+    return { ...def, ...(saved || {}) };
+  } catch (_) { return def; }
+}
+
+function saveCameraSettingsObj(obj) {
+  try { localStorage.setItem('qg_cam_settings_' + (user?.uid || 'anon'), JSON.stringify(obj)); } catch (_) {}
+  if (user) {
+    setDoc(doc(db, 'users', user.uid), { cameraSettings: obj }, { merge: true }).catch(() => {});
+  }
+}
+
+async function loadStoryGalleryAccountRecents() {
+  if (!user || sgAccountRecentItems.length) return;
+  try {
+    const [pSnap, rSnap] = await Promise.all([
+      getDocs(query(collection(db, 'posts'), where('authorId', '==', user.uid), limit(12))).catch(() => null),
+      getDocs(query(collection(db, 'reels'), where('authorId', '==', user.uid), limit(12))).catch(() => null)
+    ]);
+    const list = [];
+    if (pSnap) {
+      pSnap.docs.forEach(d => {
+        const pd = d.data() || {};
+        if (pd.imageData) list.push({ id: 'acc_p_' + d.id, type: 'image', src: pd.imageData, durationSec: 0 });
+      });
+    }
+    if (rSnap) {
+      rSnap.docs.forEach(d => {
+        const rd = d.data() || {};
+        if (rd.mediaData && rd.mediaType === 'video') {
+          list.push({ id: 'acc_r_' + d.id, type: 'video', src: rd.mediaData, durationSec: 15 });
+        } else if (rd.mediaData || rd.coverData) {
+          list.push({ id: 'acc_ri_' + d.id, type: 'image', src: rd.mediaData || rd.coverData, durationSec: 0 });
+        }
+      });
+    }
+    sgAccountRecentItems = list;
+    if ($('createStoryModal')?.classList.contains('show')) renderStoryCreationGrid();
+  } catch (_) {}
+}
+
+window.renderStoryCreationGrid = () => {
+  const grid = $('sgMediaGrid');
+  if (!grid) return;
+  grid.classList.toggle('multi-on', sgMultiSelectMode);
+  $('sgSelectModeBtn')?.classList.toggle('active', sgMultiSelectMode);
+  const allItems = [...sessionStoryGalleryItems, ...sgAccountRecentItems].filter(it => {
+    if (sgGalleryFilterMode === 'video') return it.type === 'video';
+    if (sgGalleryFilterMode === 'photo') return it.type === 'image';
+    return true;
+  });
+
+  const cameraTileHtml = `
+    <div class="ig-as-tile ig-as-cam-tile" onclick="openLiveStoryCamera()" title="Open Live Camera">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M9 3L7.17 5H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2h-3.17L15 3H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/><circle cx="12" cy="13" r="3"/>
+      </svg>
+    </div>`;
+
+  const browseTileHtml = `
+    <div class="ig-as-tile" style="background:linear-gradient(160deg,#1f2330,#14151a);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:8px" onclick="openStoryGalleryPicker()">
+      <span style="font-size:26px">🖼️</span>
+      <span style="font-size:11.5px;font-weight:700;color:#e5e7eb">Browse Gallery</span>
+      <span style="font-size:10px;color:#9ca3af">Photos &amp; Videos</span>
+    </div>`;
+
+  const itemsHtml = allItems.map(it => {
+    const pickIdx = sgSelectedIds.indexOf(it.id);
+    const isPicked = pickIdx >= 0;
+    const safeId = esc(it.id).replace(/'/g, "\\'");
+    const durTag = it.type === 'video' ? `<span class="ig-as-dur">${fmtMmSs(it.durationSec || 12)}</span>` : '';
+    const mediaEl = it.type === 'video'
+      ? `<video src="${it.src}" muted playsinline preload="metadata"></video>`
+      : `<img src="${it.src}" alt="Gallery item">`;
+    return `
+      <div class="ig-as-tile ${isPicked ? 'picked' : ''}" onclick="onStoryGalleryTileTap('${safeId}')">
+        ${mediaEl}
+        ${durTag}
+        <div class="ig-as-chk">${isPicked ? (pickIdx + 1) : ''}</div>
+      </div>`;
+  }).join('');
+
+  grid.innerHTML = cameraTileHtml + itemsHtml + browseTileHtml;
+  const bar = $('sgMultiSelectBar');
+  if (bar) bar.classList.toggle('hidden', !sgMultiSelectMode || !sgSelectedIds.length);
+  if ($('sgMultiCountLbl')) $('sgMultiCountLbl').textContent = `${sgSelectedIds.length} selected`;
+};
+
 window.openCreateStory = () => {
   stopAllStoryMedia();
   if (typeof stopAllReelsAudio === 'function') stopAllReelsAudio();
   selectedStoryData = '';
   selectedStoryVideoData = '';
+  selectedStoryVideoFile = null;
   selectedStoryMediaType = 'image';
+  sgMultiSelectMode = false;
+  sgSelectedIds = [];
   if ($('storyCameraInput')) $('storyCameraInput').value = '';
   if ($('storyMediaInput')) $('storyMediaInput').value = '';
   if ($('storyTextInput')) $('storyTextInput').value = '';
   $('createStoryModal').classList.add('show');
+  renderStoryCreationGrid();
+  loadStoryGalleryAccountRecents();
+};
+
+window.toggleStoryGallerySelectMode = () => {
+  sgMultiSelectMode = !sgMultiSelectMode;
+  if (!sgMultiSelectMode) sgSelectedIds = [];
+  renderStoryCreationGrid();
+};
+
+window.openStoryRecentsMenu = () => {
+  const html = `
+    <div class="ig-mlist">
+      <div class="ig-mitem" onclick="$('postModal').classList.remove('show');openStoryGalleryPicker()"><span>📱</span><span><b>Pick from Phone / Google Photos</b></span></div>
+      <div class="ig-mitem" onclick="$('postModal').classList.remove('show');setStoryRecentsFilter('all','Recents')"><span>🗂️</span><span>All Recents</span></div>
+      <div class="ig-mitem" onclick="$('postModal').classList.remove('show');setStoryRecentsFilter('video','Videos')"><span>🎬</span><span>Videos Only</span></div>
+      <div class="ig-mitem" onclick="$('postModal').classList.remove('show');setStoryRecentsFilter('photo','Photos')"><span>📷</span><span>Photos Only</span></div>
+    </div>`;
+  window.qgOpenSheet?.('Recents', html);
+};
+
+window.setStoryRecentsFilter = (mode, label) => {
+  sgGalleryFilterMode = mode || 'all';
+  if ($('sgRecentsLabel')) $('sgRecentsLabel').textContent = label || 'Recents';
+  renderStoryCreationGrid();
+};
+
+window.onStoryGalleryTileTap = itemId => {
+  const item = [...sessionStoryGalleryItems, ...sgAccountRecentItems].find(x => x.id === itemId);
+  if (!item) return;
+  if (sgMultiSelectMode) {
+    const idx = sgSelectedIds.indexOf(itemId);
+    if (idx >= 0) sgSelectedIds.splice(idx, 1);
+    else if (sgSelectedIds.length < 6) sgSelectedIds.push(itemId);
+    renderStoryCreationGrid();
+    return;
+  }
+  if (item.type === 'video') {
+    openStoryEditor('video', item.src, item.file || null);
+  } else {
+    openStoryEditor('image', item.src);
+  }
+};
+
+window.openGallerySelectionInEditor = () => {
+  const firstId = sgSelectedIds[0];
+  if (!firstId) return;
+  sgMultiSelectMode = false;
+  onStoryGalleryTileTap(firstId);
+};
+
+window.createCollageFromGallerySelection = () => {
+  const imgs = sgSelectedIds
+    .map(id => [...sessionStoryGalleryItems, ...sgAccountRecentItems].find(x => x.id === id))
+    .filter(x => x && x.type === 'image')
+    .map(x => x.src);
+  sgMultiSelectMode = false;
+  sgSelectedIds = [];
+  openStoryCollageModal(imgs);
+};
+
+window.handleStoryGalleryFilesPicked = async event => {
+  const files = Array.from(event.target.files || []);
+  event.target.value = '';
+  if (!files.length) return;
+  const added = [];
+  for (const file of files.slice(0, 10)) {
+    const id = 'gal_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    if (isVideoFile(file)) {
+      const url = URL.createObjectURL(file);
+      let dur = 12;
+      try {
+        dur = await new Promise(res => {
+          const tv = document.createElement('video');
+          tv.preload = 'metadata';
+          tv.onloadedmetadata = () => res(isFinite(tv.duration) ? Math.round(tv.duration) : 12);
+          tv.onerror = () => res(12);
+          tv.src = url;
+        });
+      } catch (_) {}
+      const obj = { id, type: 'video', src: url, file, durationSec: dur };
+      sessionStoryGalleryItems.unshift(obj);
+      added.push(obj);
+    } else {
+      const dataUrl = await new Promise(res => compressImage(file, 1080, 0.92, d => res(d)));
+      const obj = { id, type: 'image', src: dataUrl, file, durationSec: 0 };
+      sessionStoryGalleryItems.unshift(obj);
+      added.push(obj);
+    }
+  }
+  renderStoryCreationGrid();
+  if (added.length === 1 && !sgMultiSelectMode) {
+    const one = added[0];
+    openStoryEditor(one.type, one.src, one.file || null);
+  } else if (added.length > 1) {
+    sgMultiSelectMode = true;
+    sgSelectedIds = added.slice(0, 6).map(x => x.id);
+    renderStoryCreationGrid();
+  }
 };
 
 window.handleStoryMediaSelect = async event => {
   const file = event.target.files?.[0];
   event.target.value = '';
   if (!file) return;
-  if (file.type.startsWith('video/')) {
-    // FIX: Atakne ki wajah - pehle poora video compress hota tha, tab editor khulta tha.
-    // Ab editor turant khulega, compress background me hoga. Gana / atakna band.
+  if (isVideoFile(file)) {
     const instantUrl = URL.createObjectURL(file);
-    openStoryEditor('video', instantUrl);
-    compressVideoToDataUrl(file, 30).then(compressedUrl => {
-      // Agar user abhi bhi isi story editor me hai to hi badlo, nahi to purana video mat bigado
-      if (selectedStoryMediaType === 'video' && selectedStoryVideoData === instantUrl) {
-        selectedStoryVideoData = compressedUrl;
-        if (typeof refreshStoryEditorCanvas === 'function') refreshStoryEditorCanvas();
-      }
-    }).catch(() => {});
+    openStoryEditor('video', instantUrl, file);
   } else {
     compressImage(file, 1080, 0.92, dataUrl => {
       openStoryEditor('image', dataUrl);
     });
   }
+};
+
+// ===== Live Story Camera (Real Viewfinder + Front/Rear + Boomerang + Hands-Free + Left/Right Toolbar) =====
+let lscStream = null;
+let lscFacingFront = false;
+let lscFlashOn = false;
+let lscMode = 'normal';
+let lscRecorder = null;
+let lscChunks = [];
+let lscHoldTimer = null;
+let lscIsRecording = false;
+let lscRecordedAtMs = 0;
+let lscJustStoppedVideoMs = 0;
+
+function stopLscStream() {
+  if (lscStream) {
+    try { lscStream.getTracks().forEach(t => t.stop()); } catch (_) {}
+    lscStream = null;
+  }
+}
+
+async function startLscStream() {
+  stopLscStream();
+  const v = $('lscVideoPreview');
+  if (!v || !navigator.mediaDevices?.getUserMedia) return false;
+  try {
+    lscStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: lscFacingFront ? 'user' : 'environment' },
+      audio: true
+    }).catch(() => navigator.mediaDevices.getUserMedia({
+      video: { facingMode: lscFacingFront ? 'user' : 'environment' },
+      audio: false
+    }));
+    v.srcObject = lscStream;
+    v.classList.toggle('mirrored', lscFacingFront);
+    await v.play().catch(() => {});
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function applyCameraSettingsToLiveUi() {
+  const cfg = getCameraSettingsObj();
+  const tb = $('lscToolbar');
+  if (tb) {
+    tb.classList.toggle('left', cfg.toolbarSide !== 'right');
+    tb.classList.toggle('right', cfg.toolbarSide === 'right');
+  }
+}
+
+window.openLiveStoryCamera = async () => {
+  const cfg = getCameraSettingsObj();
+  lscFacingFront = !!cfg.alwaysFrontCamera;
+  lscMode = 'normal';
+  lscFlashOn = false;
+  setLiveCameraMode('normal');
+  applyCameraSettingsToLiveUi();
+  $('liveStoryCameraModal')?.classList.add('show');
+  const ok = await startLscStream();
+  if (!ok) {
+    $('liveStoryCameraModal')?.classList.remove('show');
+    openStoryCamera(); // Fallback to native Android camera input
+  }
+};
+
+window.closeLiveStoryCamera = () => {
+  clearTimeout(lscHoldTimer);
+  if (lscIsRecording) { try { lscRecorder?.stop(); } catch (_) {} lscIsRecording = false; }
+  stopLscStream();
+  $('liveStoryCameraModal')?.classList.remove('show');
+};
+
+window.flipLiveStoryCamera = async () => {
+  lscFacingFront = !lscFacingFront;
+  await startLscStream();
+};
+
+window.toggleLiveCameraFlash = async () => {
+  lscFlashOn = !lscFlashOn;
+  const btn = $('lscFlashBtn');
+  if (btn) btn.classList.toggle('active', lscFlashOn);
+  try {
+    const track = lscStream?.getVideoTracks?.()[0];
+    if (track?.applyConstraints) {
+      await track.applyConstraints({ advanced: [{ torch: lscFlashOn }] });
+    }
+  } catch (_) {}
+};
+
+window.setLiveCameraMode = mode => {
+  lscMode = mode || 'normal';
+  document.querySelectorAll('#liveStoryCameraModal .lsc-modes button').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('data-cmode') === lscMode);
+  });
+  $('lscBoomBtn')?.classList.toggle('active', lscMode === 'boomerang');
+  $('lscHandsFreeBtn')?.classList.toggle('active', lscMode === 'handsfree');
+  $('lscDualBtn')?.classList.toggle('active', lscMode === 'dual');
+};
+
+function capturePhotoFromLiveCamera() {
+  const v = $('lscVideoPreview');
+  if (!v || !v.videoWidth) return;
+  const c = document.createElement('canvas');
+  c.width = v.videoWidth;
+  c.height = v.videoHeight;
+  const ctx = c.getContext('2d');
+  if (lscFacingFront) {
+    ctx.translate(c.width, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(v, 0, 0, c.width, c.height);
+  const dataUrl = c.toDataURL('image/jpeg', 0.92);
+  sessionStoryGalleryItems.unshift({ id: 'cam_' + Date.now(), type: 'image', src: dataUrl, durationSec: 0 });
+  closeLiveStoryCamera();
+  openStoryEditor('image', dataUrl);
+}
+
+function beginLiveCameraVideoRec(autoStopMs = 0) {
+  if (!lscStream || lscIsRecording) return;
+  lscChunks = [];
+  try {
+    lscRecorder = new MediaRecorder(lscStream);
+  } catch (_) {
+    capturePhotoFromLiveCamera();
+    return;
+  }
+  lscRecorder.ondataavailable = e => { if (e.data && e.data.size > 0) lscChunks.push(e.data); };
+  lscRecorder.onstop = () => {
+    lscIsRecording = false;
+    $('lscShutterBtn')?.classList.remove('recording');
+    if (!lscChunks.length) return;
+    const blob = new Blob(lscChunks, { type: 'video/webm' });
+    const file = new File([blob], `story-cam-${Date.now()}.webm`, { type: 'video/webm' });
+    const url = URL.createObjectURL(blob);
+    sessionStoryGalleryItems.unshift({ id: 'camv_' + Date.now(), type: 'video', src: url, file, durationSec: autoStopMs ? Math.round(autoStopMs / 1000) : 6 });
+    closeLiveStoryCamera();
+    openStoryEditor('video', url, file);
+  };
+  lscIsRecording = true;
+  lscRecordedAtMs = Date.now();
+  $('lscShutterBtn')?.classList.add('recording');
+  lscRecorder.start(120);
+  if (autoStopMs > 0) {
+    setTimeout(() => {
+      if (lscIsRecording && lscRecorder?.state === 'recording') {
+        try { lscRecorder.stop(); } catch (_) {}
+      }
+    }, autoStopMs);
+  }
+}
+
+window.startLiveCameraHoldRecord = () => {
+  clearTimeout(lscHoldTimer);
+  lscHoldTimer = setTimeout(() => {
+    beginLiveCameraVideoRec(15000);
+  }, 260);
+};
+
+window.stopLiveCameraHoldRecord = () => {
+  clearTimeout(lscHoldTimer);
+  if (lscIsRecording && lscRecorder?.state === 'recording' && lscMode !== 'handsfree') {
+    lscJustStoppedVideoMs = Date.now();
+    try { lscRecorder.stop(); } catch (_) {}
+  }
+};
+
+window.handleLiveCameraShutterTap = async () => {
+  if (Date.now() - lscJustStoppedVideoMs < 600) return;
+  if (Date.now() - lscRecordedAtMs < 400 && lscIsRecording) return;
+  if (lscIsRecording && lscMode === 'handsfree') {
+    try { lscRecorder?.stop(); } catch (_) {}
+    return;
+  }
+  if (lscMode === 'boomerang') {
+    beginLiveCameraVideoRec(2200);
+    return;
+  }
+  if (lscMode === 'handsfree') {
+    const cd = $('lscCountdownOverlay');
+    if (cd) {
+      cd.classList.add('show');
+      for (const n of ['3', '2', '1']) {
+        cd.textContent = n;
+        await new Promise(r => setTimeout(r, 800));
+      }
+      cd.classList.remove('show');
+    }
+    beginLiveCameraVideoRec(15000);
+    return;
+  }
+  capturePhotoFromLiveCamera();
+};
+
+// ===== Camera Settings Modal (Screenshot 2: Story / Reels / Live / Controls / Left-Right Side) =====
+let activeCamSettingsSubPage = 'main'; // 'main' | 'story' | 'reels' | 'live'
+
+window.openCameraSettingsModal = () => {
+  activeCamSettingsSubPage = 'main';
+  renderCameraSettingsBody();
+  $('cameraSettingsModal')?.classList.add('show');
+};
+
+window.doneCameraSettingsModal = () => {
+  $('cameraSettingsModal')?.classList.remove('show');
+  applyCameraSettingsToLiveUi();
+};
+
+window.renderCameraSettingsBody = () => {
+  const body = $('cameraSettingsBody');
+  const title = $('csTitle');
+  if (!body) return;
+  const cfg = getCameraSettingsObj();
+
+  if (activeCamSettingsSubPage === 'story') {
+    if (title) title.textContent = 'Story controls';
+    body.innerHTML = `
+      <div class="cs-nav-row" onclick="activeCamSettingsSubPage='main';renderCameraSettingsBody()"><span style="font-size:20px">←</span><b>Back to Camera settings</b></div>
+      <div class="cs-ctrl-row" onclick="$('cameraSettingsModal').classList.remove('show');qgOpenCloseFriends()"><span>Close Friends 💚</span><span style="color:#4da6ff">Manage ›</span></div>
+      <div class="cs-ctrl-row" onclick="toggleCameraSetting('storyAllowShare')"><span>Allow sharing to messages</span><div class="cs-switch ${cfg.storyAllowShare ? 'on' : ''}"></div></div>
+      <div class="cs-ctrl-row" onclick="toggleCameraSetting('storySaveArchive')"><span>Save story to archive</span><div class="cs-switch ${cfg.storySaveArchive ? 'on' : ''}"></div></div>
+      <div class="cs-ctrl-row" onclick="toggleCameraSetting('storySaveGallery')"><span>Save story to gallery</span><div class="cs-switch ${cfg.storySaveGallery ? 'on' : ''}"></div></div>`;
+    return;
+  }
+  if (activeCamSettingsSubPage === 'reels') {
+    if (title) title.textContent = 'Reels controls';
+    body.innerHTML = `
+      <div class="cs-nav-row" onclick="activeCamSettingsSubPage='main';renderCameraSettingsBody()"><span style="font-size:20px">←</span><b>Back to Camera settings</b></div>
+      <div class="cs-ctrl-row" onclick="toggleCameraSetting('reelsAllowRemix')"><span>Allow remixing by default</span><div class="cs-switch ${cfg.reelsAllowRemix ? 'on' : ''}"></div></div>
+      <div class="cs-ctrl-row" onclick="toggleCameraSetting('reelsShowCaptions')"><span>Show auto captions</span><div class="cs-switch ${cfg.reelsShowCaptions ? 'on' : ''}"></div></div>
+      <div class="cs-ctrl-row" onclick="toggleCameraSetting('reelsShareToFeed')"><span>Share Reels to Feed</span><div class="cs-switch ${cfg.reelsShareToFeed ? 'on' : ''}"></div></div>`;
+    return;
+  }
+  if (activeCamSettingsSubPage === 'live') {
+    if (title) title.textContent = 'Live controls';
+    body.innerHTML = `
+      <div class="cs-nav-row" onclick="activeCamSettingsSubPage='main';renderCameraSettingsBody()"><span style="font-size:20px">←</span><b>Back to Camera settings</b></div>
+      <div class="cs-ctrl-row" onclick="toggleCameraSetting('liveAllowComments')"><span>Allow Live comments</span><div class="cs-switch ${cfg.liveAllowComments ? 'on' : ''}"></div></div>
+      <div class="cs-ctrl-row" onclick="toggleCameraSetting('liveSaveArchive')"><span>Save Live to archive</span><div class="cs-switch ${cfg.liveSaveArchive ? 'on' : ''}"></div></div>`;
+    return;
+  }
+
+  if (title) title.textContent = 'Camera settings';
+  body.innerHTML = `
+    <div class="cs-nav-row" onclick="activeCamSettingsSubPage='story';renderCameraSettingsBody()">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" stroke-dasharray="4 3"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+      <span style="flex:1">Story</span><span style="opacity:.6;font-size:20px">›</span>
+    </div>
+    <div class="cs-nav-row" onclick="activeCamSettingsSubPage='reels';renderCameraSettingsBody()">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><polygon points="10 8.5 16 12 10 15.5 10 8.5" fill="currentColor"/></svg>
+      <span style="flex:1">Reels</span><span style="opacity:.6;font-size:20px">›</span>
+    </div>
+    <div class="cs-nav-row" onclick="activeCamSettingsSubPage='live';renderCameraSettingsBody()">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19.1 4.9a10 10 0 0 1 0 14.2M4.9 19.1a10 10 0 0 1 0-14.2"/></svg>
+      <span style="flex:1">Live</span><span style="opacity:.6;font-size:20px">›</span>
+    </div>
+
+    <div class="cs-sec-hdr">Controls</div>
+    <div class="cs-ctrl-row" onclick="toggleCameraSetting('alwaysFrontCamera')">
+      <span>Always start on front camera</span>
+      <div class="cs-switch ${cfg.alwaysFrontCamera ? 'on' : ''}"></div>
+    </div>
+
+    <div class="cs-sec-hdr">Camera tools</div>
+    <div class="cs-subtxt">Choose which side of the screen you want your camera toolbar to be on.</div>
+    <div class="cs-ctrl-row" onclick="setCameraToolbarSide('left')">
+      <span>Left side</span>
+      <div class="cs-radio ${cfg.toolbarSide !== 'right' ? 'on' : ''}"></div>
+    </div>
+    <div class="cs-ctrl-row" onclick="setCameraToolbarSide('right')">
+      <span>Right side</span>
+      <div class="cs-radio ${cfg.toolbarSide === 'right' ? 'on' : ''}"></div>
+    </div>`;
+};
+
+window.toggleCameraSetting = key => {
+  const cfg = getCameraSettingsObj();
+  cfg[key] = !cfg[key];
+  saveCameraSettingsObj(cfg);
+  renderCameraSettingsBody();
+};
+
+window.setCameraToolbarSide = side => {
+  const cfg = getCameraSettingsObj();
+  cfg.toolbarSide = side === 'right' ? 'right' : 'left';
+  saveCameraSettingsObj(cfg);
+  renderCameraSettingsBody();
+  applyCameraSettingsToLiveUi();
+};
+
+// ===== Story Templates & Story Music Start & Story Collage Studio =====
+const STORY_TEMPLATES_DATA = [
+  { id: 'add_yours', title: 'Add Yours: Song of the Day', bg: 'linear-gradient(135deg,#833ab4,#fd1d1d,#fcb045)', text: '🎵 My Song of the Day:', openMusic: true },
+  { id: 'this_that', title: 'This or That 📊', bg: 'linear-gradient(135deg,#0f172a,#1e3a8a)', text: 'Help me choose! 👇', sticker: { type: 'poll', question: 'Morning Coffee or Chai?', options: ['☕ Coffee', '🍵 Masala Chai'] } },
+  { id: 'mood_check', title: 'Mood Slider 🔥', bg: 'linear-gradient(135deg,#3b0764,#be185d)', text: 'Rate today\'s vibe', sticker: { type: 'slider', question: 'How is your day going?', emoji: '🔥' } },
+  { id: 'ama', title: 'Ask Me Anything 💬', bg: 'linear-gradient(135deg,#134e4a,#0f766e)', text: 'Drop a question below ✨', sticker: { type: 'question', question: 'Ask me anything...' } },
+  { id: 'weekend', title: 'Weekend Dump ✨', bg: 'linear-gradient(135deg,#1f2937,#4b5563)', text: 'Weekend Vibes ✨ • Tap to add photo/music' },
+  { id: 'quiz_me', title: 'Quick Quiz ❓', bg: 'linear-gradient(135deg,#7c2d12,#ea580c)', text: 'How well do you know me?', sticker: { type: 'quiz', question: 'My favorite hangout time?', options: ['Morning', 'Late Night', 'Evening'], correctIdx: 1 } }
+];
+
+window.openStoryTemplatesModal = () => {
+  const grid = $('storyTemplatesGrid');
+  if (grid) {
+    grid.innerHTML = STORY_TEMPLATES_DATA.map(t => `
+      <div class="stpl-card" style="background:${t.bg}" onclick="applyStoryTemplate('${t.id}')">
+        <div style="font-size:15px;font-weight:800">${esc(t.title)}</div>
+        <div class="xs" style="opacity:.85">Tap to use template →</div>
+      </div>`).join('');
+  }
+  $('storyTemplatesModal')?.classList.add('show');
+};
+
+function makeTemplateCanvasDataUrl(bgCss, headline) {
+  const c = document.createElement('canvas');
+  c.width = 1080; c.height = 1920;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 1080, 1920);
+  const cols = bgCss.match(/#[0-9a-fA-F]{3,8}/g) || ['#4f46e5', '#ec4899'];
+  g.addColorStop(0, cols[0]);
+  g.addColorStop(1, cols[cols.length - 1] || cols[0]);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 1080, 1920);
+  return c.toDataURL('image/jpeg', 0.9);
+}
+
+window.applyStoryTemplate = id => {
+  const tpl = STORY_TEMPLATES_DATA.find(x => x.id === id);
+  if (!tpl) return;
+  $('storyTemplatesModal')?.classList.remove('show');
+  const bgImg = makeTemplateCanvasDataUrl(tpl.bg, tpl.title);
+  openStoryEditor('image', bgImg);
+  if ($('storyTextInput')) $('storyTextInput').value = tpl.text || '';
+  if ($('seCaptionInput')) $('seCaptionInput').value = tpl.text || '';
+  if (tpl.sticker) {
+    selectedStoryInteractive = tpl.sticker;
+    syncStoryInteractivePreview();
+  }
+  refreshStoryEditorCanvas();
+  if (tpl.openMusic) setTimeout(() => toggleStoryEditorPanel('music'), 150);
+};
+
+window.openStoryDirectMusic = () => {
+  const bgImg = makeTemplateCanvasDataUrl('linear-gradient(135deg,#1e1b4b,#9d174d)', 'Music');
+  openStoryEditor('image', bgImg);
+  setTimeout(() => toggleStoryEditorPanel('music'), 120);
+};
+
+let collageLayout = '4';
+let collageImages = [];
+let collagePickSlotIdx = 0;
+
+window.openStoryCollageModal = (seedImgs = []) => {
+  collageLayout = seedImgs.length === 2 ? '2v' : (seedImgs.length === 3 ? '3' : (seedImgs.length > 4 ? '6' : '4'));
+  collageImages = Array.isArray(seedImgs) ? [...seedImgs] : [];
+  $('storyCollageModal')?.classList.add('show');
+  renderCollageCanvas();
+};
+
+window.closeStoryCollageModal = () => {
+  $('storyCollageModal')?.classList.remove('show');
+};
+
+window.setCollageLayout = layout => {
+  collageLayout = layout || '4';
+  document.querySelectorAll('#storyCollageModal .se-vid-pill').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('onclick')?.includes(`'${collageLayout}'`));
+  });
+  renderCollageCanvas();
+};
+
+function getCollageGridSpec(layout) {
+  if (layout === '2v') return { count: 2, cols: '1fr 1fr', rows: '1fr' };
+  if (layout === '2h') return { count: 2, cols: '1fr', rows: '1fr 1fr' };
+  if (layout === '3') return { count: 3, cols: '1fr 1fr', rows: '1fr 1fr', spanFirstCol: true };
+  if (layout === '6') return { count: 6, cols: '1fr 1fr', rows: '1fr 1fr 1fr' };
+  return { count: 4, cols: '1fr 1fr', rows: '1fr 1fr' };
+}
+
+function renderCollageCanvas() {
+  const frame = $('scolFrame');
+  if (!frame) return;
+  const spec = getCollageGridSpec(collageLayout);
+  frame.style.gridTemplateColumns = spec.cols;
+  frame.style.gridTemplateRows = spec.rows;
+  let html = '';
+  for (let i = 0; i < spec.count; i++) {
+    const src = collageImages[i] || '';
+    const extraStyle = (spec.spanFirstCol && i === 0) ? 'grid-row:span 2' : '';
+    html += `<div class="scol-cell" style="${extraStyle}" onclick="pickSingleCollageSlot(${i})">${src ? `<img src="${src}" alt="Cell ${i + 1}">` : '<span>+</span>'}</div>`;
+  }
+  frame.innerHTML = html;
+}
+
+window.pickSingleCollageSlot = idx => {
+  collagePickSlotIdx = idx;
+  const inp = $('collageSlotInput');
+  if (inp) { inp.value = ''; inp.click(); }
+};
+
+window.handleSingleCollageSlotPicked = event => {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (!file) return;
+  compressImage(file, 900, 0.9, dataUrl => {
+    collageImages[collagePickSlotIdx] = dataUrl;
+    renderCollageCanvas();
+  });
+};
+
+window.handleCollageFilesPicked = async event => {
+  const files = Array.from(event.target.files || []).slice(0, 6);
+  event.target.value = '';
+  if (!files.length) return;
+  for (let i = 0; i < files.length; i++) {
+    const d = await new Promise(res => compressImage(files[i], 900, 0.9, u => res(u)));
+    collageImages[i] = d;
+  }
+  if (files.length === 2) collageLayout = '2v';
+  else if (files.length === 3) collageLayout = '3';
+  else if (files.length >= 5) collageLayout = '6';
+  else collageLayout = '4';
+  renderCollageCanvas();
+};
+
+window.finishStoryCollageToEditor = async () => {
+  const spec = getCollageGridSpec(collageLayout);
+  const filled = collageImages.filter(Boolean);
+  if (!filled.length) { alert('Tap + to add at least 1 photo to your collage.'); return; }
+  const W = 1080, H = 1920, gap = 8;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#09090b';
+  ctx.fillRect(0, 0, W, H);
+
+  let rects = [];
+  if (collageLayout === '2v') {
+    const cw = (W - gap * 3) / 2;
+    rects = [{ x: gap, y: gap, w: cw, h: H - gap * 2 }, { x: cw + gap * 2, y: gap, w: cw, h: H - gap * 2 }];
+  } else if (collageLayout === '2h') {
+    const ch = (H - gap * 3) / 2;
+    rects = [{ x: gap, y: gap, w: W - gap * 2, h: ch }, { x: gap, y: ch + gap * 2, w: W - gap * 2, h: ch }];
+  } else if (collageLayout === '3') {
+    const cw = (W - gap * 3) / 2;
+    const ch = (H - gap * 3) / 2;
+    rects = [{ x: gap, y: gap, w: cw, h: H - gap * 2 }, { x: cw + gap * 2, y: gap, w: cw, h: ch }, { x: cw + gap * 2, y: ch + gap * 2, w: cw, h: ch }];
+  } else if (collageLayout === '6') {
+    const cw = (W - gap * 3) / 2;
+    const ch = (H - gap * 4) / 3;
+    for (let r = 0; r < 3; r++) {
+      for (let col = 0; col < 2; col++) {
+        rects.push({ x: gap + col * (cw + gap), y: gap + r * (ch + gap), w: cw, h: ch });
+      }
+    }
+  } else {
+    const cw = (W - gap * 3) / 2;
+    const ch = (H - gap * 3) / 2;
+    rects = [
+      { x: gap, y: gap, w: cw, h: ch },
+      { x: cw + gap * 2, y: gap, w: cw, h: ch },
+      { x: gap, y: ch + gap * 2, w: cw, h: ch },
+      { x: cw + gap * 2, y: ch + gap * 2, w: cw, h: ch }
+    ];
+  }
+
+  for (let i = 0; i < Math.min(spec.count, rects.length); i++) {
+    const src = collageImages[i] || collageImages[i % filled.length];
+    if (!src) continue;
+    await new Promise(res => {
+      const img = new Image();
+      img.onload = () => {
+        const b = rects[i];
+        const scale = Math.max(b.w / img.width, b.h / img.height);
+        const dw = img.width * scale, dh = img.height * scale;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(b.x, b.y, b.w, b.h);
+        ctx.clip();
+        ctx.drawImage(img, b.x + (b.w - dw) / 2, b.y + (b.h - dh) / 2, dw, dh);
+        ctx.restore();
+        res();
+      };
+      img.onerror = res;
+      img.src = src;
+    });
+  }
+  const collageUrl = c.toDataURL('image/jpeg', 0.92);
+  closeStoryCollageModal();
+  openStoryEditor('image', collageUrl);
 };
 
 window.buildCurrentStoryDraft = () => {
@@ -2053,20 +3084,46 @@ window.publishStory = async () => {
     let finalStoryImage = selectedStoryData;
     try { const composed = await renderStoryCanvasForPublish(); if (composed) finalStoryImage = composed; } catch (_) {}
     const storyImageUrl = (selectedStoryMediaType === 'image' && finalStoryImage) ? await uploadDataUrlToCloudflare(finalStoryImage, "story-" + Date.now() + ".jpg") : '';
-    const storyVideoUrl = (selectedStoryMediaType === 'video' && selectedStoryVideoData) ? await uploadDataUrlToCloudflare(selectedStoryVideoData, "story-" + Date.now() + ".mp4") : '';
+    let finalVideoSrc = selectedStoryVideoData;
+    if (selectedStoryMediaType === 'video' && selectedStoryVideoFile) {
+      const needsRender = storyVidTrimStart > 0.2
+        || storyVidTrimEnd < (storyVidDuration - 0.3)
+        || Math.abs(storyVidSpeed - 1) > 0.05
+        || (selectedStoryFilterCss && selectedStoryFilterCss !== 'none')
+        || storyVideoMuted
+        || selectedStoryVideoFile.size > 4 * 1024 * 1024;
+      if (needsRender) {
+        if (prog) prog.textContent = 'Rendering video...';
+        try {
+          finalVideoSrc = await compressVideoToDataUrl(selectedStoryVideoFile, 30, storyVidTrimStart, storyVidTrimEnd, selectedStoryFilterCss, storyVidSpeed, storyVideoMuted, true);
+        } catch (_) {}
+      }
+    }
+    const storyVideoUrl = (selectedStoryMediaType === 'video' && finalVideoSrc)
+      ? (selectedStoryVideoFile && finalVideoSrc === selectedStoryVideoData
+          ? await uploadToCloudflare(selectedStoryVideoFile, "story-" + Date.now() + ".mp4").catch(() => uploadDataUrlToCloudflare(finalVideoSrc, "story-" + Date.now() + ".mp4"))
+          : await uploadDataUrlToCloudflare(finalVideoSrc, "story-" + Date.now() + ".mp4"))
+      : '';
     await addDoc(collection(db, 'stories'), {
       authorId: user.uid,
       authorName: md.displayName || user.displayName || 'Member',
       authorPhoto: md.photoURL || user.photoURL || '',
       mediaType: selectedStoryMediaType,
       imageData: selectedStoryMediaType === 'image' ? (storyImageUrl || finalStoryImage || '') : '',
-      videoData: selectedStoryMediaType === 'video' ? (storyVideoUrl || selectedStoryVideoData || '') : '',
+      videoData: selectedStoryMediaType === 'video' ? (storyVideoUrl || finalVideoSrc || '') : '',
       filterCss: selectedStoryFilterCss || 'none',
+      videoMuted: !!storyVideoMuted,
+      trimStartSec: Number(storyVidTrimStart || 0),
+      trimEndSec: Number(storyVidTrimEnd || 15),
+      videoSpeed: Number(storyVidSpeed || 1),
       music: selectedStoryMusic || '',
       musicUrl: selectedStoryMusicUrl || '',
       musicId: selectedStoryMusicId || '',
       musicStartSec: Number(selectedStoryMusicStartSec || 0),
       musicDurationSec: Number(selectedStoryMusicDurationSec || 15),
+      musicStyle: selectedStoryMusicStyle || 'card',
+      musicPosX: Number(selectedStoryMusicPos.x || 50),
+      musicPosY: Number(selectedStoryMusicPos.y || 24),
       interactiveSticker: selectedStoryInteractive || null,
       mention: selectedStoryMention || '',
       aiLabeled: !!storyAiLabelEnabled,
@@ -2345,19 +3402,34 @@ markSingleStorySeen(st);
 
   if (isVideoStory) {
     const vSrc = st.videoData || st.imageData || '';
-    $('svMedia').innerHTML = `<video id="activeStoryVideo" src="${vSrc}" autoplay playsinline style="width:100%;height:100%;object-fit:contain;background:#000;filter:${flt}"></video>`;
+    const vStart = Number(st.trimStartSec || 0);
+    const vEnd = Number(st.trimEndSec || 30);
+    const vSpeed = Number(st.videoSpeed || 1);
+    const shouldMuteVid = !!st.videoMuted || !!st.musicUrl;
+    $('svMedia').innerHTML = `<video id="activeStoryVideo" src="${vSrc}" autoplay playsinline ${shouldMuteVid ? 'muted' : ''} style="width:100%;height:100%;object-fit:contain;background:#000;filter:${flt}"></video>`;
     const vidEl = $('activeStoryVideo');
     if (vidEl) {
+      vidEl.muted = shouldMuteVid;
+      vidEl.playbackRate = vSpeed;
       let started = false;
       const beginVideoSync = () => {
         if (started) return;
         started = true;
-        const durMs = (vidEl.duration && isFinite(vidEl.duration) && vidEl.duration > 0.5)
-          ? Math.min(vidEl.duration * 1000, 30000)
-          : 15000;
-        startStoryProgressAnimation(durMs);
+        if (vStart > 0.2) {
+          try { vidEl.currentTime = vStart; } catch (_) {}
+        }
+        const rawDur = (vidEl.duration && isFinite(vidEl.duration) && vidEl.duration > 0.5) ? vidEl.duration : 15;
+        const effectiveEnd = Math.min(rawDur, vEnd > vStart ? vEnd : rawDur);
+        const clipMs = Math.min(30000, Math.max(1500, ((effectiveEnd - vStart) / Math.max(0.5, vSpeed)) * 1000));
+        startStoryProgressAnimation(clipMs);
         if (storyTimer) clearTimeout(storyTimer);
-        storyTimer = setTimeout(() => nextStory(), durMs + 150);
+        storyTimer = setTimeout(() => nextStory(), clipMs + 150);
+      };
+      vidEl.ontimeupdate = () => {
+        if (vEnd > vStart && vidEl.currentTime >= vEnd) {
+          if (storyTimer) clearTimeout(storyTimer);
+          nextStory();
+        }
       };
       vidEl.onloadedmetadata = beginVideoSync;
       vidEl.onplaying = beginVideoSync;
@@ -2380,6 +3452,60 @@ markSingleStorySeen(st);
     startStoryProgressAnimation(5000);
     storyTimer = setTimeout(() => nextStory(), 5000);
   }
+
+  $('svCaption').textContent = (st.imageData || isVideoStory) ? (st.text || '') : '';
+  const isMine = st.authorId === user.uid;
+  $('svReplyBar').classList.toggle('hidden', isMine);
+  $('svQuickReactBar')?.classList.toggle('hidden', isMine);
+  const ownerAct = $('svOwnerActions');
+  if (ownerAct) ownerAct.classList.toggle('hidden', !isMine);
+  const lbl = $('svActivityLabel');
+  if (lbl) lbl.textContent = 'Activity';
+  const mPill = $('svMusicPill');
+  const mTitle = $('svMusicTitle');
+  const mMute = $('svMusicMuteLbl');
+  const mTopMarq = $('svTopMusicMarquee');
+  const mTopMarqTxt = $('svTopMusicMarqueeTxt');
+  const mFloat = $('svFloatingMusic');
+  const hasAnyMusic = !!(st.musicUrl || st.music);
+  if (hasAnyMusic) {
+    const mStyle = st.musicStyle || 'card';
+    const labelStr = st.music || 'Music';
+    if (mTopMarq && mTopMarqTxt) {
+      const cleanMarq = `${labelStr}   •   ${labelStr}`;
+      mTopMarqTxt.textContent = cleanMarq;
+      mTopMarq.classList.remove('hidden');
+    }
+    mPill?.classList.add('hidden');
+    if (mFloat) {
+      const floatHtml = renderStoryFloatingMusicHtml(labelStr, mStyle, false);
+      if (floatHtml) {
+        mFloat.innerHTML = floatHtml;
+        mFloat.style.left = (Number(st.musicPosX) || 50) + '%';
+        mFloat.style.top = (Number(st.musicPosY) || 24) + '%';
+        mFloat.classList.remove('hidden');
+      } else {
+        mFloat.innerHTML = '';
+        mFloat.classList.add('hidden');
+      }
+    }
+    if (st.musicUrl) {
+      if (isVideoStory && $('activeStoryVideo')) $('activeStoryVideo').muted = true;
+      activeStoryAudioEl = new Audio(st.musicUrl);
+      activeStoryAudioEl.loop = true;
+      attachLoopedMusicRange(activeStoryAudioEl, Number(st.musicStartSec || 0), Number(st.musicDurationSec || 15));
+      activeStoryAudioEl.play().catch(() => {
+        if (activeStoryAudioEl) activeStoryAudioEl.muted = true;
+      });
+    }
+  } else {
+    mPill?.classList.add('hidden');
+    mTopMarq?.classList.add('hidden');
+    mFloat?.classList.add('hidden');
+  }
+  renderStoryViewerInteractive(st);
+  recordAndCountStoryView(st, isMine);
+}
 
 let storyHoldPaused = false;
 window.pauseStoryHold = () => {
@@ -2550,40 +3676,6 @@ window.submitStorySliderVote = async (storyId, val) => {
     }
   } catch (_) {}
 };
-
-  $('svCaption').textContent = (st.imageData || isVideoStory) ? (st.text || '') : '';
-  const isMine = st.authorId === user.uid;
-  $('svReplyBar').classList.toggle('hidden', isMine);
-  $('svQuickReactBar')?.classList.toggle('hidden', isMine);
-  const ownerAct = $('svOwnerActions');
-  if (ownerAct) ownerAct.classList.toggle('hidden', !isMine);
-  const lbl = $('svActivityLabel');
-  if (lbl) lbl.textContent = 'Activity';
-  const mPill = $('svMusicPill');
-  const mTitle = $('svMusicTitle');
-  const mMute = $('svMusicMuteLbl');
-  if (st.musicUrl) {
-    if (mTitle) mTitle.textContent = st.music || 'Music';
-    if (mMute) mMute.textContent = '🔊';
-    mPill?.classList.remove('hidden');
-    if (isVideoStory && $('activeStoryVideo')) $('activeStoryVideo').muted = true;
-    activeStoryAudioEl = new Audio(st.musicUrl);
-    activeStoryAudioEl.loop = true;
-    attachLoopedMusicRange(activeStoryAudioEl, Number(st.musicStartSec || 0), Number(st.musicDurationSec || 15));
-    activeStoryAudioEl.play().catch(() => {
-      if (activeStoryAudioEl) activeStoryAudioEl.muted = true;
-      if (mMute) mMute.textContent = '🔇';
-    });
-  } else if (st.music) {
-    if (mTitle) mTitle.textContent = st.music;
-    if (mMute) mMute.textContent = '';
-    mPill?.classList.remove('hidden');
-  } else {
-    mPill?.classList.add('hidden');
-  }
-  renderStoryViewerInteractive(st);
-  recordAndCountStoryView(st, isMine);
-}
 
 window.nextStory = () => {
   if (currentStoryIdx + 1 < activeStories.length) {
@@ -3544,7 +4636,13 @@ window.likePost = async (id, onlyAdd = false) => {
     if (s.exists()) { if (onlyAdd) return; await deleteDoc(l); }
     else {
       await setDoc(l, { userId: user.uid, createdAt: serverTimestamp() });
-      getDoc(doc(db, 'posts', id)).then(p => { if (p.exists()) createActivityNotification(p.data().authorId, 'liked your post ❤️', 'post', id); }).catch(() => {});
+      getDoc(doc(db, 'posts', id)).then(p => {
+        if (p.exists()) {
+          const pd = p.data() || {};
+          createActivityNotification(pd.authorId, 'liked your post ❤️', 'post', id);
+          if (pd.musicId || pd.musicTitle) recordMusicTasteSignal(pd.musicId || '', pd.musicTitle || '', pd.musicArtist || '', 2);
+        }
+      }).catch(() => {});
     }
     // Like ho gaya - UI turant badlo
     document.querySelectorAll(`[data-like="${id}"]`).forEach(b => b.innerHTML = igSvgLike(!s.exists()));
@@ -8513,7 +9611,7 @@ window.renderReelSoundLibraryList = async (filterTxt = '') => {
   box.innerHTML = '<div class="muted small" style="padding:12px">Loading uploaded music library...</div>';
   const qLower = (filterTxt || '').trim().toLowerCase();
   try {
-    const items = await fetchQuickgramMusicLibrary();
+    const items = rankTracksPersonalizedForUser(await fetchQuickgramMusicLibrary());
     const filtered = qLower
       ? items.filter(it => it.title.toLowerCase().includes(qLower) || (it.artist || '').toLowerCase().includes(qLower))
       : items;
@@ -8523,18 +9621,18 @@ window.renderReelSoundLibraryList = async (filterTxt = '') => {
       return;
     }
 
-    box.innerHTML = filtered.map(it => {
+    const renderReelMusicRow = (it, isSug = false) => {
       const safeId = esc(it.audioId).replace(/'/g, "\\'");
       const safeTitle = esc(it.title).replace(/'/g, "\\'");
       const safeCreator = esc(it.artist || 'Quickgram Music').replace(/'/g, "\\'");
       const safeUrl = esc(it.audioUrl || '').replace(/'/g, "\\'");
       const previewBtn = it.audioUrl
-        ? `<button type="button" class="btn2" style="padding:6px 10px;margin-right:6px" onclick="event.stopPropagation();toggleSharedAudioPreview('${safeUrl}', this)">▶</button>`
+        ? `<button type="button" class="btn2" style="padding:6px 10px;margin-right:6px" onclick="event.stopPropagation();recordMusicTasteSignal('${safeId}','${safeTitle}','${safeCreator}',1);toggleSharedAudioPreview('${safeUrl}', this)">▶</button>`
         : '';
       return `
-        <div class="row" style="cursor:pointer;border-bottom:1px solid var(--line);gap:8px" onclick="pickLibraryAudioForReel('${safeId}', '${safeTitle}', '${safeCreator}', '${safeUrl}')">
+        <div class="row" style="cursor:pointer;border-bottom:1px solid var(--line);gap:8px" onclick="recordMusicTasteSignal('${safeId}','${safeTitle}','${safeCreator}',3);pickLibraryAudioForReel('${safeId}', '${safeTitle}', '${safeCreator}', '${safeUrl}')">
           <div style="min-width:0;flex:1">
-            <b>🎵 ${esc(it.title)}</b>
+            <b>${isSug ? '✨' : '🎵'} ${esc(it.title)}</b>
             <div class="muted small">${esc(it.artist || 'Quickgram Music')}</div>
           </div>
           <div style="display:flex;align-items:center;flex-shrink:0">
@@ -8543,7 +9641,22 @@ window.renderReelSoundLibraryList = async (filterTxt = '') => {
           </div>
         </div>
       `;
-    }).join('');
+    };
+
+    if (qLower) {
+      box.innerHTML = filtered.map(it => renderReelMusicRow(it, false)).join('');
+    } else {
+      const sug = filtered.slice(0, Math.min(4, filtered.length));
+      const sugIds = new Set(sug.map(x => x.audioId));
+      const rest = filtered.filter(x => !sugIds.has(x.audioId));
+      let html = `<div class="xs" style="color:var(--blue);font-weight:800;padding:6px 2px 2px">✨ Suggested For You</div>`;
+      html += sug.map(it => renderReelMusicRow(it, true)).join('');
+      if (rest.length) {
+        html += `<div class="xs muted" style="font-weight:700;padding:10px 2px 2px">🎵 All Uploaded Songs</div>`;
+        html += rest.map(it => renderReelMusicRow(it, false)).join('');
+      }
+      box.innerHTML = html;
+    }
   } catch (e) {
     box.innerHTML = `<div class="muted small" style="padding:12px">${esc(e.message)}</div>`;
   }
@@ -9456,12 +10569,15 @@ function bakeEditedPhotoToDataUrl(srcUrl) {
   });
 }
 
-function compressVideoToDataUrl(file, maxDurSec = 30, startSec = 0, endSec = 30, filterCss = 'none', speed = 1) {
+function compressVideoToDataUrl(file, maxDurSec = 30, startSec = 0, endSec = 30, filterCss = 'none', speed = 1, muteOriginal = false, ignoreReelTransforms = false) {
   return new Promise((resolve, reject) => {
     const isTrimmed = startSec > 0.2 || (endSec > 0 && endSec < maxDurSec - 0.3);
     const hasSpeed = Math.abs(speed - 1) > 0.05;
-    const hasTransform = reelStudioState.rotateDeg !== 0 || reelStudioState.flipH || (reelStudioState.adj.vignette || 0) > 0;
-    if (file.size <= 700 * 1024 && !isTrimmed && !hasSpeed && !hasTransform && (!filterCss || filterCss === 'none')) {
+    const useRot = ignoreReelTransforms ? 0 : (reelStudioState.rotateDeg || 0);
+    const useFlip = ignoreReelTransforms ? false : !!reelStudioState.flipH;
+    const useVignette = ignoreReelTransforms ? 0 : (reelStudioState.adj?.vignette || 0);
+    const hasTransform = useRot !== 0 || useFlip || useVignette > 0;
+    if (file.size <= 700 * 1024 && !isTrimmed && !hasSpeed && !hasTransform && !muteOriginal && (!filterCss || filterCss === 'none')) {
       const r = new FileReader();
       r.onload = () => resolve(r.result);
       r.onerror = reject;
@@ -9472,14 +10588,14 @@ function compressVideoToDataUrl(file, maxDurSec = 30, startSec = 0, endSec = 30,
     const vid = document.createElement('video');
     vid.src = url;
     vid.playsInline = true;
-    vid.muted = false;
+    vid.muted = !!muteOriginal;
     vid.playbackRate = speed || 1;
     vid.onloadedmetadata = () => {
       const actualEnd = Math.min(vid.duration || 10, endSec || maxDurSec, startSec + maxDurSec);
       const dur = Math.max(1, actualEnd - startSec);
       const scale = Math.min(1, 720 / Math.max(vid.videoWidth || 720, 1));
       const canvas = document.createElement('canvas');
-      const rotated = reelStudioState.rotateDeg % 180 !== 0;
+      const rotated = useRot % 180 !== 0;
       const baseW = Math.round((vid.videoWidth || 360) * scale);
       const baseH = Math.round((vid.videoHeight || 640) * scale);
       canvas.width = rotated ? baseH : baseW;
@@ -9487,18 +10603,20 @@ function compressVideoToDataUrl(file, maxDurSec = 30, startSec = 0, endSec = 30,
       const ctx = canvas.getContext('2d');
 
       const stream = canvas.captureStream(20);
-      try {
-        const vidStream = vid.captureStream ? vid.captureStream() : (vid.mozCaptureStream ? vid.mozCaptureStream() : null);
-        if (vidStream && vidStream.getAudioTracks().length > 0) {
-          vidStream.getAudioTracks().forEach(t => stream.addTrack(t));
-        } else {
-          const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-          const srcNode = audioCtx.createMediaElementSource(vid);
-          const dest = audioCtx.createMediaStreamDestination();
-          srcNode.connect(dest);
-          dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
-        }
-      } catch (_) {}
+      if (!muteOriginal) {
+        try {
+          const vidStream = vid.captureStream ? vid.captureStream() : (vid.mozCaptureStream ? vid.mozCaptureStream() : null);
+          if (vidStream && vidStream.getAudioTracks().length > 0) {
+            vidStream.getAudioTracks().forEach(t => stream.addTrack(t));
+          } else {
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const srcNode = audioCtx.createMediaElementSource(vid);
+            const dest = audioCtx.createMediaStreamDestination();
+            srcNode.connect(dest);
+            dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+          }
+        } catch (_) {}
+      }
 
       const outDur = dur / Math.max(0.5, speed || 1);
       const targetBits = Math.min(1200000, Math.floor((1536 * 1024 * 8) / Math.max(outDur, 1)));
@@ -9524,8 +10642,8 @@ function compressVideoToDataUrl(file, maxDurSec = 30, startSec = 0, endSec = 30,
         ctx.save();
         ctx.filter = filterCss && filterCss !== 'none' ? filterCss : 'none';
         ctx.translate(canvas.width / 2, canvas.height / 2);
-        ctx.rotate((reelStudioState.rotateDeg * Math.PI) / 180);
-        if (reelStudioState.flipH) ctx.scale(-1, 1);
+        ctx.rotate((useRot * Math.PI) / 180);
+        if (useFlip) ctx.scale(-1, 1);
         ctx.drawImage(vid, -baseW / 2, -baseH / 2, baseW, baseH);
         ctx.restore();
         const pct = Math.min(100, Math.round(((vid.currentTime - startSec) / dur) * 100));
@@ -10269,7 +11387,13 @@ window.likeReel = async (id, onlyAdd = false) => {
     if (s.exists()) { if (onlyAdd) return; await deleteDoc(l); }
     else {
       await setDoc(l, { userId: user.uid, createdAt: serverTimestamp() });
-      getDoc(doc(db, 'reels', id)).then(r => { if (r.exists()) createActivityNotification(r.data().authorId, 'liked your reel ❤️', 'reel', id); }).catch(() => {});
+      getDoc(doc(db, 'reels', id)).then(r => {
+        if (r.exists()) {
+          const rd = r.data() || {};
+          createActivityNotification(rd.authorId, 'liked your reel ❤️', 'reel', id);
+          if (rd.audioId || rd.audio) recordMusicTasteSignal(rd.audioId || '', rd.audio || '', rd.audioCreatorName || '', 2);
+        }
+      }).catch(() => {});
     }
     // Like ho gaya - UI turant badlo (Reels tab + Home Feed dono me)
     const nowLiked = !s.exists();
@@ -12260,3 +13384,120 @@ setTimeout(() => {
     m.style.display = 'none';
   }
 }, 200);
+
+// =========================================================================
+// SHARE QUICKGRAM APP + DIRECT APP DOWNLOAD LANDING (?download=1)
+// =========================================================================
+window._deferredPwaPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  window._deferredPwaPrompt = e;
+});
+
+function getQuickgramPublicBaseUrl() {
+  const href = String(window.location.href || '');
+  if (!href || /^(capacitor:|file:|https?:\/\/(localhost|127\.0\.0\.1|10\.|192\.168\.))/i.test(href)) {
+    return 'https://quickmusicindia2.github.io/Quickgram-2.0/';
+  }
+  return `${window.location.origin}${window.location.pathname}`;
+}
+
+window.getQuickgramAppShareUrl = () => {
+  const base = getQuickgramPublicBaseUrl();
+  const ref = user?.uid ? encodeURIComponent(user.displayName || user.uid.slice(0, 12)) : '';
+  return `${base}?download=1${ref ? '&ref=' + ref : ''}`;
+};
+
+window.openShareAppModal = () => {
+  const url = window.getQuickgramAppShareUrl();
+  const inp = $('shareAppUrlInput');
+  if (inp) inp.value = url;
+  $('shareAppModal')?.classList.add('show');
+};
+
+window.copyQuickgramShareLink = async () => {
+  const url = window.getQuickgramAppShareUrl();
+  try {
+    await navigator.clipboard.writeText(url);
+    if (typeof window.qgToast === 'function') window.qgToast('App download link copied ✓');
+  } catch (_) {
+    prompt('Copy Quickgram App Link:', url);
+  }
+};
+
+window.shareQuickgramAppNative = async () => {
+  const url = window.getQuickgramAppShareUrl();
+  const sharePayload = {
+    title: 'Quickgram — Download App',
+    text: 'Join me on Quickgram! Download & install the app from this link:',
+    url
+  };
+  if (navigator.share) {
+    try {
+      await navigator.share(sharePayload);
+      $('shareAppModal')?.classList.remove('show');
+      return;
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+    }
+  }
+  await window.copyQuickgramShareLink();
+};
+
+window.shareQuickgramToWhatsApp = () => {
+  const url = window.getQuickgramAppShareUrl();
+  const msg = encodeURIComponent(`Join me on Quickgram! Tap here to download the app: ${url}`);
+  window.open(`https://wa.me/?text=${msg}`, '_blank', 'noopener');
+};
+
+window.shareQuickgramToInstagramOrCopy = async () => {
+  await window.copyQuickgramShareLink();
+  if (typeof window.qgToast === 'function') {
+    window.qgToast('Link copied! Paste in Instagram DM, Story or Bio 📸');
+  }
+};
+
+window.openAppDownloadLanding = async (inviterName = '') => {
+  const sub = $('appDownloadInviteSub');
+  if (sub) {
+    sub.textContent = inviterName
+      ? `${inviterName} invited you to Quickgram! Download Android APK or install the Web App.`
+      : 'Photos, Reels, Stories with Music & HD Video Calls — install directly on your phone.';
+  }
+  try {
+    const dlSnap = await getDoc(doc(db, 'appConfig', 'appDownload')).catch(() => null);
+    const apkUrl = dlSnap?.exists() ? (dlSnap.data()?.apkUrl || '') : '';
+    const apkBtn = $('appDirectApkBtn');
+    if (apkBtn && apkUrl) apkBtn.href = apkUrl;
+  } catch (_) {}
+  $('appDownloadLandingModal')?.classList.add('show');
+};
+
+window.handleDirectApkDownloadClick = () => {
+  if (typeof window.qgToast === 'function') window.qgToast('Opening Quickgram APK Download 📲');
+};
+
+window.triggerQuickgramPwaInstall = async () => {
+  if (window._deferredPwaPrompt) {
+    try {
+      window._deferredPwaPrompt.prompt();
+      await window._deferredPwaPrompt.userChoice;
+      window._deferredPwaPrompt = null;
+      $('appDownloadLandingModal')?.classList.remove('show');
+      return;
+    } catch (_) {}
+  }
+  alert('To install on your phone:\n• Android Chrome: Tap browser menu (⋮) -> "Install app" / "Add to Home screen"\n• iPhone Safari: Tap Share icon -> "Add to Home Screen"');
+};
+
+(function checkSharedDownloadInviteOnBoot() {
+  try {
+    const params = new URLSearchParams(window.location.search || '');
+    if (params.has('download') || params.has('invite')) {
+      const refName = params.get('ref') || '';
+      setTimeout(() => {
+        window.openAppDownloadLanding(refName);
+      }, 900);
+    }
+  } catch (_) {}
+})();
