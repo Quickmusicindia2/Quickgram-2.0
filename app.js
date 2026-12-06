@@ -4050,6 +4050,172 @@ window.setFeedFilterMode = mode => {
   loadFeed();
 };
 
+let suggestedUsersCache = [];
+let hideSuggestedForSession = false;
+
+function getDismissedSuggestedSet() {
+  try {
+    const arr = JSON.parse(localStorage.getItem('qg_dismissed_sug_' + (user?.uid || 'anon')) || '[]');
+    return new Set(Array.isArray(arr) ? arr : []);
+  } catch (_) { return new Set(); }
+}
+
+function addDismissedSuggestedUid(uid) {
+  try {
+    const set = getDismissedSuggestedSet();
+    set.add(uid);
+    localStorage.setItem('qg_dismissed_sug_' + (user?.uid || 'anon'), JSON.stringify([...set].slice(-80)));
+  } catch (_) {}
+}
+
+window.dismissSuggestedUserCard = (uid, btn) => {
+  if (!uid) return;
+  addDismissedSuggestedUid(uid);
+  suggestedUsersCache = suggestedUsersCache.filter(x => x.uid !== uid);
+  const card = btn?.closest?.('.qg-sug-card');
+  if (card) card.remove();
+  const rail = document.getElementById('qgSugRail');
+  if (rail && !rail.children.length) {
+    rail.closest('.qg-sug-wrap')?.remove();
+  }
+};
+
+window.toggleSuggestedFollowBtn = async (uid, followsYou, btn) => {
+  if (!uid || !user || !btn) return;
+  const isAlready = btn.classList.contains('following');
+  btn.disabled = true;
+  try {
+    if (isAlready) {
+      await unfollowUser(uid);
+      btn.classList.remove('following');
+      btn.textContent = followsYou ? 'Follow back' : 'Follow';
+    } else {
+      await followUser(uid);
+      btn.classList.add('following');
+      btn.textContent = btn.getAttribute('data-priv') === '1' ? 'Requested' : 'Following';
+    }
+  } catch (e) {
+    alert(e.message);
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+window.openSuggestedMenuOptions = () => {
+  window.qgOpenSheet?.('Suggested for you', `
+    <div class="ig-mlist">
+      <div class="ig-mitem" onclick="$('postModal').classList.remove('show');hideSuggestedForSession=false;loadFeed()"><span>🔄</span><span><b>Refresh suggestions</b></span></div>
+      <div class="ig-mitem" onclick="$('postModal').classList.remove('show');hideSuggestedForSession=true;document.querySelector('.qg-sug-wrap')?.remove()"><span>🙈</span><span>Hide Suggested for now</span></div>
+    </div>`);
+};
+
+window.openSeeAllSuggestedModal = () => {
+  $('userListTitle').textContent = 'Suggested for you';
+  const listHtml = suggestedUsersCache.length
+    ? suggestedUsersCache.map(s => {
+        const subLbl = s.mutualCount > 0
+          ? `${s.mutualCount} mutual${s.mutualCount > 1 ? 's' : ''}`
+          : (s.followsYou ? 'Follows you' : 'Suggested for you');
+        const btnText = s.followsYou ? 'Follow back' : 'Follow';
+        return `<div class="row" style="cursor:pointer;justify-content:space-between;align-items:center;gap:10px" onclick="$('userListModal').classList.remove('show');openUserProfile('${s.uid}')">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
+            ${avatarHtml(s.photoURL, s.name)}
+            <div style="min-width:0">
+              <b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(s.label)}${verifiedBadgeHtml(isAccountBadgeActive(s), true, s.uid)}</b>
+              <div class="xs muted">${esc(subLbl)}</div>
+            </div>
+          </div>
+          <button type="button" class="btn qg-btn-blue" data-priv="${s.isPrivate !== false ? '1' : '0'}" style="padding:7px 14px;font-size:12.5px" onclick="event.stopPropagation();toggleSuggestedFollowBtn('${s.uid}', ${!!s.followsYou}, this)">${btnText}</button>
+        </div>`;
+      }).join('')
+    : '<div class="muted small" style="text-align:center;padding:20px">No more suggestions right now.</div>';
+  $('userListContent').innerHTML = listHtml;
+  $('userListModal').classList.add('show');
+};
+
+async function buildSuggestedForYouHtml(followingIdsArr = []) {
+  if (hideSuggestedForSession || !user) return '';
+  try {
+    const followingSet = new Set(followingIdsArr);
+    const dismissedSet = getDismissedSuggestedSet();
+    const [uSnap, myFolSnap] = await Promise.all([
+      getDocs(query(collection(db, 'users'), limit(50))),
+      getDocs(collection(db, 'users', user.uid, 'followers')).catch(() => ({ docs: [] }))
+    ]);
+    const myFollowersSet = new Set(myFolSnap.docs.map(d => d.id));
+    const userById = new Map();
+    uSnap.docs.forEach(d => userById.set(d.id, { uid: d.id, ...d.data() }));
+
+    const candidates = uSnap.docs
+      .map(d => ({ uid: d.id, ...d.data() }))
+      .filter(u => u.uid !== user.uid && !followingSet.has(u.uid) && !blockedSet.has(u.uid) && !dismissedSet.has(u.uid));
+
+    if (!candidates.length) return '';
+
+    const enriched = await Promise.all(candidates.slice(0, 24).map(async u => {
+      const followsYou = myFollowersSet.has(u.uid);
+      let mutualList = [];
+      try {
+        const cfSnap = await getDocs(query(collection(db, 'users', u.uid, 'followers'), limit(25)));
+        mutualList = cfSnap.docs
+          .map(x => x.id)
+          .filter(mid => mid !== user.uid && (followingSet.has(mid) || myFollowersSet.has(mid)));
+      } catch (_) {}
+      const mutualAvatars = mutualList.slice(0, 3).map(mid => {
+        const mu = userById.get(mid) || {};
+        return { name: mu.displayName || 'F', photoURL: mu.photoURL || '' };
+      });
+      const label = u.username ? u.username : (u.displayName || 'Member');
+      return {
+        ...u,
+        label,
+        name: u.displayName || 'Member',
+        followsYou,
+        mutualCount: mutualList.length,
+        mutualAvatars,
+        _rank: (followsYou ? 100 : 0) + mutualList.length * 10 + (u.photoURL ? 2 : 0)
+      };
+    }));
+
+    suggestedUsersCache = enriched.sort((a, b) => b._rank - a._rank);
+    const cardsHtml = suggestedUsersCache.slice(0, 14).map(s => {
+      const ch = esc((s.label || 'Q')[0].toUpperCase());
+      const avHtml = s.photoURL
+        ? `<img src="${esc(s.photoURL)}" alt="${ch}" onerror="const p=this.parentElement;this.remove();if(p)p.textContent='${ch}'">`
+        : ch;
+      const stackHtml = s.mutualAvatars.length
+        ? `<div class="qg-sug-mstack">${s.mutualAvatars.map(m => m.photoURL ? `<img src="${esc(m.photoURL)}" alt="">` : `<span>${esc((m.name || 'Q')[0].toUpperCase())}</span>`).join('')}</div>`
+        : '';
+      const mutualTxt = s.mutualCount > 0
+        ? `${s.mutualCount} mutual${s.mutualCount > 1 ? 's' : ''}`
+        : (s.followsYou ? 'Follows you' : 'Suggested for you');
+      const btnText = s.followsYou ? 'Follow back' : 'Follow';
+      return `
+        <div class="qg-sug-card">
+          <button type="button" class="qg-sug-dismiss" onclick="dismissSuggestedUserCard('${s.uid}', this)" title="Dismiss">✕</button>
+          <div class="qg-sug-av" onclick="openUserProfile('${s.uid}')">${avHtml}</div>
+          <div class="qg-sug-name" onclick="openUserProfile('${s.uid}')">${esc(s.label)}${verifiedBadgeHtml(isAccountBadgeActive(s), true, s.uid)}</div>
+          <div class="qg-sug-mutual">${stackHtml}<span>${esc(mutualTxt)}</span></div>
+          <button type="button" class="qg-sug-follow-btn" data-priv="${s.isPrivate !== false ? '1' : '0'}" onclick="toggleSuggestedFollowBtn('${s.uid}', ${!!s.followsYou}, this)">${btnText}</button>
+        </div>`;
+    }).join('');
+
+    return `
+      <div class="qg-sug-wrap">
+        <div class="qg-sug-hdr">
+          <span class="qg-sug-title">Suggested for you</span>
+          <div class="qg-sug-actions">
+            <button type="button" class="qg-sug-seeall" onclick="openSeeAllSuggestedModal()">See all</button>
+            <button type="button" class="qg-sug-more" onclick="openSuggestedMenuOptions()" aria-label="More">⋮</button>
+          </div>
+        </div>
+        <div id="qgSugRail" class="qg-sug-rail">${cardsHtml}</div>
+      </div>`;
+  } catch (_) {
+    return '';
+  }
+}
+
 async function loadFeed() {
   if (!user) return;
   ensureFeedInstagramCSS();
@@ -4085,14 +4251,21 @@ async function loadFeed() {
     setTimeout(() => { docs.forEach(d => migrateOldPostToCloudflare(d.id, d.data())); }, 1500);
     const authorIds = [...new Set(mixed.map(m => m.data.authorId).filter(Boolean))];
     await Promise.all(authorIds.map(aid => checkUserVerifiedById(aid)));
-    const htmlList = await Promise.all(mixed.map(async m => {
-      if (m.kind === 'reel') {
-        const likeSnap = await getDoc(doc(db, 'reels', m.id, 'likes', user.uid));
-        return feedReelHtml(m.id, m.data, likeSnap.exists());
-      }
-      const likeSnap = await getDoc(doc(db, 'posts', m.id, 'likes', user.uid));
-      return postHtml(m.id, m.data, likeSnap.exists());
-    }));
+    const [htmlList, sugHtml] = await Promise.all([
+      Promise.all(mixed.map(async m => {
+        if (m.kind === 'reel') {
+          const likeSnap = await getDoc(doc(db, 'reels', m.id, 'likes', user.uid));
+          return feedReelHtml(m.id, m.data, likeSnap.exists());
+        }
+        const likeSnap = await getDoc(doc(db, 'posts', m.id, 'likes', user.uid));
+        return postHtml(m.id, m.data, likeSnap.exists());
+      })),
+      activeFeedFilterMode === 'all' ? buildSuggestedForYouHtml(ids) : Promise.resolve('')
+    ]);
+    if (sugHtml) {
+      if (htmlList.length >= 2) htmlList.splice(2, 0, sugHtml);
+      else htmlList.push(sugHtml);
+    }
     $('feedList').innerHTML = htmlList.join('') || '<div style="text-align:center;padding:40px 20px"><h3>Welcome to Quickgram</h3><p class="muted small">Tap ＋ below to share your first photo or ⌕ to discover people!</p></div>';
     setTimeout(qgSetupFeedVideoObserver, 200);
   } catch (e) { $('feedList').innerHTML = `<div class="card muted">Feed error: ${esc(e.message)}</div>`; }
