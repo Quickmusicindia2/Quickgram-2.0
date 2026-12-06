@@ -1136,6 +1136,7 @@ let selectedStoryMusicStartSec = 0;
 let selectedStoryMusicDurationSec = 15;
 let selectedStoryMusicStyle = 'card'; // 'card' | 'disc' | 'pill' | 'none'
 let selectedStoryMusicPos = { x: 50, y: 24 };
+let selectedStoryMusicScale = 1;
 let selectedStoryInteractive = null; // { type: 'poll'|'quiz'|'question'|'slider', question, options, correctIdx, emoji }
 
 function renderStoryFloatingMusicHtml(trackLabel = '', style = 'card', isEditor = false) {
@@ -1181,13 +1182,81 @@ window.cycleStoryMusicStickerStyle = () => {
   if (typeof window.qgToast === 'function') window.qgToast(`Music style: ${labels[selectedStoryMusicStyle]}`);
 };
 
+function applyStoryMusicFloatTransform(el, pos = selectedStoryMusicPos, scale = selectedStoryMusicScale) {
+  if (!el) return;
+  const x = Number(pos?.x ?? 50);
+  const y = Number(pos?.y ?? 24);
+  const sc = Math.max(0.55, Math.min(2.2, Number(scale || 1)));
+  el.style.left = x + '%';
+  el.style.top = y + '%';
+  el.style.transform = `translate(-50%,-50%) scale(${sc})`;
+}
+
 function bindStoryMusicFloatDrag() {
   const el = $('seMusicOverlay');
   const wrap = document.querySelector('#storyEditorModal .se-canvas-wrap');
   if (!el || !wrap || el._dragBound) return;
   el._dragBound = true;
   let dragging = false, moved = false, startX = 0, startY = 0, baseX = 50, baseY = 24;
+  let pinchStartDist = 0, pinchStartScale = 1;
+
+  const getTouchDist = touches => Math.hypot(
+    touches[0].clientX - touches[1].clientX,
+    touches[0].clientY - touches[1].clientY
+  );
+
+  el.addEventListener('touchstart', e => {
+    e.stopPropagation();
+    if (e.touches.length >= 2) {
+      dragging = false;
+      moved = true;
+      pinchStartDist = getTouchDist(e.touches);
+      pinchStartScale = selectedStoryMusicScale || 1;
+    } else if (e.touches.length === 1) {
+      pinchStartDist = 0;
+      dragging = true;
+      moved = false;
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      baseX = selectedStoryMusicPos.x;
+      baseY = selectedStoryMusicPos.y;
+    }
+  }, { passive: true });
+
+  el.addEventListener('touchmove', e => {
+    if (!$('storyEditorModal')?.classList.contains('show')) return;
+    if (e.touches.length >= 2 && pinchStartDist > 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      const d = getTouchDist(e.touches);
+      selectedStoryMusicScale = Number(Math.max(0.55, Math.min(2.2, pinchStartScale * (d / pinchStartDist))).toFixed(2));
+      applyStoryMusicFloatTransform(el);
+    } else if (e.touches.length === 1 && dragging) {
+      const dx = e.touches[0].clientX - startX;
+      const dy = e.touches[0].clientY - startY;
+      if (Math.abs(dx) > 5 || Math.abs(dy) > 5) moved = true;
+      if (!moved) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const r = wrap.getBoundingClientRect();
+      const nx = Math.max(8, Math.min(92, baseX + (dx / Math.max(r.width, 1)) * 100));
+      const ny = Math.max(10, Math.min(88, baseY + (dy / Math.max(r.height, 1)) * 100));
+      selectedStoryMusicPos = { x: Number(nx.toFixed(1)), y: Number(ny.toFixed(1)) };
+      applyStoryMusicFloatTransform(el);
+    }
+  }, { passive: false });
+
+  el.addEventListener('touchend', () => {
+    pinchStartDist = 0;
+    if (moved) {
+      el._suppressNextClick = true;
+      setTimeout(() => { el._suppressNextClick = false; }, 140);
+    }
+    dragging = false;
+  });
+
   el.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch') return;
     e.stopPropagation();
     dragging = true;
     moved = false;
@@ -1197,26 +1266,31 @@ function bindStoryMusicFloatDrag() {
     baseY = selectedStoryMusicPos.y;
   });
   window.addEventListener('pointermove', e => {
-    if (!dragging || !$('storyEditorModal')?.classList.contains('show')) return;
+    if (e.pointerType === 'touch' || !dragging || !$('storyEditorModal')?.classList.contains('show')) return;
     const dx = e.clientX - startX;
     const dy = e.clientY - startY;
-    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) moved = true;
+    if (Math.abs(dx) > 5 || Math.abs(dy) > 5) moved = true;
     if (!moved) return;
     const r = wrap.getBoundingClientRect();
-    const nx = Math.max(15, Math.min(85, baseX + (dx / Math.max(r.width, 1)) * 100));
-    const ny = Math.max(12, Math.min(82, baseY + (dy / Math.max(r.height, 1)) * 100));
+    const nx = Math.max(8, Math.min(92, baseX + (dx / Math.max(r.width, 1)) * 100));
+    const ny = Math.max(10, Math.min(88, baseY + (dy / Math.max(r.height, 1)) * 100));
     selectedStoryMusicPos = { x: Number(nx.toFixed(1)), y: Number(ny.toFixed(1)) };
-    el.style.left = selectedStoryMusicPos.x + '%';
-    el.style.top = selectedStoryMusicPos.y + '%';
+    applyStoryMusicFloatTransform(el);
   });
-  window.addEventListener('pointerup', () => {
-    if (!dragging) return;
+  window.addEventListener('pointerup', e => {
+    if (e.pointerType === 'touch' || !dragging) return;
     dragging = false;
     if (moved) {
       el._suppressNextClick = true;
-      setTimeout(() => { el._suppressNextClick = false; }, 120);
+      setTimeout(() => { el._suppressNextClick = false; }, 140);
     }
   });
+  el.addEventListener('wheel', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    selectedStoryMusicScale = Number(Math.max(0.55, Math.min(2.2, (selectedStoryMusicScale || 1) + (e.deltaY < 0 ? 0.08 : -0.08))).toFixed(2));
+    applyStoryMusicFloatTransform(el);
+  }, { passive: false });
 }
 let selectedStoryMention = '';
 let storyAiLabelEnabled = false;
@@ -1913,8 +1987,7 @@ function syncStoryBadges() {
   if (mEl) {
     if (selectedStoryMusic) {
       mEl.innerHTML = renderStoryFloatingMusicHtml(selectedStoryMusic, selectedStoryMusicStyle, true);
-      mEl.style.left = selectedStoryMusicPos.x + '%';
-      mEl.style.top = selectedStoryMusicPos.y + '%';
+      applyStoryMusicFloatTransform(mEl, selectedStoryMusicPos, selectedStoryMusicScale);
       mEl.classList.remove('hidden');
       mEl.onclick = e => {
         e.stopPropagation();
@@ -2207,6 +2280,7 @@ window.openStoryEditor = (mode, payloadData = '', fileObj = null) => {
   selectedStoryMusicDurationSec = 15;
   selectedStoryMusicStyle = 'card';
   selectedStoryMusicPos = { x: 50, y: 24 };
+  selectedStoryMusicScale = 1;
   selectedStoryInteractive = null;
   syncStoryInteractivePreview();
   $('seInteractiveForm')?.classList.add('hidden');
@@ -2269,11 +2343,156 @@ function stopAllStoryMedia() {
 }
 
 // ===== Instagram Add to Story Studio, Live Camera, Camera Settings, Templates & Collage =====
-let sessionStoryGalleryItems = []; // { id, type:'image'|'video', src, file, durationSec }
+let sessionStoryGalleryItems = []; // { id, type:'image'|'video', src, thumb, file, durationSec }
 let sgGalleryFilterMode = 'all'; // 'all' | 'video' | 'photo'
 let sgMultiSelectMode = false;
 let sgSelectedIds = [];
-let sgAccountRecentItems = [];
+let sgIdbLoaded = false;
+
+const QG_TRANSPARENT_POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+function extractVideoMetaAndThumb(videoUrl) {
+  return new Promise(resolve => {
+    const tv = document.createElement('video');
+    tv.muted = true;
+    tv.playsInline = true;
+    tv.preload = 'metadata';
+    let done = false;
+    const finish = (dur = 12, thumb = '') => {
+      if (done) return;
+      done = true;
+      resolve({ durationSec: dur, thumb });
+    };
+    const timer = setTimeout(() => finish(12, ''), 4500);
+    tv.onloadedmetadata = () => {
+      const dur = (isFinite(tv.duration) && tv.duration > 0.2) ? Math.round(tv.duration) : 12;
+      try {
+        tv.currentTime = Math.min(0.4, Math.max(0.05, (tv.duration || 1) * 0.1));
+      } catch (_) {
+        clearTimeout(timer);
+        finish(dur, '');
+      }
+    };
+    tv.onseeked = () => {
+      clearTimeout(timer);
+      const dur = (isFinite(tv.duration) && tv.duration > 0.2) ? Math.round(tv.duration) : 12;
+      try {
+        const w = tv.videoWidth || 360, h = tv.videoHeight || 640;
+        const scale = Math.min(1, 360 / Math.max(w, 1));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(w * scale));
+        c.height = Math.max(1, Math.round(h * scale));
+        c.getContext('2d').drawImage(tv, 0, 0, c.width, c.height);
+        finish(dur, c.toDataURL('image/jpeg', 0.78));
+      } catch (_) {
+        finish(dur, '');
+      }
+    };
+    tv.onerror = () => { clearTimeout(timer); finish(12, ''); };
+    tv.src = videoUrl;
+  });
+}
+
+function openDeviceGalleryIdb() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) return reject(new Error('No IDB'));
+    const req = indexedDB.open('qg_device_gallery_v1', 1);
+    req.onupgradeneeded = () => {
+      const dbRef = req.result;
+      if (!dbRef.objectStoreNames.contains('items')) dbRef.createObjectStore('items', { keyPath: 'id' });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function saveItemToDeviceGalleryIdb(itemObj) {
+  try {
+    const idb = await openDeviceGalleryIdb();
+    const tx = idb.transaction('items', 'readwrite');
+    tx.objectStore('items').put({
+      id: itemObj.id,
+      type: itemObj.type,
+      file: itemObj.file || null,
+      thumb: itemObj.thumb || (itemObj.type === 'image' ? itemObj.src : ''),
+      durationSec: itemObj.durationSec || 0,
+      addedAt: Date.now()
+    });
+  } catch (_) {}
+}
+
+async function loadSavedDeviceGalleryItems() {
+  if (sgIdbLoaded) return;
+  sgIdbLoaded = true;
+  try {
+    const idb = await openDeviceGalleryIdb();
+    const rows = await new Promise(res => {
+      const tx = idb.transaction('items', 'readonly');
+      const req = tx.objectStore('items').getAll();
+      req.onsuccess = () => res(req.result || []);
+      req.onerror = () => res([]);
+    });
+    rows.sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+    const existingIds = new Set(sessionStoryGalleryItems.map(x => x.id));
+    for (const r of rows.slice(0, 36)) {
+      if (existingIds.has(r.id)) continue;
+      let src = r.thumb || '';
+      if (r.file instanceof Blob) {
+        src = URL.createObjectURL(r.file);
+      }
+      if (!src) continue;
+      sessionStoryGalleryItems.push({
+        id: r.id,
+        type: r.type,
+        src,
+        thumb: r.thumb || '',
+        file: r.file || null,
+        durationSec: r.durationSec || 0
+      });
+    }
+    if ($('createStoryModal')?.classList.contains('show')) renderStoryCreationGrid();
+  } catch (_) {}
+}
+
+window.pickDeviceFolderForStoryGallery = async () => {
+  if (!window.showDirectoryPicker) {
+    openStoryGalleryPicker();
+    return;
+  }
+  try {
+    const dirHandle = await window.showDirectoryPicker();
+    const loaded = [];
+    for await (const [, handle] of dirHandle.entries()) {
+      if (handle.kind !== 'file') continue;
+      const file = await handle.getFile();
+      if (!isVideoFile(file) && !file.type.startsWith('image/')) continue;
+      const id = 'dir_' + (file.name || '') + '_' + (file.size || 0);
+      if (sessionStoryGalleryItems.some(x => x.id === id)) continue;
+      if (isVideoFile(file)) {
+        const url = URL.createObjectURL(file);
+        const meta = await extractVideoMetaAndThumb(url);
+        const obj = { id, type: 'video', src: url, thumb: meta.thumb, file, durationSec: meta.durationSec };
+        loaded.push(obj);
+        saveItemToDeviceGalleryIdb(obj);
+      } else {
+        const thumb = await new Promise(res => compressImage(file, 960, 0.88, d => res(d)));
+        const obj = { id, type: 'image', src: thumb, thumb, file, durationSec: 0 };
+        loaded.push(obj);
+        saveItemToDeviceGalleryIdb(obj);
+      }
+      if (loaded.length >= 24) break;
+    }
+    if (loaded.length) {
+      sessionStoryGalleryItems.unshift(...loaded);
+      renderStoryCreationGrid();
+      if (typeof window.qgToast === 'function') window.qgToast(`Loaded ${loaded.length} device items ✓`);
+    } else {
+      alert('No photos or videos found in selected folder.');
+    }
+  } catch (e) {
+    if (e?.name !== 'AbortError') openStoryGalleryPicker();
+  }
+};
 
 function getCameraSettingsObj() {
   const def = {
@@ -2302,41 +2521,12 @@ function saveCameraSettingsObj(obj) {
   }
 }
 
-async function loadStoryGalleryAccountRecents() {
-  if (!user || sgAccountRecentItems.length) return;
-  try {
-    const [pSnap, rSnap] = await Promise.all([
-      getDocs(query(collection(db, 'posts'), where('authorId', '==', user.uid), limit(12))).catch(() => null),
-      getDocs(query(collection(db, 'reels'), where('authorId', '==', user.uid), limit(12))).catch(() => null)
-    ]);
-    const list = [];
-    if (pSnap) {
-      pSnap.docs.forEach(d => {
-        const pd = d.data() || {};
-        if (pd.imageData) list.push({ id: 'acc_p_' + d.id, type: 'image', src: pd.imageData, durationSec: 0 });
-      });
-    }
-    if (rSnap) {
-      rSnap.docs.forEach(d => {
-        const rd = d.data() || {};
-        if (rd.mediaData && rd.mediaType === 'video') {
-          list.push({ id: 'acc_r_' + d.id, type: 'video', src: rd.mediaData, durationSec: 15 });
-        } else if (rd.mediaData || rd.coverData) {
-          list.push({ id: 'acc_ri_' + d.id, type: 'image', src: rd.mediaData || rd.coverData, durationSec: 0 });
-        }
-      });
-    }
-    sgAccountRecentItems = list;
-    if ($('createStoryModal')?.classList.contains('show')) renderStoryCreationGrid();
-  } catch (_) {}
-}
-
 window.renderStoryCreationGrid = () => {
   const grid = $('sgMediaGrid');
   if (!grid) return;
   grid.classList.toggle('multi-on', sgMultiSelectMode);
   $('sgSelectModeBtn')?.classList.toggle('active', sgMultiSelectMode);
-  const allItems = [...sessionStoryGalleryItems, ...sgAccountRecentItems].filter(it => {
+  const allItems = sessionStoryGalleryItems.filter(it => {
     if (sgGalleryFilterMode === 'video') return it.type === 'video';
     if (sgGalleryFilterMode === 'photo') return it.type === 'image';
     return true;
@@ -2344,16 +2534,16 @@ window.renderStoryCreationGrid = () => {
 
   const cameraTileHtml = `
     <div class="ig-as-tile ig-as-cam-tile" onclick="openLiveStoryCamera()" title="Open Live Camera">
-      <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
         <path d="M9 3L7.17 5H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2h-3.17L15 3H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/><circle cx="12" cy="13" r="3"/>
       </svg>
     </div>`;
 
   const browseTileHtml = `
-    <div class="ig-as-tile" style="background:linear-gradient(160deg,#1f2330,#14151a);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:8px" onclick="openStoryGalleryPicker()">
-      <span style="font-size:26px">🖼️</span>
-      <span style="font-size:11.5px;font-weight:700;color:#e5e7eb">Browse Gallery</span>
-      <span style="font-size:10px;color:#9ca3af">Photos &amp; Videos</span>
+    <div class="ig-as-tile" style="background:linear-gradient(160deg,#1f2330,#14151a);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;padding:6px" onclick="openStoryGalleryPicker()">
+      <span style="font-size:24px;line-height:1">🖼️</span>
+      <span style="font-size:11px;font-weight:700;color:#e5e7eb;line-height:1.2">Gallery</span>
+      <span style="font-size:9.5px;color:#9ca3af;line-height:1.2">Photos &amp; Videos</span>
     </div>`;
 
   const itemsHtml = allItems.map(it => {
@@ -2362,7 +2552,9 @@ window.renderStoryCreationGrid = () => {
     const safeId = esc(it.id).replace(/'/g, "\\'");
     const durTag = it.type === 'video' ? `<span class="ig-as-dur">${fmtMmSs(it.durationSec || 12)}</span>` : '';
     const mediaEl = it.type === 'video'
-      ? `<video src="${it.src}" muted playsinline preload="metadata"></video>`
+      ? (it.thumb
+          ? `<img src="${it.thumb}" alt="Video thumbnail">`
+          : `<video src="${it.src}" poster="${QG_TRANSPARENT_POSTER}" muted playsinline preload="metadata"></video><span style="position:absolute;inset:0;display:grid;place-items:center;font-size:22px;color:rgba(255,255,255,0.85);pointer-events:none">▶</span>`)
       : `<img src="${it.src}" alt="Gallery item">`;
     return `
       <div class="ig-as-tile ${isPicked ? 'picked' : ''}" onclick="onStoryGalleryTileTap('${safeId}')">
@@ -2372,7 +2564,7 @@ window.renderStoryCreationGrid = () => {
       </div>`;
   }).join('');
 
-  grid.innerHTML = cameraTileHtml + itemsHtml + browseTileHtml;
+  grid.innerHTML = cameraTileHtml + browseTileHtml + itemsHtml;
   const bar = $('sgMultiSelectBar');
   if (bar) bar.classList.toggle('hidden', !sgMultiSelectMode || !sgSelectedIds.length);
   if ($('sgMultiCountLbl')) $('sgMultiCountLbl').textContent = `${sgSelectedIds.length} selected`;
@@ -2392,7 +2584,7 @@ window.openCreateStory = () => {
   if ($('storyTextInput')) $('storyTextInput').value = '';
   $('createStoryModal').classList.add('show');
   renderStoryCreationGrid();
-  loadStoryGalleryAccountRecents();
+  loadSavedDeviceGalleryItems();
 };
 
 window.toggleStoryGallerySelectMode = () => {
@@ -2402,9 +2594,13 @@ window.toggleStoryGallerySelectMode = () => {
 };
 
 window.openStoryRecentsMenu = () => {
+  const folderRow = window.showDirectoryPicker
+    ? `<div class="ig-mitem" onclick="$('postModal').classList.remove('show');pickDeviceFolderForStoryGallery()"><span>📁</span><span><b>Load Device Folder (Auto-Grid)</b></span></div>`
+    : '';
   const html = `
     <div class="ig-mlist">
       <div class="ig-mitem" onclick="$('postModal').classList.remove('show');openStoryGalleryPicker()"><span>📱</span><span><b>Pick from Phone / Google Photos</b></span></div>
+      ${folderRow}
       <div class="ig-mitem" onclick="$('postModal').classList.remove('show');setStoryRecentsFilter('all','Recents')"><span>🗂️</span><span>All Recents</span></div>
       <div class="ig-mitem" onclick="$('postModal').classList.remove('show');setStoryRecentsFilter('video','Videos')"><span>🎬</span><span>Videos Only</span></div>
       <div class="ig-mitem" onclick="$('postModal').classList.remove('show');setStoryRecentsFilter('photo','Photos')"><span>📷</span><span>Photos Only</span></div>
@@ -2419,7 +2615,7 @@ window.setStoryRecentsFilter = (mode, label) => {
 };
 
 window.onStoryGalleryTileTap = itemId => {
-  const item = [...sessionStoryGalleryItems, ...sgAccountRecentItems].find(x => x.id === itemId);
+  const item = sessionStoryGalleryItems.find(x => x.id === itemId);
   if (!item) return;
   if (sgMultiSelectMode) {
     const idx = sgSelectedIds.indexOf(itemId);
@@ -2444,7 +2640,7 @@ window.openGallerySelectionInEditor = () => {
 
 window.createCollageFromGallerySelection = () => {
   const imgs = sgSelectedIds
-    .map(id => [...sessionStoryGalleryItems, ...sgAccountRecentItems].find(x => x.id === id))
+    .map(id => sessionStoryGalleryItems.find(x => x.id === id))
     .filter(x => x && x.type === 'image')
     .map(x => x.src);
   sgMultiSelectMode = false;
@@ -2457,27 +2653,20 @@ window.handleStoryGalleryFilesPicked = async event => {
   event.target.value = '';
   if (!files.length) return;
   const added = [];
-  for (const file of files.slice(0, 10)) {
+  for (const file of files.slice(0, 12)) {
     const id = 'gal_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     if (isVideoFile(file)) {
       const url = URL.createObjectURL(file);
-      let dur = 12;
-      try {
-        dur = await new Promise(res => {
-          const tv = document.createElement('video');
-          tv.preload = 'metadata';
-          tv.onloadedmetadata = () => res(isFinite(tv.duration) ? Math.round(tv.duration) : 12);
-          tv.onerror = () => res(12);
-          tv.src = url;
-        });
-      } catch (_) {}
-      const obj = { id, type: 'video', src: url, file, durationSec: dur };
+      const meta = await extractVideoMetaAndThumb(url);
+      const obj = { id, type: 'video', src: url, thumb: meta.thumb, file, durationSec: meta.durationSec };
       sessionStoryGalleryItems.unshift(obj);
+      saveItemToDeviceGalleryIdb(obj);
       added.push(obj);
     } else {
       const dataUrl = await new Promise(res => compressImage(file, 1080, 0.92, d => res(d)));
-      const obj = { id, type: 'image', src: dataUrl, file, durationSec: 0 };
+      const obj = { id, type: 'image', src: dataUrl, thumb: dataUrl, file, durationSec: 0 };
       sessionStoryGalleryItems.unshift(obj);
+      saveItemToDeviceGalleryIdb(obj);
       added.push(obj);
     }
   }
@@ -3057,12 +3246,11 @@ window.publishStory = async () => {
   const baseText = $('storyTextInput')?.value.trim() || '';
   const extraParts = [];
   if (selectedStoryMention) extraParts.push(`@${selectedStoryMention}`);
-  if (selectedStoryMusic) extraParts.push(`🎵 ${selectedStoryMusic}`);
   if (storyAiLabelEnabled) extraParts.push('✨ AI label');
   const combinedText = [baseText, ...extraParts].filter(Boolean).join(' • ');
 
   const hasMedia = (selectedStoryMediaType === 'image' && !!selectedStoryData) || (selectedStoryMediaType === 'video' && !!selectedStoryVideoData);
-  if (!hasMedia && !combinedText) {
+  if (!hasMedia && !combinedText && !selectedStoryMusic) {
     alert('Choose a photo/video or write text for your story.');
     return;
   }
@@ -3124,6 +3312,7 @@ window.publishStory = async () => {
       musicStyle: selectedStoryMusicStyle || 'card',
       musicPosX: Number(selectedStoryMusicPos.x || 50),
       musicPosY: Number(selectedStoryMusicPos.y || 24),
+      musicScale: Number(selectedStoryMusicScale || 1),
       interactiveSticker: selectedStoryInteractive || null,
       mention: selectedStoryMention || '',
       aiLabeled: !!storyAiLabelEnabled,
@@ -3453,7 +3642,15 @@ markSingleStorySeen(st);
     storyTimer = setTimeout(() => nextStory(), 5000);
   }
 
-  $('svCaption').textContent = (st.imageData || isVideoStory) ? (st.text || '') : '';
+  let cleanBottomText = (st.imageData || isVideoStory) ? (st.text || '') : '';
+  if (cleanBottomText && (st.music || cleanBottomText.includes('🎵'))) {
+    cleanBottomText = cleanBottomText
+      .split(' • ')
+      .filter(part => !part.trim().startsWith('🎵'))
+      .join(' • ')
+      .trim();
+  }
+  $('svCaption').textContent = cleanBottomText;
   const isMine = st.authorId === user.uid;
   $('svReplyBar').classList.toggle('hidden', isMine);
   $('svQuickReactBar')?.classList.toggle('hidden', isMine);
@@ -3470,7 +3667,7 @@ markSingleStorySeen(st);
   const hasAnyMusic = !!(st.musicUrl || st.music);
   if (hasAnyMusic) {
     const mStyle = st.musicStyle || 'card';
-    const labelStr = st.music || 'Music';
+    const labelStr = (st.music || 'Music').replace(/^[\s\-•]+/, '').trim();
     if (mTopMarq && mTopMarqTxt) {
       const cleanMarq = `${labelStr}   •   ${labelStr}`;
       mTopMarqTxt.textContent = cleanMarq;
@@ -3481,8 +3678,7 @@ markSingleStorySeen(st);
       const floatHtml = renderStoryFloatingMusicHtml(labelStr, mStyle, false);
       if (floatHtml) {
         mFloat.innerHTML = floatHtml;
-        mFloat.style.left = (Number(st.musicPosX) || 50) + '%';
-        mFloat.style.top = (Number(st.musicPosY) || 24) + '%';
+        applyStoryMusicFloatTransform(mFloat, { x: st.musicPosX ?? 50, y: st.musicPosY ?? 24 }, st.musicScale ?? 1);
         mFloat.classList.remove('hidden');
       } else {
         mFloat.innerHTML = '';
