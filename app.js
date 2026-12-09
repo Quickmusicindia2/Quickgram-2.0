@@ -818,7 +818,7 @@ window.handleQuickgramBackButton = () => {
     } catch (_) {}
   } else {
     lastHomeBackPressTs = nowTs;
-    showBackToast('Press back again to exit Quickgram');
+    showBackToast('Press back again to exit IndiaGram');
   }
 };
 
@@ -985,7 +985,7 @@ window.openEditProfile = async () => {
   if ($('editGenderInput')) $('editGenderInput').value = d.gender || '';
   const avPrev = $('editAvatarPreview');
   if (avPrev) {
-    const ch = esc((name || 'Q')[0].toUpperCase());
+    const ch = esc((name || 'I')[0].toUpperCase());
     avPrev.innerHTML = photo ? `<img src="${esc(photo)}" alt="${ch}" onerror="const p=this.parentElement;this.remove();if(p)p.textContent='${ch}'">` : ch;
   }
   selectedAvatarData = '';
@@ -1037,13 +1037,13 @@ window.saveProfile = async () => {
 };
 
 window.shareOwnProfile = () => {
-  const name = $('myName').textContent || 'Quickgram';
-  if (navigator.share) navigator.share({ title: name + ' on Quickgram', text: 'Follow me on Quickgram!' });
-  else alert('Profile: ' + name + ' on Quickgram');
+  const name = $('myName').textContent || 'IndiaGram';
+  if (navigator.share) navigator.share({ title: name + ' on IndiaGram', text: 'Follow me on IndiaGram!' });
+  else alert('Profile: ' + name + ' on IndiaGram');
 };
 
 function avatarHtml(photoURL, name, cls = 'avatar') {
-  const ch = esc((name || 'Q').trim()[0]?.toUpperCase() || 'Q');
+  const ch = esc((name || 'I').trim()[0]?.toUpperCase() || 'I');
   return photoURL
     ? `<div class="${cls}"><img src="${esc(photoURL)}" alt="${ch}" onerror="const p=this.parentElement;this.remove();if(p)p.textContent='${ch}'"></div>`
     : `<div class="${cls}">${ch}</div>`;
@@ -3584,7 +3584,7 @@ markSingleStorySeen(st);
     });
   }
   $('svTime').textContent = formatStoryAge(st.createdAt);
-  $('svAvatar').innerHTML = st.authorPhoto ? `<img src="${st.authorPhoto}" alt="Avatar">` : esc((st.authorName || 'Q')[0].toUpperCase());
+  $('svAvatar').innerHTML = st.authorPhoto ? `<img src="${st.authorPhoto}" alt="Avatar">` : esc((st.authorName || 'I')[0].toUpperCase());
 
   const flt = st.filterCss || 'none';
   const isVideoStory = !!(st.videoData || st.mediaType === 'video');
@@ -4057,13 +4057,13 @@ async function loadProfile() {
       linkEl.classList.add('hidden');
     }
   }
-  const myCh = esc((name || 'Q')[0].toUpperCase());
+  const myCh = esc((name || 'I')[0].toUpperCase());
   if (photo) $('myAvatar').innerHTML = `<img src="${esc(photo)}" alt="${myCh}" onerror="const p=this.parentElement;this.remove();if(p)p.textContent='${myCh}'">`;
   else $('myAvatar').textContent = myCh;
   const navPic = $('navProfilePic');
   if (navPic) {
     if (photo) navPic.innerHTML = `<img src="${photo}" alt="Profile" style="width:100%;height:100%;object-fit:cover;display:block">`;
-    else navPic.textContent = (name || 'Q')[0].toUpperCase();
+    else navPic.textContent = (name || 'I')[0].toUpperCase();
   }
 
   let p = await getDocs(query(collection(db, 'posts'), where('authorId', '==', user.uid), limit(30)));
@@ -4126,7 +4126,7 @@ window.openUserProfile = async uid => {
         upLinkEl.classList.add('hidden');
       }
     }
-    const upCh = esc((name || 'Q')[0].toUpperCase());
+    const upCh = esc((name || 'I')[0].toUpperCase());
     if (ud.photoURL) $('upAvatar').innerHTML = `<img src="${esc(ud.photoURL)}" alt="${upCh}" onerror="const p=this.parentElement;this.remove();if(p)p.textContent='${upCh}'">`;
     else $('upAvatar').textContent = upCh;
     $('upFollowerCount').textContent = fSnap?.size || 0;
@@ -4241,7 +4241,7 @@ window.setFeedFilterMode = mode => {
   activeFeedFilterMode = mode === 'favorites' ? 'favorites' : 'all';
   $('feedModeMenu')?.classList.add('hidden');
   const lbl = $('feedHeaderLogoLabel');
-  if (lbl) lbl.textContent = activeFeedFilterMode === 'favorites' ? 'Favorites' : 'Quickgram';
+  if (lbl) lbl.textContent = activeFeedFilterMode === 'favorites' ? 'Favorites' : 'IndiaGram';
   go('feed');
   loadFeed();
 };
@@ -4375,12 +4375,12 @@ async function buildSuggestedForYouHtml(followingIdsArr = []) {
 
     suggestedUsersCache = enriched.sort((a, b) => b._rank - a._rank);
     const cardsHtml = suggestedUsersCache.slice(0, 14).map(s => {
-      const ch = esc((s.label || 'Q')[0].toUpperCase());
+      const ch = esc((s.label || 'I')[0].toUpperCase());
       const avHtml = s.photoURL
         ? `<img src="${esc(s.photoURL)}" alt="${ch}" onerror="const p=this.parentElement;this.remove();if(p)p.textContent='${ch}'">`
         : ch;
       const stackHtml = s.mutualAvatars.length
-        ? `<div class="qg-sug-mstack">${s.mutualAvatars.map(m => m.photoURL ? `<img src="${esc(m.photoURL)}" alt="">` : `<span>${esc((m.name || 'Q')[0].toUpperCase())}</span>`).join('')}</div>`
+        ? `<div class="qg-sug-mstack">${s.mutualAvatars.map(m => m.photoURL ? `<img src="${esc(m.photoURL)}" alt="">` : `<span>${esc((m.name || 'I')[0].toUpperCase())}</span>`).join('')}</div>`
         : '';
       const mutualTxt = s.mutualCount > 0
         ? `${s.mutualCount} mutual${s.mutualCount > 1 ? 's' : ''}`
@@ -4462,7 +4462,7 @@ async function loadFeed() {
       if (htmlList.length >= 2) htmlList.splice(2, 0, sugHtml);
       else htmlList.push(sugHtml);
     }
-    $('feedList').innerHTML = htmlList.join('') || '<div style="text-align:center;padding:40px 20px"><h3>Welcome to Quickgram</h3><p class="muted small">Tap ＋ below to share your first photo or ⌕ to discover people!</p></div>';
+    $('feedList').innerHTML = htmlList.join('') || '<div style="text-align:center;padding:40px 20px"><h3>Welcome to IndiaGram</h3><p class="muted small">Tap ＋ below to share your first photo or ⌕ to discover people!</p></div>';
     setTimeout(qgSetupFeedVideoObserver, 200);
   } catch (e) { $('feedList').innerHTML = `<div class="card muted">Feed error: ${esc(e.message)}</div>`; }
 }
@@ -5543,7 +5543,7 @@ window.executeExternalShare = async () => {
     try { await updateDoc(doc(db, 'posts', id), { shareCount: (data.shareCount || 0) + 1 }); } catch (_) {}
   }
   $('qgShareSheetModal')?.classList.remove('show');
-  if (navigator.share) navigator.share({ title: `Quickgram ${kind}`, url }).catch(() => {});
+  if (navigator.share) navigator.share({ title: `IndiaGram ${kind}`, url }).catch(() => {});
   else {
     try { await navigator.clipboard?.writeText(url); } catch (_) {}
     if (typeof window.qgToast === 'function') window.qgToast('Link copied ✓');
@@ -5741,7 +5741,7 @@ async function loadFriendsNotesBar(friends) {
     }));
 
     friendNotes.filter(Boolean).forEach(({ friend, note }) => {
-      const fCh = esc((friend.name || 'Q')[0].toUpperCase());
+      const fCh = esc((friend.name || 'I')[0].toUpperCase());
       html += `
         <div class="note-item has-note" onclick="viewFriendNote('${friend.uid}', '${esc(friend.name).replace(/'/g, "\'")}', '${esc(note.text || '').replace(/'/g, "\'")}')">
           <div class="note-bubble">${esc(note.text || '')}</div>
@@ -6650,7 +6650,7 @@ window.openChat = (otherUid, otherName, otherPhoto = '') => {
       $('chatSubtitle').textContent = 'Offline • Tap for details';
     }
   }, () => {});
-  const chHdr = esc((otherName || 'Q')[0].toUpperCase());
+  const chHdr = esc((otherName || 'I')[0].toUpperCase());
   $('chatHeaderAvatar').innerHTML = otherPhoto ? `<img src="${esc(otherPhoto)}" alt="${chHdr}" onerror="const p=this.parentElement;this.remove();if(p)p.textContent='${chHdr}'">` : chHdr;
   $('messages').innerHTML = '<div class="muted small" style="text-align:center">Loading...</div>';
   go('chat');
@@ -7458,7 +7458,7 @@ window.downloadActiveChatMedia = async () => {
   const orig = btn ? btn.textContent : '';
   if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
   const ext = kind === 'video' ? 'mp4' : 'jpg';
-  const filename = `Quickgram_${kind}_${Date.now()}.${ext}`;
+  const filename = `IndiaGram_${kind}_${Date.now()}.${ext}`;
   try {
     let hrefUrl = url;
     let revokeLater = false;
@@ -7631,7 +7631,7 @@ function triggerIncomingCallNotification(ringing) {
     if ('Notification' in window && Notification.permission === 'granted') {
       closeIncomingCallNotification();
       const title = `${ringing.callType === 'video' ? '📹 Incoming Video Call' : '📞 Incoming Audio Call'}${ringing.isGroup ? ' (Group)' : ''}`;
-      const body = ringing.isGroup ? `${ringing.chatName} • ${ringing.callerName}` : `${ringing.callerName || 'Friend'} is calling you on Quickgram`;
+      const body = ringing.isGroup ? `${ringing.chatName} • ${ringing.callerName}` : `${ringing.callerName || 'Friend'} is calling you on IndiaGram`;
       activeCallNotification = new Notification(title, {
         body,
         tag: 'qg-call-' + ringing.id,
@@ -7673,7 +7673,7 @@ function startIncomingCallListener() {
       const callerDisplay = ringing.isGroup ? `${ringing.chatName} • ${ringing.callerName}` : (ringing.callerName || 'Friend');
       $('incCallerName').textContent = callerDisplay;
       if ($('incCallerAvatar')) {
-        $('incCallerAvatar').textContent = (ringing.callerName || ringing.chatName || 'Q')[0].toUpperCase();
+        $('incCallerAvatar').textContent = (ringing.callerName || ringing.chatName || 'I')[0].toUpperCase();
       }
       banner.classList.add('show');
       if (isNewRing) {
@@ -8939,8 +8939,8 @@ function isUserCurrentlyBanned(u) {
 }
 
 function adminAvatarHtml(u) {
-  const name = u?.displayName || u?.username || 'Q';
-  const ch = esc(name.trim()[0]?.toUpperCase() || 'Q');
+  const name = u?.displayName || u?.username || 'I';
+  const ch = esc(name.trim()[0]?.toUpperCase() || 'I');
   return u?.photoURL
     ? `<div class="vip-av"><img src="${esc(u.photoURL)}" alt="${ch}" onerror="const p=this.parentElement;this.remove();if(p)p.textContent='${ch}'"></div>`
     : `<div class="vip-av">${ch}</div>`;
@@ -9577,7 +9577,7 @@ function renderAdminProfilesTab(box, preserveFocus = false) {
       adminEditingProfileUid = '';
     } else {
       const previewPhoto = adminEditingPhotoData === '' ? '' : (adminEditingPhotoData || u.photoURL || '');
-      const ch = esc((u.displayName || u.username || 'Q').trim()[0]?.toUpperCase() || 'Q');
+      const ch = esc((u.displayName || u.username || 'I').trim()[0]?.toUpperCase() || 'I');
       const avMarkup = previewPhoto
         ? `<img src="${esc(previewPhoto)}" alt="${ch}" style="width:100%;height:100%;object-fit:cover;display:block">`
         : ch;
@@ -9688,7 +9688,7 @@ window.handleAdminTargetPhoto = event => {
 window.removeAdminTargetPhoto = () => {
   adminEditingPhotoData = '';
   const u = adminUsersCache.find(x => x.uid === adminEditingProfileUid);
-  const ch = esc((u?.displayName || u?.username || 'Q').trim()[0]?.toUpperCase() || 'Q');
+  const ch = esc((u?.displayName || u?.username || 'I').trim()[0]?.toUpperCase() || 'I');
   const prev = $('adminEditAvatarPreview');
   if (prev) prev.innerHTML = ch;
 };
@@ -10441,7 +10441,7 @@ window.setStudioMode = (mode) => {
   $('studioModeEditReel')?.classList.toggle('active', target === 'reel');
 
   if ($('studioPickHeading')) {
-    $('studioPickHeading').textContent = target === 'post' ? 'New Post Studio' : 'Quickgram Pro Studio';
+    $('studioPickHeading').textContent = target === 'post' ? 'New Post Studio' : 'IndiaGram Pro Studio';
   }
   if ($('studioShareHeading')) {
     $('studioShareHeading').textContent = target === 'post' ? 'New Post' : 'New Reel';
@@ -11942,8 +11942,8 @@ window.showWhySeeingPost = (authorName, isMine) => {
     <div style="text-align:center;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)">Why you're seeing this post</div>
     <div style="padding:14px 4px;line-height:1.5">
       ${isMine
-        ? 'You are seeing this post because <b>you shared it</b> on Quickgram.'
-        : `You are seeing this post because you follow <b>${esc(authorName)}</b> on Quickgram.`}
+        ? 'You are seeing this post because <b>you shared it</b> on IndiaGram.'
+        : `You are seeing this post because you follow <b>${esc(authorName)}</b> on IndiaGram.`}
     </div>`;
   $('postInfoModal').classList.add('show');
 };
@@ -13099,13 +13099,13 @@ window.openAboutAccountModal = async uid => {
     const ud = uSnap.data() || {};
     const joined = ud.createdAt?.seconds
       ? new Date(ud.createdAt.seconds * 1000).toLocaleDateString('en-US', { year: 'numeric', month: 'long' })
-      : 'Quickgram Member';
+      : 'IndiaGram Member';
     const verTxt = isAccountBadgeActive(ud) ? 'Verified ✓' : 'Standard Account';
     const html = `
       <div style="text-align:center;padding:8px 4px 14px">
         <div style="display:inline-grid;place-items:center;margin-bottom:10px">${avatarHtml(ud.photoURL, ud.displayName)}</div>
         <div style="font-size:17px;font-weight:800">@${esc(ud.username || ud.displayName || 'user')}</div>
-        <p class="xs muted" style="margin:6px auto 12px;max-width:290px">To help keep our community authentic, we display key information about accounts on Quickgram.</p>
+        <p class="xs muted" style="margin:6px auto 12px;max-width:290px">To help keep our community authentic, we display key information about accounts on IndiaGram.</p>
       </div>
       <div class="row"><span>📅 Date joined</span><b>${esc(joined)}</b></div>
       <div class="row"><span>🌍 Account based in</span><b>${esc(ud.location || ud.country || 'India')}</b></div>
@@ -13575,7 +13575,7 @@ window.openStoryShare = () => {
 window.shareStoryWhatsApp = () => {
   const st = activeStories[currentStoryIdx];
   const url = `${location.origin}/#story-${st?.id || ''}`;
-  const msg = encodeURIComponent(`Check out ${st?.authorName || 'my'} story on Quickgram: ${url}`);
+  const msg = encodeURIComponent(`Check out ${st?.authorName || 'my'} story on IndiaGram: ${url}`);
   window.open(`https://wa.me/?text=${msg}`, '_blank');
 };
 
@@ -13591,7 +13591,7 @@ window.nativeShareStory = () => {
   const st = activeStories[currentStoryIdx];
   const url = `${location.origin}/#story-${st?.id || ''}`;
   if (navigator.share) {
-    navigator.share({ title: `${st?.authorName || 'Quickgram'} Story`, text: st?.text || 'Watch story on Quickgram', url }).catch(() => {});
+    navigator.share({ title: `${st?.authorName || 'IndiaGram'} Story`, text: st?.text || 'Watch story on IndiaGram', url }).catch(() => {});
   } else {
     copyStoryLink();
   }
@@ -13899,7 +13899,7 @@ window.openStoryMore = () => {
     var _s = document.createElement('div');
     _s.id = 'qg-splash';
     _s.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#fff;display:flex;align-items:center;justify-content:center;flex-direction:column;';
-    _s.innerHTML = '<div style="font-family:cursive;font-size:48px;font-weight:bold;background:linear-gradient(45deg,#833ab4,#fd1d1d,#fcb045);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">Quickgram</div><div style="margin-top:12px;width:28px;height:28px;border:3px solid #eee;border-top:3px solid #fd1d1d;border-radius:50%;animation:qgspin 0.8s linear infinite;"></div><style>@keyframes qgspin{to{transform:rotate(360deg)}}</style>';
+    _s.innerHTML = '<div style="font-family:cursive;font-size:48px;font-weight:bold;background:linear-gradient(45deg,#ff9933,#e1306c,#138808);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">IndiaGram</div><div style="margin-top:12px;width:28px;height:28px;border:3px solid #eee;border-top:3px solid #ff9933;border-radius:50%;animation:qgspin 0.8s linear infinite;"></div><style>@keyframes qgspin{to{transform:rotate(360deg)}}</style>';
     document.body.appendChild(_s);
   }
   // Safety: Agar 4 sec me bhi Firebase se jawab na aaye, tabhi Login dikhao, usse pehle nahi
@@ -13957,15 +13957,15 @@ window.copyQuickgramShareLink = async () => {
     await navigator.clipboard.writeText(url);
     if (typeof window.qgToast === 'function') window.qgToast('App download link copied ✓');
   } catch (_) {
-    prompt('Copy Quickgram App Link:', url);
+    prompt('Copy IndiaGram App Link:', url);
   }
 };
 
 window.shareQuickgramAppNative = async () => {
   const url = window.getQuickgramAppShareUrl();
   const sharePayload = {
-    title: 'Quickgram — Download App',
-    text: 'Join me on Quickgram! Download & install the app from this link:',
+    title: 'IndiaGram — Download App',
+    text: 'Join me on IndiaGram! Download & install the app from this link:',
     url
   };
   if (navigator.share) {
@@ -13982,7 +13982,7 @@ window.shareQuickgramAppNative = async () => {
 
 window.shareQuickgramToWhatsApp = () => {
   const url = window.getQuickgramAppShareUrl();
-  const msg = encodeURIComponent(`Join me on Quickgram! Tap here to download the app: ${url}`);
+  const msg = encodeURIComponent(`Join me on IndiaGram! Tap here to download the app: ${url}`);
   window.open(`https://wa.me/?text=${msg}`, '_blank', 'noopener');
 };
 
@@ -13997,7 +13997,7 @@ window.openAppDownloadLanding = async (inviterName = '') => {
   const sub = $('appDownloadInviteSub');
   if (sub) {
     sub.textContent = inviterName
-      ? `${inviterName} invited you to Quickgram! Download Android APK or install the Web App.`
+      ? `${inviterName} invited you to IndiaGram! Download Android APK or install the Web App.`
       : 'Photos, Reels, Stories with Music & HD Video Calls — install directly on your phone.';
   }
   try {
@@ -14010,7 +14010,7 @@ window.openAppDownloadLanding = async (inviterName = '') => {
 };
 
 window.handleDirectApkDownloadClick = () => {
-  if (typeof window.qgToast === 'function') window.qgToast('Opening Quickgram APK Download 📲');
+  if (typeof window.qgToast === 'function') window.qgToast('Opening IndiaGram APK Download 📲');
 };
 
 window.triggerQuickgramPwaInstall = async () => {

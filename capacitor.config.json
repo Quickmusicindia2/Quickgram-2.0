@@ -1,6 +1,6 @@
 {
   "appId": "com.quickmusicindia.quickgram",
-  "appName": "QuickGram",
+  "appName": "IndiaGram",
   "webDir": "dist",
   "version": "2.0.1",
   "server": { "androidScheme": "https" },

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#000000"><title>Quickgram</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#000000"><title>IndiaGram</title>
 <style>
 :root{--bg:#000000;--panel:#121212;--panel2:#262626;--line:#262626;--txt:#fafafa;--muted:#a8a8a8;--blue:#0095f6;--red:#ff3040;--grad:linear-gradient(45deg,#f09433 0%,#e6683c 25%,#dc2743 50%,#cc2366 75%,#bc1888 100%)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -923,7 +923,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 <header id="mainHeader" class="hidden" style="position:relative">
   <div style="position:relative;display:inline-flex;align-items:center">
     <div class="logo" onclick="toggleFeedModeMenu()" style="cursor:pointer;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,sans-serif;font-weight:800;letter-spacing:-0.5px;font-size:24px;display:inline-flex;align-items:center;gap:4px">
-      <span id="feedHeaderLogoLabel">Quickgram</span>
+      <span id="feedHeaderLogoLabel">IndiaGram</span>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="opacity:.8;margin-top:2px"><polyline points="6 9 12 15 18 9"/></svg>
     </div>
     <div id="feedModeMenu" class="hidden" style="position:absolute;top:100%;left:0;margin-top:6px;min-width:170px;background:var(--panel2,#1f2026);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 12px 30px rgba(0,0,0,0.45);z-index:60">
@@ -951,9 +951,9 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 <section id="auth" class="screen">
   <div class="qg-login-card">
     <div class="qg-auth-emblem">
-      <img src="./assets/icon.png" alt="Quickgram" style="width:100%;height:100%;object-fit:cover;display:block">
+      <img src="./assets/icon.png" alt="IndiaGram" style="width:100%;height:100%;object-fit:cover;display:block">
     </div>
-    <div class="qg-auth-wordmark">Quickgram</div>
+    <div class="qg-auth-wordmark">IndiaGram</div>
     <p id="authSubtitle" class="muted small" style="margin:0 0 20px;line-height:1.4">Log in to see photos, reels and stories from your friends.</p>
 
     <div id="nameField" class="hidden" style="text-align:left">
@@ -992,9 +992,9 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   <div class="card" style="width:100%;max-width:392px;padding:26px 22px 22px !important;text-align:center;position:relative;background:#fff !important;color:#111;border-radius:24px !important;box-shadow:0 16px 42px rgba(0,0,0,0.35) !important">
     <button type="button" onclick="closeCreateAccountModal()" style="position:absolute;top:14px;right:14px;background:#f3f4f6;border:0;width:30px;height:30px;border-radius:50%;font-size:15px;font-weight:700;color:#555;cursor:pointer;display:grid;place-items:center">✕</button>
     <div class="qg-auth-emblem" style="width:54px;height:54px;border-radius:16px;margin-bottom:8px">
-      <img src="./assets/icon.png" alt="Quickgram" style="width:100%;height:100%;object-fit:cover;display:block">
+      <img src="./assets/icon.png" alt="IndiaGram" style="width:100%;height:100%;object-fit:cover;display:block">
     </div>
-    <div class="qg-auth-wordmark" style="font-size:30px">Quickgram</div>
+    <div class="qg-auth-wordmark" style="font-size:30px">IndiaGram</div>
     <p class="muted small" style="margin:0 0 16px;line-height:1.4">Sign up to see photos and reels from your friends.</p>
     <div style="text-align:left">
       <input id="modalDisplayName" class="field" maxlength="30" placeholder="Full Name">
@@ -1378,7 +1378,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
     </div>
     <div class="row" style="background:rgba(0,149,246,0.08);border:1px solid rgba(0,149,246,0.28);border-radius:12px;padding:10px 12px;margin-bottom:8px">
       <div>
-        <b>📤 Share Quickgram App</b>
+        <b>📤 Share IndiaGram App</b>
         <div class="xs muted">Invite friends with direct APK &amp; Web Download link</div>
       </div>
       <button type="button" class="btn qg-btn-blue" onclick="openShareAppModal()">Share Link</button>
@@ -1458,7 +1458,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
 <div id="verifiedPlansModal" class="modal" style="z-index:54" onclick="if(event.target===this)this.classList.remove('show')">
   <div class="sheet">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-      <b>✓ Quickgram Verified Plans</b>
+      <b>✓ IndiaGram Verified Plans</b>
       <button class="h-btn" onclick="$('verifiedPlansModal').classList.remove('show')">✕</button>
     </div>
     <div id="verifiedPlansBody"></div>
@@ -1491,7 +1491,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
   <div class="vip-ban-sheet">
     <div style="font-size:44px;margin-bottom:8px">🚫</div>
     <b style="font-size:18px;display:block;margin-bottom:6px">Account Suspended</b>
-    <div id="bannedNoticeReason" style="font-size:13px;color:#fca5a5;line-height:1.5;margin-bottom:16px">This account has been banned by Quickgram Administration.</div>
+    <div id="bannedNoticeReason" style="font-size:13px;color:#fca5a5;line-height:1.5;margin-bottom:16px">This account has been banned by IndiaGram Administration.</div>
     <button type="button" class="vip-btn-ban" style="width:100%;padding:11px" onclick="$('bannedNoticeModal').classList.remove('show')">OK</button>
   </div>
 </div>
@@ -1973,7 +1973,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
       <div style="width:76px;height:76px;border-radius:22px;background:linear-gradient(135deg,#1d2671,#0095f6,#833ab4);display:grid;place-items:center;box-shadow:0 12px 32px rgba(0,149,246,0.28)">
         <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
       </div>
-      <b id="studioPickHeading" style="font-size:20px;letter-spacing:-0.2px">Quickgram Pro Studio</b>
+      <b id="studioPickHeading" style="font-size:20px;letter-spacing:-0.2px">IndiaGram Pro Studio</b>
       <p id="studioPickSub" class="small" style="color:#9a9aa6;max-width:300px;margin:0;line-height:1.45">Select any photo or video to color-grade, crop, rotate, trim timeline, adjust speed, mix music &amp; export.</p>
       <button type="button" class="btn qg-btn-blue" style="padding:12px 26px;font-size:14px;border-radius:999px;margin-top:4px" onclick="$('reelMediaInput').click()">Open Device Gallery</button>
     </div>
@@ -2202,7 +2202,7 @@ body.light-theme .chat-extra-tile{background:#fff;color:#111;border:1px solid #e
         <div style="flex:1;min-width:0">
           <textarea id="reelCaptionInput" class="field" rows="4" style="margin:0 0 8px" maxlength="400" placeholder="Write a caption and add #hashtags..."></textarea>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button type="button" class="rs-tag-pill" onclick="appendReelHashtag('#quickgram')">#quickgram</button>
+            <button type="button" class="rs-tag-pill" onclick="appendReelHashtag('#indiagram')">#indiagram</button>
             <button type="button" class="rs-tag-pill" onclick="appendReelHashtag('#trending')">#trending</button>
             <button type="button" class="rs-tag-pill" onclick="appendReelHashtag('#viral')">#viral</button>
             <button type="button" class="rs-tag-pill" onclick="appendReelHashtag('#explore')">#explore</button>
@@ -2987,10 +2987,10 @@ window.addEventListener('error', function(ev) {
   <div class="sheet">
     <div class="ig-sheet-handle"></div>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-      <b style="font-size:17px">📤 Share Quickgram App</b>
+      <b style="font-size:17px">📤 Share IndiaGram App</b>
       <button type="button" class="h-btn" onclick="$('shareAppModal').classList.remove('show')">✕</button>
     </div>
-    <p class="xs muted" style="margin:0 0 10px">Share this link on WhatsApp, Instagram, Telegram or anywhere — friends opening it get a direct <b>Download Quickgram</b> screen!</p>
+    <p class="xs muted" style="margin:0 0 10px">Share this link on WhatsApp, Instagram, Telegram or anywhere — friends opening it get a direct <b>Download IndiaGram</b> screen!</p>
     <div style="display:flex;gap:8px;align-items:center;background:var(--panel2,#1d1d1f);border:1px solid var(--line);border-radius:12px;padding:8px 10px">
       <input id="shareAppUrlInput" readonly class="field" style="margin:0;border:0!important;background:transparent!important;padding:2px!important;font-size:12.5px;flex:1" onclick="this.select()">
       <button type="button" class="btn qg-btn-blue" style="padding:7px 12px;font-size:12px" onclick="copyQuickgramShareLink()">Copy</button>
@@ -3018,14 +3018,14 @@ window.addEventListener('error', function(ev) {
   <div class="sheet">
     <div class="ig-sheet-handle"></div>
     <div class="qg-dl-hero">
-      <div class="qg-dl-badge">✨ Official Quickgram App</div>
-      <h2 style="margin:0 0 6px;font-size:22px">Download Quickgram</h2>
+      <div class="qg-dl-badge">✨ Official IndiaGram App</div>
+      <h2 style="margin:0 0 6px;font-size:22px">Download IndiaGram</h2>
       <p id="appDownloadInviteSub" class="small muted" style="margin:0">Photos, Reels, Stories with Music &amp; HD Video Calls — install directly on your phone.</p>
     </div>
     <div style="display:flex;flex-direction:column;gap:9px">
       <a id="appDirectApkBtn" href="https://github.com/Quickmusicindia2/Quickgram-2.0/releases/latest" target="_blank" rel="noopener" class="btn" style="text-align:center;text-decoration:none;display:block;padding:13px 16px" onclick="handleDirectApkDownloadClick(event)">⬇️ Download Android APK</a>
       <button id="appInstallPwaBtn" type="button" class="btn2" style="width:100%;padding:12px;font-weight:700" onclick="triggerQuickgramPwaInstall()">📲 Install Web App (Instant)</button>
-      <button type="button" class="btn2" style="width:100%;padding:11px" onclick="$('appDownloadLandingModal').classList.remove('show')">Continue to Quickgram →</button>
+      <button type="button" class="btn2" style="width:100%;padding:11px" onclick="$('appDownloadLandingModal').classList.remove('show')">Continue to IndiaGram →</button>
     </div>
   </div>
 </div>
